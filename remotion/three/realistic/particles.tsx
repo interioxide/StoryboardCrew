@@ -3,6 +3,7 @@
  * and lightning. Both take plain lists worked out from the time, so any frame can be drawn first.
  */
 import React, { useLayoutEffect, useMemo, useRef } from "react";
+import { GLOWS } from "../finish/lights";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { puffTexture } from "../engineering/volcanoMaterials";
@@ -55,7 +56,7 @@ export const Puffs: React.FC<{ puffs: readonly Puff[]; floor?: number; soft?: nu
   const material = useMemo(() => {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uArt: { value: puffTexture() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uFloor: { value: floor }, uSoft: { value: soft } },
+      uniforms: { uArt: { value: puffTexture() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uFloor: { value: floor }, uSoft: { value: soft }, uLightOnly: { value: 0 } },
       vertexShader: /* glsl */ `
         attribute vec4 aAt, aLook; attribute vec4 aTint; varying vec2 vUv; varying vec4 vLook, vTint; varying float vY, vSize;
         void main(){
@@ -64,19 +65,21 @@ export const Puffs: React.FC<{ puffs: readonly Puff[]; floor?: number; soft?: nu
           vY = (inverse(viewMatrix) * eye).y; gl_Position = projectionMatrix * eye;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uArt; uniform vec3 uSun, uKey, uSky; uniform float uFloor, uSoft; varying vec2 vUv; varying vec4 vLook, vTint; varying float vY, vSize;
+        uniform sampler2D uArt; uniform vec3 uSun, uKey, uSky; uniform float uFloor, uSoft, uLightOnly; varying vec2 vUv; varying vec4 vLook, vTint; varying float vY, vSize;
         void main(){
           vec4 t = texture2D(uArt, vec2((clamp(vUv.x, 0.004, 0.996) + floor(vLook.z * 4.0)) / 4.0, vUv.y)); float heat = vTint.a;
           float a = mix(t.a, t.a * t.a, uSoft) * vLook.y * smoothstep(uFloor - 0.02, uFloor + vSize * 0.7, vY); if (a < 0.006) discard;
           vec2 b = t.xy * 2.0 - 1.0; float c = cos(vLook.x), s = sin(vLook.x); b = mat2(c, s, -s, c) * b; vec3 n = normalize(mix(vec3(b, sqrt(max(0.05, 1.0 - dot(b, b)))), vec3(0.0, 0.0, 1.0), uSoft * 0.8));
           float fold = mix(smoothstep(0.3, 0.9, t.z), 1.0, uSoft * 0.7); vec3 col = vTint.rgb * (uSky * (0.55 + 0.45 * fold) + uKey * clamp(dot(n, uSun) * 0.7 + 0.4, 0.0, 1.2) * (0.35 + 0.75 * fold));
           float h = clamp(heat * 1.25 - (1.0 - t.z) * 0.8, 0.0, 1.0); vec3 fire = mix(vec3(0.55, 0.045, 0.004), mix(vec3(1.7, 0.42, 0.05), vec3(2.3, 1.55, 0.75), smoothstep(0.5, 1.0, h)), smoothstep(0.05, 0.5, h));
-          gl_FragColor = vec4(mix(col, fire, smoothstep(0.0, 0.25, h)), a);
+          gl_FragColor = vec4(mix(col * (1.0 - uLightOnly), fire, smoothstep(0.0, 0.25, h)), a);
           ${FINISH}
         }`,
     });
     return m;
   }, [floor, soft]);
+  const hot = puffs.some(p => (p.heat ?? 0) > 0.02 && p.alpha > 0.004);
+  if (hot) material.userData.lightOnly = material.uniforms.uLightOnly; else delete material.userData.lightOnly;
   useLayoutEffect(() => {
     const [p, m] = [new THREE.Vector3(), new THREE.Matrix4()];
     mesh.current!.updateWorldMatrix(true, false);
@@ -128,5 +131,5 @@ export const Streaks: React.FC<{ streaks: readonly Streak[]; glow?: boolean }> =
     readLight(scene as THREE.Scene, cam, material.uniforms as unknown as Parameters<typeof readLight>[2]);
     material.uniformsNeedUpdate = true;
   };
-  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={5} />;
+  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={5} userData={glow ? GLOWS : {}} />;
 };

@@ -143,7 +143,8 @@ const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry",
 /** Thin things seen from both sides. */
 const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubber", "canvas", "petal"];
 
-function material(pattern: HousePattern, color: string, eave: number, indoors = false): THREE.MeshStandardMaterial {
+/** `copies`: each copy brings its own seed, for one draw of many. */
+function material(pattern: HousePattern, color: string, eave: number, indoors = false, copies = false): THREE.MeshStandardMaterial {
   const glass = pattern === "glass" || pattern === "tint" || pattern === "foam";
   const lacquer = pattern === "carpaint" || pattern === "airframe";
   const m = new (lacquer ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
@@ -153,15 +154,15 @@ function material(pattern: HousePattern, color: string, eave: number, indoors = 
     ...(glass ? { transparent: true, opacity: pattern === "foam" ? 1 : pattern === "tint" ? 0.62 : 0.3, depthWrite: false } : {}),
   });
   const own = { uLit: { value: 0 }, uEave: { value: eave }, uSeed: { value: 0 }, uIn: { value: indoors ? 1 : 0 }, uBounce: { value: new THREE.Color(0, 0, 0) } };
-  m.userData = own;
+  m.userData = { ...own, glowing: /\bglow = /.test(PATTERN[pattern] ?? "") };
   m.onBeforeCompile = p => {
     Object.assign(p.uniforms, own);
     p.vertexShader = p.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 aLaid; attribute float aTone; varying vec2 vLaid; varying float vTone; varying vec3 vHouse;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLaid = aLaid; vTone = aTone; vHouse = position;");
+      .replace("#include <common>", "#include <common>\nattribute vec2 aLaid; attribute float aTone; varying vec2 vLaid; varying float vTone; varying vec3 vHouse;" + (copies ? " attribute float aSeed; varying float vSeed;" : ""))
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLaid = aLaid; vTone = aTone; vHouse = position;" + (copies ? " vSeed = aSeed;" : ""));
     p.fragmentShader = p.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec2 vLaid; varying float vTone; varying vec3 vHouse; uniform float uLit, uEave, uSeed, uIn; uniform vec3 uBounce; float sBump, sRough; vec3 sGlow;
+        varying vec2 vLaid; varying float vTone; varying vec3 vHouse; uniform float uLit, uEave, ${copies ? "" : "uSeed, "}uIn; uniform vec3 uBounce; float sBump, sRough; vec3 sGlow;${copies ? "\n        varying float vSeed;\n        #define uSeed vSeed" : ""}
         ${NOISE}${NOISE_3D}${WOOD}${STEADY}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         { vec2 s = vLaid; vec3 P = vHouse, tint = vec3(1.0), glow = vec3(0.0); float bump = 0.0, rough = 0.9, px = length(fwidth(s)) * 0.7;
@@ -177,7 +178,7 @@ function material(pattern: HousePattern, color: string, eave: number, indoors = 
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += sGlow * uLit + diffuseColor.rgb * uBounce;")
       .replace("#include <opaque_fragment>", pattern === "chrome" ? `outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), 0.55);\n${SAFE}` : SAFE);
   };
-  m.customProgramCacheKey = () => `realistic-house-${pattern}`;
+  m.customProgramCacheKey = () => `realistic-house-${pattern}${copies ? "-copies" : ""}`;
   return m;
 }
 
@@ -201,6 +202,23 @@ export const BuiltParts: React.FC<{ built: House; lit?: number; seed?: number; c
       ))}
     </group>
   );
+};
+
+export type CopyPlace = { at: readonly [number, number, number]; turn: number; scale: number; seed: number };
+/** The same built thing in many places: one draw for each of its parts, however many there are. */
+export const BuiltCopies: React.FC<{ built: House; places: readonly CopyPlace[]; indoors?: boolean }> = ({ built: house, places, indoors = false }) => {
+  const parts = useMemo(() => house.parts.map(p => {
+    // Shares the shape, and adds a seed for each copy.
+    const geo = new THREE.BufferGeometry().copy(p.geo);
+    geo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(places.map(c => (c.seed * 0.37) % 1)), 1));
+    const mesh = new THREE.InstancedMesh(geo, material(p.pattern, p.color, house.eave, indoors, true), places.length);
+    const [m, q, up] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0)];
+    places.forEach((c, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(...c.at), q.setFromAxisAngle(up, c.turn), new THREE.Vector3(c.scale, c.scale, c.scale))));
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.ink = false;
+    return mesh;
+  }), [house, places, indoors]);
+  return <group userData={{ ink: false }}>{parts.map((m, i) => <primitive key={i} object={m} />)}</group>;
 };
 
 /** `lit`: how brightly the rooms are lit, 0 to 1. */

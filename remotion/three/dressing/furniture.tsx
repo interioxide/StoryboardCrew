@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { SCREEN } from "../finish/lights";
 import { Box, Cyl, Sph, Cone, type KindProps } from "./prims";
 import { getScreenTexture } from "../screenTextures";
 
@@ -174,7 +175,7 @@ export const TvScreen: React.FC<KindProps & { size: [number, number] }> = ({
     [screenMotif, screenSubject, screenAccent, text, linesKey],
   );
   return (
-    <mesh>
+    <mesh userData={SCREEN}>
       <planeGeometry args={size} />
       <meshBasicMaterial map={screenTex} toneMapped={false} />
     </mesh>

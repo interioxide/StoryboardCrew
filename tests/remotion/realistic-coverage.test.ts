@@ -57,4 +57,24 @@ describe("every object follows the realistic look", () => {
     const missing = Vfx3dSchema.shape.kind.options.filter(k => !drawn.includes(`"${k}"`) && !new RegExp(`^  "?${k}"?: `, "m").test(own));
     expect(missing).toEqual([]);
   });
+  /** Raw materials with no surface name, all looked at: they draw themselves, or the realistic look never shows them. */
+  const NAMELESS: Record<string, string> = {
+    materials: "is the surface material itself",
+    Shoe3D: "people stay illustrated",
+    LibraryObject3D: "brings a drawn picture for each part",
+    Water3D: "the realistic look has its own water",
+  };
+  it("names what every hand-made material is made of, never a guess from its shine", () => {
+    const nameless = files.filter(f => !PEOPLE.includes(f) && !(f in NAMELESS)).flatMap(f => {
+      const src = text(f), found: string[] = [];
+      for (const m of src.matchAll(/<mesh(?:Standard|Physical)Material|new THREE\.Mesh(?:Standard|Physical)Material\(/g)) {
+        const own = src.slice(m.index, src.indexOf(m[0][0] === "<" ? "/>" : "})", m.index));
+        // Glass, screens and lamps keep their clean face.
+        const clean = /\btransparent\b/.test(own) || /emissiveMap/.test(own) || Number(/emissiveIntensity=\{(0?\.\d+|\d+)/.exec(own)?.[1] ?? 0) > 0.3;
+        if (!clean && !own.includes("made(")) found.push(`${f}.tsx:${src.slice(0, m.index).split("\n").length}`);
+      }
+      return found;
+    });
+    expect(nameless, 'add {...made("wood")} or whatever it is made of').toEqual([]);
+  });
 });

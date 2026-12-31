@@ -1,4 +1,6 @@
+import { made } from "./realistic/made";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { SCREEN } from "./finish/lights";
 import { useThree } from "@react-three/fiber";
 import { continueRender, delayRender, staticFile } from "remotion";
 import { explodeAmount, explodeOffsets } from "../lib/explode";
@@ -859,7 +861,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
           {/* Small crimson wax/wooden seal pin at the top of the talisman */}
           <mesh position={[0, h * 0.48, Math.max(0.025, d) * 0.5 + 0.01]} castShadow>
             <boxGeometry args={[w * 0.28, h * 0.045, 0.03]} />
-            <meshStandardMaterial color="#8F2620" roughness={0.65} metalness={0.1} />
+            <meshStandardMaterial {...made("wood")} color="#8F2620" roughness={0.65} metalness={0.1} />
           </mesh>
         </group>
       )}
@@ -868,9 +870,9 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         <group>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[w, h, Math.max(0.02, d)]} />
-            <meshStandardMaterial color="#1B1F26" roughness={0.75} metalness={0.15} />
+            <meshStandardMaterial {...made("plastic")} color="#1B1F26" roughness={0.75} metalness={0.15} />
           </mesh>
-          <mesh position={[0, 0, Math.max(0.02, d) / 2 + 0.004]}>
+          <mesh position={[0, 0, Math.max(0.02, d) / 2 + 0.004]} userData={screenTex ? SCREEN : {}}>
             <planeGeometry args={[w * 0.96, h * 0.94]} />
             {screenTex ? (
               <meshBasicMaterial map={screenTex} toneMapped={false} />
@@ -885,7 +887,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         <group>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[w, h, Math.max(0.04, d)]} />
-            <meshStandardMaterial
+            <meshStandardMaterial {...made("wood")}
               color={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? "#9C7B38" : "#8F8575"}
               roughness={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? 0.38 : 0.88}
               metalness={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? 0.45 : 0.04}
@@ -894,7 +896,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
           <mesh position={[0, 0, Math.max(0.04, d) / 2 + 0.005]}>
             <planeGeometry args={[w * 0.94, h * 0.92]} />
             {paintingTex ? (
-              <meshStandardMaterial map={paintingTex} roughness={part.paintingStyle === "oil" ? 0.42 : 0.92} metalness={0.02} />
+              <meshStandardMaterial {...made("fabric")} map={paintingTex} roughness={part.paintingStyle === "oil" ? 0.42 : 0.92} metalness={0.02} />
             ) : (
               renderMaterial()
             )}
@@ -907,7 +909,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
           {/* Smooth 64-segment hammered metallic coin rim */}
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[w / 2, w / 2, Math.max(0.04, d), 64, 1, true]} />
-            <meshStandardMaterial
+            <meshStandardMaterial {...made("metal")}
               color={anim.color}
               roughness={0.32}
               metalness={0.82}
@@ -917,7 +919,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
           {/* Front embossed coin face (+Z) */}
           <mesh position={[0, 0, Math.max(0.04, d) / 2]} castShadow receiveShadow>
             <circleGeometry args={[w / 2, 64]} />
-            <meshStandardMaterial
+            <meshStandardMaterial {...made("metal")}
               color="#FFFFFF"
               map={coinTex?.map}
               bumpMap={coinTex?.bumpMap}
@@ -930,7 +932,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
           {/* Back embossed coin face (-Z) */}
           <mesh position={[0, 0, -Math.max(0.04, d) / 2]} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
             <circleGeometry args={[w / 2, 64]} />
-            <meshStandardMaterial
+            <meshStandardMaterial {...made("metal")}
               color="#FFFFFF"
               map={coinTex?.map}
               bumpMap={coinTex?.bumpMap}
@@ -949,7 +951,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         const sealDepth = Math.max(0.05, d);
         const rimTube = Math.min(0.04, Math.max(0.012, w * 0.022));
         const faceMat = shadingMode === "pbr" ? (
-          <meshPhysicalMaterial
+          <meshPhysicalMaterial {...made(isWax ? "matte" : "metal")}
             map={sealTex ?? undefined}
             bumpMap={sealBumpTex ?? undefined}
             bumpScale={isWax ? 0.05 : 0.035}
@@ -968,7 +970,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
             {/* Smooth 64-segment metallic gold or matte-wax seal edge */}
             <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[w / 2, w / 2, sealDepth, 64, 1, true]} />
-              <meshStandardMaterial
+              <meshStandardMaterial {...made(isWax ? "matte" : "metal")}
                 color={isWax && anim.color === "#E9C46A" ? "#7F1D1D" : anim.color}
                 roughness={isWax ? 0.52 : 0.3}
                 metalness={isWax ? 0.04 : 0.8}
@@ -981,11 +983,11 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
               <>
                 <mesh position={[0, 0, sealDepth / 2]} castShadow receiveShadow>
                   <torusGeometry args={[w / 2 - rimTube * 0.3, rimTube, 12, 64]} />
-                  <meshPhysicalMaterial color={anim.color} metalness={0.82} roughness={0.26} clearcoat={0.5} clearcoatRoughness={0.18} envMapIntensity={1.25} />
+                  <meshPhysicalMaterial {...made("brushed-metal")} color={anim.color} metalness={0.82} roughness={0.26} clearcoat={0.5} clearcoatRoughness={0.18} envMapIntensity={1.25} />
                 </mesh>
                 <mesh position={[0, 0, -sealDepth / 2]} castShadow receiveShadow>
                   <torusGeometry args={[w / 2 - rimTube * 0.3, rimTube, 12, 64]} />
-                  <meshPhysicalMaterial color={anim.color} metalness={0.82} roughness={0.26} clearcoat={0.5} clearcoatRoughness={0.18} envMapIntensity={1.25} />
+                  <meshPhysicalMaterial {...made("brushed-metal")} color={anim.color} metalness={0.82} roughness={0.26} clearcoat={0.5} clearcoatRoughness={0.18} envMapIntensity={1.25} />
                 </mesh>
               </>
             )}

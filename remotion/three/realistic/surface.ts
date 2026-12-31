@@ -36,6 +36,25 @@ const GLSL: Record<SurfacePattern, string> = {
   sleek: `float smear = f3(P * 6.0), dust = f3(P * 60.0); tint = vec3(0.95 + 0.08 * smear); rough = 0.14 * smoothstep(0.45, 0.8, smear) + 0.06 * dust * near(0.016);`,
   plain: `float big = f3(P * 1.4 + uSeed * 20.0), mid = f3(P * 11.0), small = f3(P * 90.0); tint = vec3((0.86 + 0.22 * big) * (0.93 + 0.14 * mid) * mix(1.0, 0.94 + 0.12 * small, near(0.011))); bump = 0.0012 * mid * near(0.09) + 0.0003 * small * near(0.011); rough = 0.1 * (mid - 0.4);`,
 };
+/**
+ * What the cinematic finish adds, from the same values: `rust` 0 bare metal to 1 rusted through, and `cave` 0 on raised
+ * parts to 1 in a hollow, where light hardly reaches and rain stays longest.
+ */
+const RICH: Record<SurfacePattern, string> = {
+  wood: "cave = 0.55 * (1.0 - smoothstep(0.1, 0.5, w.grain)) * far + 0.35 * (1.0 - smoothstep(0.2, 0.6, streak)) * broad;",
+  bark: "cave = 1.0 - smoothstep(0.02, 0.4, ridge);",
+  metal: "rust = uWear * smoothstep(0.52, 0.68, 0.6 * smear + 0.4 * spot); tint = mix(tint, vec3(0.62, 0.36, 0.22) * (0.7 + 0.7 * spot), rust * 0.85); rough += 0.5 * rust; bump += 0.0006 * rust * spot * near(0.03); cave = rust * (1.0 - smoothstep(0.3, 0.6, spot)) * 0.7;",
+  brushed: "cave = 0.0;",
+  stone: "cave = clamp(0.35 * vein + 0.2 * pit + 0.45 * (1.0 - smoothstep(0.3, 0.55, mid)) * near(0.1), 0.0, 1.0);",
+  plaster: "cave = 0.2 * (1.0 - smoothstep(0.3, 0.55, mid)) * near(0.14);",
+  asphalt: "cave = clamp(0.5 * crack + 0.3 * (1.0 - chip) * near(0.01), 0.0, 1.0);",
+  grains: "cave = 0.2 * (1.0 - smoothstep(0.3, 0.55, mid)) * near(0.12);",
+  paper: "cave = 0.25 * (1.0 - smoothstep(0.3, 0.55, crease)) * near(0.07);",
+  weave: "cave = 0.5 * (1.0 - thread) * near(0.0032) + 0.3 * (1.0 - smoothstep(0.3, 0.55, fold)) * near(0.3);",
+  leaf: "cave = 0.35 * (1.0 - smoothstep(0.3, 0.55, small)) * near(0.02);",
+  sleek: "cave = 0.0;",
+  plain: "cave = 0.25 * (1.0 - smoothstep(0.3, 0.55, mid)) * near(0.09);",
+};
 /** For a surface that brings its own picture or laid pattern. */
 const OVERLAY = `float big = f3(P * 1.2 + uSeed * 20.0), mid = f3(P * 9.0); tint = vec3((0.88 + 0.2 * big) * (0.94 + 0.12 * mid)); rough = 0.12 * (mid - 0.4);`;
 
@@ -48,14 +67,17 @@ function placeOf(o: THREE.Object3D): number {
   return (n % 997) / 997;
 }
 
-/** `laid`: the surface already has a picture or pattern, which stays. `wear`: 0 clean to 1 weathered. `seed`, 0 to 1, for things whose place in the tree changes. */
-export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear: number, seed?: number): Patch {
+/** `soak` 0 dry to 1 rained on, for the cinematic finish; a frame may change its value. */
+export type Rich = { soak: THREE.IUniform<number> };
+
+/** `laid`: the surface already has a picture or pattern, which stays. `wear`: 0 clean to 1 weathered. `seed`, 0 to 1, for things whose place in the tree changes. `rich`: metal, rust and hollows too, for the cinematic finish. */
+export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear: number, seed?: number, rich?: Rich): Patch {
   const pattern = laid ? undefined : patternFor(kind);
-  const own = { uSeed: { value: 0 }, uLong: { value: new THREE.Vector3(1, 0, 0) }, uWear: { value: wear } };
+  const own = { uSeed: { value: 0 }, uLong: { value: new THREE.Vector3(1, 0, 0) }, uWear: { value: wear }, ...(rich ? { uSoak: rich.soak } : {}) };
   const size = new THREE.Vector3();
   const scale = new THREE.Vector3();
   return {
-    customProgramCacheKey: () => `realistic-${pattern ?? "laid"}`,
+    customProgramCacheKey: () => `realistic-${pattern ?? "laid"}${rich ? "-rich" : ""}`,
     onBeforeRender: (_r, _s, _c, geometry, object) => {
       own.uSeed.value = seed ?? placeOf(object);
       if (!geometry.boundingBox) geometry.computeBoundingBox();
@@ -75,7 +97,7 @@ export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear:
             vMetres = position * vec3(length(all[0].xyz), length(all[1].xyz), length(all[2].xyz)); vSide = abs(normal); }`);
       p.fragmentShader = p.fragmentShader
         .replace("#include <common>", `#include <common>
-          varying vec3 vMetres, vSide; uniform float uSeed, uWear; uniform vec3 uLong; float sBump, sRough;
+          varying vec3 vMetres, vSide; uniform float uSeed, uWear; uniform vec3 uLong; float sBump, sRough;${rich ? " uniform float uSoak; float sRust, sCave;" : ""}
           ${NOISE}${NOISE_3D}${WOOD}${STEADY}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           { vec3 P = vMetres + uSeed * 13.0; float px = length(fwidth(vMetres)) * 0.7;
@@ -84,8 +106,11 @@ export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear:
             float end = dot(f, uLong); vec3 along = end > 0.5 ? uLong.yzx : uLong, across = vec3(1.0) - f - along;
             vec2 s = vec2(dot(vMetres, along), dot(vMetres, across)); vec3 tint = vec3(1.0); float bump = 0.0, rough = 0.0;
             ${pattern ? GLSL[pattern] : OVERLAY}
+            ${rich ? `float rust = 0.0, cave = 0.0; ${pattern ? RICH[pattern] : "cave = 0.2 * (1.0 - smoothstep(0.3, 0.55, mid)) * near(0.1);"} tint *= 1.0 - uSoak * (0.12 + 0.38 * cave); rough -= uSoak * ${pattern === "leaf" ? "0.04" : "(0.12 + 0.45 * cave)"}; sRust = rust; sCave = cave;` : ""}
             diffuseColor.rgb *= tint; sBump = bump; sRough = rough; }`)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sRough, 0.05, 1.0);")
+        .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>${rich ? "\nmetalnessFactor *= 1.0 - sRust;" : ""}`)
+        .replace("#include <aomap_fragment>", `#include <aomap_fragment>${rich ? "\nreflectedLight.indirectDiffuse *= 1.0 - 0.6 * sCave; reflectedLight.indirectSpecular *= 1.0 - 0.7 * sCave * (1.0 - uSoak); reflectedLight.directDiffuse *= 1.0 - 0.18 * sCave;" : ""}`)
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition); vec3 r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1);
             normal = steady(abs(det) * normal - sign(det) * (dFdx(sBump) * r1 + dFdy(sBump) * r2), normal); }`)

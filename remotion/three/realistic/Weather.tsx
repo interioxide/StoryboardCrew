@@ -1,6 +1,7 @@
 /** Rain, snow, falling ash and mist for the realistic look, spread through the space in front of the camera. */
 import React from "react";
 import { hash2i } from "../../lib/noise";
+import { UNMIRRORED } from "../finish/mirror";
 import { Puffs, Streaks, type Puff, type Streak } from "./particles";
 
 type V3 = readonly [number, number, number];
@@ -21,7 +22,7 @@ export const RealisticWeather: React.FC<{ kind: "rain" | "snow" | "ash" | "mist"
       const near = Math.hypot(at[0] - eye[0], at[2] - eye[2]);
       return { at: [at[0], 0.15 + at[1] * 0.5, at[2]], size: 2.2 + 2 * hash2i(i, 4, 5), turn: hash2i(i, 5, 5) * 6 + 0.03 * t, alpha: 0.3 * Math.min(1, Math.max(0, (near - 3) / 4)), color: haze };
     });
-    return <Puffs puffs={puffs} floor={0} soft={0.9} />;
+    return <group userData={UNMIRRORED}><Puffs puffs={puffs} floor={0} soft={0.9} /></group>;
   }
   if (kind === "rain") {
     const fall: Streak[] = Array.from({ length: 3600 }, (_, i) => {
@@ -37,7 +38,7 @@ export const RealisticWeather: React.FC<{ kind: "rain" | "snow" | "ash" | "mist"
       const [x, z] = [spot[0] + (hash2i(i, turn, 9) - 0.5) * 13, spot[2] + (hash2i(i, turn, 10) - 0.5) * 11];
       return { from: [x, 0.012, z], to: [x + (hash2i(i, turn, 11) - 0.5) * 0.05, 0.014 + 0.09 * Math.sin(Math.PI * Math.min(1, age * 2)), z], width: 0.005, alpha: age < 0.5 ? 0.42 * (1 - age * 2) : 0, color: "#E4ECF2" };
     });
-    return <Streaks streaks={[...fall, ...land]} glow={false} />;
+    return <group userData={UNMIRRORED}><Streaks streaks={[...fall, ...land]} glow={false} /></group>;
   }
   const ash = kind === "ash";
   const flakes: Streak[] = Array.from({ length: ash ? 1100 : 2800 }, (_, i) => {
@@ -47,5 +48,5 @@ export const RealisticWeather: React.FC<{ kind: "rain" | "snow" | "ash" | "mist"
     const long = ash ? 0.012 * hash2i(i, 7, 4) : 0.003;
     return { from: at, to: [at[0] + long * Math.cos(t * 2 + i), at[1] + long * Math.sin(t * 2 + i), at[2]], width: ash ? 0.005 + 0.007 * r : 0.009 + 0.014 * r, alpha: ash ? 0.85 : 0.9, color: ash ? "#6D6964" : "#F6F9FC" };
   });
-  return <Streaks streaks={flakes} glow={false} />;
+  return <group userData={UNMIRRORED}><Streaks streaks={flakes} glow={false} /></group>;
 };

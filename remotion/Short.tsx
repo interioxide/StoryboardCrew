@@ -23,7 +23,7 @@ import { CrtOverlay, crtSyncTwitchPx } from "./fx/CrtOverlay";
 import { evaluateCamera } from "./lib/camera";
 import { cameraStyleOf } from "./lib/sceneCamera";
 import { isTalking, duckedVolume, musicVolumeProps } from "./lib/motion";
-import { DEFAULT_STYLE_BIBLE, scaleFrames } from "./lib/styleBible";
+import { DEFAULT_STYLE_BIBLE, finishOf, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
 import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
 
@@ -120,6 +120,7 @@ const SceneView: React.FC<{
           }}
           renderStyle={{
             look: plan.look ?? "illustrated",
+            ...finishOf(plan),
             shadingMode: bible.render_flags.shading_mode ?? DEFAULT_STYLE_BIBLE.render_flags.shading_mode,
             inkOutlines: plan.look === "realistic" ? "off" : bible.render_flags.ink_outlines ?? DEFAULT_STYLE_BIBLE.render_flags.ink_outlines,
             contactShadows: bible.render_flags.contact_shadows ?? DEFAULT_STYLE_BIBLE.render_flags.contact_shadows,
@@ -312,7 +313,7 @@ export const Short: React.FC<RenderPlan> = plan => {
   const spans = React.useMemo(() => sequenceSpans(plan.scenes, fps), [plan.scenes, fps]);
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      {plan.world && <WorldView plan={plan.world} frame={frame} width={plan.width} height={plan.height} clear={worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE)} />}
+      {plan.world && <WorldView plan={plan.world} frame={frame} width={plan.width} height={plan.height} clear={worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE)} {...finishOf(plan)} />}
       {plan.scenes.map((s, i) => {
         const span = spans[i]!;
         return (

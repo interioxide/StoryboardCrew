@@ -1,5 +1,6 @@
 /** An aerial shell at a night launch site: waiting in its mortar, cut open, climbing and bursting, filling the frame. Metres. */
 import React, { useMemo } from "react";
+import { GLOWS } from "../finish/lights";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { burstLight, GLOW, GRAVITY, HABITS, mayFlash, starsOf } from "../../lib/model/fireworksBurst";
@@ -194,7 +195,7 @@ const Embers: React.FC<{ list: Ember[] }> = ({ list }) => {
   at.needsUpdate = tone.needsUpdate = true;
   skin.uniforms.uPixel!.value = 2 / size.height;
   g.instanceCount = drawn.length;
-  return drawn.length ? <mesh geometry={g} material={skin} frustumCulled={false} renderOrder={25} /> : null;
+  return drawn.length ? <mesh geometry={g} material={skin} frustumCulled={false} renderOrder={25} userData={GLOWS} /> : null;
 };
 
 /** All the trails of one burst. */
@@ -234,7 +235,7 @@ export const Burst: React.FC<{ burst: SkyBurst; seed: number; flashes: boolean; 
   wave.uniforms.uStrong!.value = 0.035 * Math.max(0, 1 - burst.age / WAVE_S) ** 1.5;
   return (
     <group position={burst.at}>
-      <mesh geometry={g} material={skin} frustumCulled={false} renderOrder={30} />
+      <mesh geometry={g} material={skin} frustumCulled={false} renderOrder={30} userData={GLOWS} />
       <mesh material={glow} scale={half * 1.5} frustumCulled={false} renderOrder={29}><planeGeometry args={[1, 1]} /></mesh>
       {loud && burst.age < WAVE_S && <mesh material={wave} scale={SOUND * Math.max(0.01, burst.age)} frustumCulled={false} renderOrder={28}><sphereGeometry args={[1, 96, 64]} /></mesh>}
     </group>

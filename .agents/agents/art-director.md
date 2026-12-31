@@ -76,6 +76,8 @@ The machine, its materials and its studio stage are fixed by the fact sheet and 
 ## Realistic look (`Look: realistic` in `brief.md`)
 3D places and objects are drawn like real ones; people stay illustrated. Choose natural colours: earth, stone, wood, metal and cloth as they are in daylight, not bright flat ones. Put strong colour in clothing, light and one hero prop. Plan where the light comes from in every location (sun, window, lamp, fire). Name real materials (`wood`, `metal`, `stone`, `fabric`), since each one is drawn with its own grain and wear. Don't ask for outlines, cel shading or paper cut-outs.
 
+**Cinematic finish (`Finish: cinematic`):** the renderer adds soft glow round real lights, light beams from windows and lamps, mirrors in calm water, wet streets and polished floors, small natural detail on the ground, and one film grade for each `lighting` mood. Don't write any of it as a prop, an overlay or a colour. Plan for it: give each location one clear light source, choose `lighting` for its mood, and use rain, water or a polished floor where a reflection helps the story.
+
 ## Output: write `videos/<channel>/<slug>/style-bible.md`
 
 Be **exhaustive, complete, and meticulously detailed** for every location and every character — never abbreviate, generalize, or skip any environment layer or character equipment slot so `scene-director` can build every 3D set and character 1:1 with zero guesswork.

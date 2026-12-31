@@ -1,5 +1,6 @@
 /** The realistic drawing of the timed effects a script can ask for. One unit is a metre; motion follows gravity and drag. */
 import React, { useMemo } from "react";
+import { GLOWS } from "../finish/lights";
 import * as THREE from "three";
 import type { Vfx3dSpec } from "../../../src/script/scriptJson.js";
 import { burstLight, HABITS, starAt, starsOf, type Star } from "../../lib/model/fireworksBurst";
@@ -81,7 +82,7 @@ const Flames: React.FC<{ t: number; seed: number; tall: number; wide: number; co
   }, []);
   material.uniforms.uT!.value = t + seed * 3.1;
   material.uniforms.uA!.value = alpha;
-  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={5} />;
+  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={5} userData={GLOWS} />;
 };
 
 /** Marks lying on the ground: cracks that open, or rings that run out over water. */

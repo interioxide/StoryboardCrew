@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Prop3dSpec, SpacePropType } from "../../src/script/scriptJson.js";
@@ -81,7 +82,7 @@ const Planet: React.FC<{ prop: Prop3dSpec; tSec: number; seed: number }> = ({ pr
       {/* Fast-spinning gas giants bulge at the equator */}
       <mesh rotation={[0, start + spin, 0]} scale={[1, giant ? 0.94 : 1, 1]} castShadow receiveShadow>
         <sphereGeometry args={[0.92, 64, 48]} />
-        <meshStandardMaterial map={map ?? undefined} color={map ? "#FFFFFF" : (c ?? "#2A5CA8")} roughness={0.92} metalness={0} envMapIntensity={0.25} />
+        <meshStandardMaterial {...made("rock")} map={map ?? undefined} color={map ? "#FFFFFF" : (c ?? "#2A5CA8")} roughness={0.92} metalness={0} envMapIntensity={0.25} />
       </mesh>
       {style === "earth" && (
         <mesh rotation={[0, start + spin * 1.12, 0]}>
@@ -131,32 +132,32 @@ const Spaceship: React.FC<{ color: string; tSec: number; seed: number }> = ({ co
   return (
     <group position={[0, 1.45, 0]} rotation={[0.08, 0, Math.sin(tSec * 0.5 + seed) * 0.05]}>
       <mesh geometry={hullProfile()} rotation={[0, 0, -Math.PI / 2]} castShadow receiveShadow>
-        <meshStandardMaterial color={color} roughness={0.42} metalness={0.25} />
+        <meshStandardMaterial {...made("brushed-metal")} color={color} roughness={0.42} metalness={0.25} />
       </mesh>
       {[-0.55, 0.05, 0.6].map(x => (
         <mesh key={x} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
           <torusGeometry args={[x > 0.5 ? 0.244 : 0.291, 0.007, 6, 40]} />
-          <meshStandardMaterial color="#64748B" roughness={0.5} metalness={0.5} />
+          <meshStandardMaterial {...made("brushed-metal")} color="#64748B" roughness={0.5} metalness={0.5} />
         </mesh>
       ))}
       <mesh position={[0.72, 0.15, 0]} rotation={[0, 0, -0.24]} scale={[1.5, 0.62, 0.85]}>
         <sphereGeometry args={[0.15, 24, 16]} />
-        <meshStandardMaterial color="#10273B" roughness={0.08} metalness={0.6} />
+        <meshStandardMaterial {...made("glass")} color="#10273B" roughness={0.08} metalness={0.6} />
       </mesh>
       {([1, -1] as const).map(side => (
         <mesh key={side} geometry={shipWing(side)} castShadow receiveShadow>
-          <meshStandardMaterial color="#AEB9C7" roughness={0.45} metalness={0.3} />
+          <meshStandardMaterial {...made("brushed-metal")} color="#AEB9C7" roughness={0.45} metalness={0.3} />
         </mesh>
       ))}
       {/* Tail fin rooted in the hull */}
       <mesh geometry={shipWing(1)} position={[-0.32, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.55, 0.9, 0.55]} castShadow>
-        <meshStandardMaterial color="#B3261E" roughness={0.45} metalness={0.2} />
+        <meshStandardMaterial {...made("brushed-metal")} color="#B3261E" roughness={0.45} metalness={0.2} />
       </mesh>
       {nozzles.map(([z, y, r], i) => (
         <group key={i} position={[-0.98, y, z]}>
           <mesh rotation={[0, 0, -Math.PI / 2]}>
             <cylinderGeometry args={[r * 0.55, r, 0.2, 20, 1, true]} />
-            <meshStandardMaterial color="#3B4351" roughness={0.35} metalness={0.8} side={THREE.DoubleSide} />
+            <meshStandardMaterial {...made("brushed-metal")} color="#3B4351" roughness={0.35} metalness={0.8} side={THREE.DoubleSide} />
           </mesh>
           {([[1.3, 0.26, "#5FA8FF", 0.8], [0.8, 0.13, "#EAF6FF", 0.9]] as const).map(([len, wide, col, op]) => (
             <sprite key={len} position={[-0.22, 0, 0]} scale={[len * flame, wide, 1]}>
@@ -175,17 +176,17 @@ const SpaceStation: React.FC<{ color: string; tSec: number; seed: number }> = ({
   const realistic = useRenderStyle().look === "realistic";
   if (realistic) return <group position={[0, 1.55, 0]} rotation={[0.55, 0.45 + tSec * 0.05 + seed, 0.1]}><RealisticSpaceStation color={color} /></group>;
   const panel = getSolarPanelTexture();
-  const metal = <meshStandardMaterial color={color} roughness={0.45} metalness={0.3} />;
+  const metal = <meshStandardMaterial {...made("brushed-metal")} color={color} roughness={0.45} metalness={0.3} />;
   return (
     <group position={[0, 1.55, 0]} rotation={[0.55, 0.45 + tSec * 0.05 + seed, 0.1]}>
       <mesh castShadow>
         <boxGeometry args={[3.3, 0.09, 0.09]} />
-        <meshStandardMaterial color="#B8BFC9" roughness={0.5} metalness={0.4} />
+        <meshStandardMaterial {...made("brushed-metal")} color="#B8BFC9" roughness={0.5} metalness={0.4} />
       </mesh>
       {Array.from({ length: 16 }, (_, i) => (
         <mesh key={i} position={[-1.5 + i * 0.2, 0, 0]} rotation={[0, 0, 0.7]}>
           <boxGeometry args={[0.016, 0.13, 0.1]} />
-          <meshStandardMaterial color="#7C8592" roughness={0.5} metalness={0.5} />
+          <meshStandardMaterial {...made("brushed-metal")} color="#7C8592" roughness={0.5} metalness={0.5} />
         </mesh>
       ))}
       {/* Pressurised modules, joined end to end */}
@@ -202,22 +203,22 @@ const SpaceStation: React.FC<{ color: string; tSec: number; seed: number }> = ({
       ))}
       <mesh position={[0, -0.32, -0.08]}>
         <sphereGeometry args={[0.075, 16, 12]} />
-        <meshStandardMaterial color="#12283A" roughness={0.1} metalness={0.6} />
+        <meshStandardMaterial {...made("glass")} color="#12283A" roughness={0.1} metalness={0.6} />
       </mesh>
       {[-0.5, 0.5].map(x => (
         <mesh key={x} position={[x, 0, -0.36]} castShadow>
           <boxGeometry args={[0.26, 0.012, 0.62]} />
-          <meshStandardMaterial color="#F1F4F7" roughness={0.6} />
+          <meshStandardMaterial {...made("plastic")} color="#F1F4F7" roughness={0.6} />
         </mesh>
       ))}
       {/* Panel wings: each pair shares a mast fixed to the truss */}
       {[-1.55, -1.08, 1.08, 1.55].map(x => (
         <group key={x} position={[x, 0, 0]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.016, 0.016, 2.5, 8]} /><meshStandardMaterial color="#D3D8DE" roughness={0.4} metalness={0.5} /></mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.016, 0.016, 2.5, 8]} /><meshStandardMaterial {...made("brushed-metal")} color="#D3D8DE" roughness={0.4} metalness={0.5} /></mesh>
           {[-0.7, 0.7].map(z => (
             <mesh key={z} position={[0, 0, z]} rotation={[0.0, Math.PI / 2, 0]} castShadow>
               <boxGeometry args={[1.08, 0.014, 0.38]} />
-              <meshStandardMaterial map={panel ?? undefined} color={panel ? "#FFFFFF" : "#3457B0"} roughness={0.35} metalness={0.1} />
+              <meshStandardMaterial {...made("glass")} map={panel ?? undefined} color={panel ? "#FFFFFF" : "#3457B0"} roughness={0.35} metalness={0.1} />
             </mesh>
           ))}
         </group>
@@ -284,7 +285,7 @@ export const SpaceProp3D: React.FC<{ prop: Prop3dSpec; tSec: number; scenePct?: 
         <group position={[0, 1.45, 0]} rotation={[0.05, facing(0) + tSec * 0.03 + seed, 0]}>
           <mesh castShadow receiveShadow>
             <sphereGeometry args={[0.72, 64, 48]} />
-            <meshStandardMaterial map={map ?? undefined} color={map ? "#FFFFFF" : (c ?? "#BDB8AE")} bumpMap={height ?? undefined} bumpScale={2.2} roughness={1} metalness={0} envMapIntensity={0.15} />
+            <meshStandardMaterial {...made("rock")} map={map ?? undefined} color={map ? "#FFFFFF" : (c ?? "#BDB8AE")} bumpMap={height ?? undefined} bumpScale={2.2} roughness={1} metalness={0} envMapIntensity={0.15} />
           </mesh>
         </group>
       );
@@ -308,12 +309,12 @@ export const SpaceProp3D: React.FC<{ prop: Prop3dSpec; tSec: number; scenePct?: 
       return (
         <group position={[0, 1.4, 0]}>
           <mesh geometry={rockGeometry(1)} rotation={[tSec * 0.12 + seed, tSec * 0.2 + seed, 0.3]} castShadow receiveShadow>
-            <meshStandardMaterial color={c ?? "#8A8178"} vertexColors roughness={1} metalness={0} envMapIntensity={0.2} />
+            <meshStandardMaterial {...made("rock")} color={c ?? "#8A8178"} vertexColors roughness={1} metalness={0} envMapIntensity={0.2} />
           </mesh>
           {/* Loose fragments drift alongside, each with its own tumble */}
           {([[1.05, 0.42, 0.2, 0.16], [-0.98, -0.36, 0.3, 0.12], [0.6, -0.72, -0.4, 0.09]] as const).map(([x, y, z, s], i) => (
             <mesh key={i} geometry={rockGeometry(2 + i)} position={[x + tSec * 0.015 * (i - 1), y, z]} scale={s} rotation={[tSec * (0.3 + i * 0.1) + i, tSec * 0.25 + i * 1.4, 0]} castShadow>
-              <meshStandardMaterial color={c ?? "#8A8178"} vertexColors roughness={1} metalness={0} envMapIntensity={0.2} />
+              <meshStandardMaterial {...made("rock")} color={c ?? "#8A8178"} vertexColors roughness={1} metalness={0} envMapIntensity={0.2} />
             </mesh>
           ))}
         </group>
@@ -331,7 +332,7 @@ export const SpaceProp3D: React.FC<{ prop: Prop3dSpec; tSec: number; scenePct?: 
         <group position={[-0.7, 1.6, 0]} rotation={[0, 0, 0.12]}>
           {/* The nucleus is dark, dirty ice; the light comes from the gas around it */}
           <mesh geometry={rockGeometry(7)} scale={0.17} rotation={[tSec * 0.25, tSec * 0.18, 0]}>
-            <meshStandardMaterial color="#6B645C" vertexColors roughness={1} />
+            <meshStandardMaterial {...made("rock")} color="#6B645C" vertexColors roughness={1} />
           </mesh>
           <Glow size={1.25} color="#CFEFE4" opacity={0.85} />
           <Glow size={2.1} color="#8FD6C8" opacity={0.28} />

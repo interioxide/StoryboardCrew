@@ -133,6 +133,7 @@ audio:
 
 render_flags: # CPU-only safety toggles
   look: realistic # look given to new videos: "realistic" or "illustrated"; each video keeps the one it was made with
+  finish: cinematic # finish given to new realistic videos: "cinematic" (glow, beams, mirrors, ground detail, film grade; settings in `finish_3d`) or "standard"; each video keeps the one it was made with
   film_grain_overlay: true
   grain_opacity: 0.035 # 3-5% subtle paper/film grain
   motion_blur_whip: true

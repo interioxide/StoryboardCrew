@@ -6,7 +6,8 @@ import { type AroundKind, type AroundSpot, type LandPlace } from "../../../lib/w
 import type { WorldStyle } from "../../../lib/world/types";
 import { Surface } from "../finish";
 import { farBuilding, farHouse } from "./Homes";
-import { Copies, crown, CROWNS, trunk, useLeaves, type Spot } from "./Plants";
+import { Copies, type Spot } from "../../Copies";
+import { crown, CROWNS, trunk, useLeaves } from "./Plants";
 import { boulder } from "./shapes";
 
 const at = (n: number, seed: number) => hash2i(n, seed, 977);

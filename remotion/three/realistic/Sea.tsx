@@ -2,17 +2,22 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { NOISE } from "./glsl";
+import { calm } from "../../lib/mirror";
+import { useRenderStyle } from "../RenderStyleContext";
+import { MIRROR_GLSL, mirrorUniforms } from "../finish/mirror";
 
 export type SeaProps = { baseY: number; shallow: string; deep: string; t: number; amp: number; river: boolean; foamZ?: number | undefined };
 export const RealisticSea: React.FC<SeaProps> = ({ baseY, shallow, deep, t, amp, river, foamZ }) => {
+  const mirrored = Boolean(useRenderStyle().finish);
   const [material, own] = useMemo(() => {
     const u = { uT: { value: 0 }, uAmp: { value: amp }, uDeep: { value: new THREE.Color(deep) }, uShallow: { value: new THREE.Color(shallow) } };
     const m = new THREE.MeshStandardMaterial({ color: "#FFFFFF", roughness: 0.08, metalness: 0, envMapIntensity: 0.9 });
+    if (mirrored) m.userData.mirror = mirrorUniforms();
     m.onBeforeCompile = p => {
-      Object.assign(p.uniforms, u);
+      Object.assign(p.uniforms, u, mirrored ? m.userData.mirror : {});
       p.vertexShader = p.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSea; varying vec2 vOwn;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSea = (modelMatrix * vec4(position, 1.0)).xyz; vOwn = vec2(position.x, -position.y);");
       p.fragmentShader = p.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-          varying vec3 vSea; varying vec2 vOwn; uniform float uT, uAmp; uniform vec3 uDeep, uShallow; float sFoam;
+          varying vec3 vSea; varying vec2 vOwn; uniform float uT, uAmp; uniform vec3 uDeep, uShallow; float sFoam;${mirrored ? `${MIRROR_GLSL} vec3 sFlat;` : ""}
           ${NOISE}
           /** Slope of the water at p, from long swells down to ripples; each size drops out once too small to see. */
           vec2 slope(vec2 p, float px){
@@ -31,14 +36,18 @@ export const RealisticSea: React.FC<SeaProps> = ({ baseY, shallow, deep, t, amp,
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.86), sFoam);`)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(0.07 + 0.22 * smoothstep(0.03, 0.8, sPx), 0.85, sFoam);")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-          { vec2 s = slope(vSea.xz, sPx) * (0.012 + uAmp * 0.42) * mix(1.0, 0.35, smoothstep(0.05, 1.2, sPx)); vec3 n = normalize(vec3(-s.x, 1.0, -s.y)), v = normalize(cameraPosition - vSea), r = reflect(-v, n); r.y = max(abs(r.y), 0.06); // A wave mirrors the sky, never the land under it.
+          { vec2 s = slope(vSea.xz, sPx) * (0.012 + uAmp * 0.42) * mix(1.0, 0.35, smoothstep(0.05, 1.2, sPx)); vec3 n = normalize(vec3(-s.x, 1.0, -s.y))${mirrored ? "; sFlat = n; vec3 v" : ", v"} = normalize(cameraPosition - vSea), r = reflect(-v, n); r.y = max(abs(r.y), 0.06); // A wave mirrors the sky, never the land under it.
             normal = normalize((viewMatrix * vec4(normalize(v + normalize(r)), 0.0)).xyz); }`);
+      // The scene itself takes the place of the plain sky in the water, where there is something to mirror.
+      if (mirrored) p.fragmentShader = p.fragmentShader.replace("#include <lights_fragment_end>", /* glsl */ `#include <lights_fragment_end>
+          { vec3 v = normalize(cameraPosition - vSea); vec4 seen = mirrorAt((viewMatrix * vec4(sFlat - vec3(0.0, 1.0, 0.0), 0.0)).xy * 0.42, 0.10 + 0.5 * smoothstep(0.05, 0.8, sPx));
+            float k = uMirror * (1.0 - sFoam), f = 0.03 + 0.97 * pow(1.0 - max(dot(sFlat, v), 0.0), 5.0); reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * (1.0 - seen.a * k) + seen.rgb * f * k; }`);
     };
-    m.customProgramCacheKey = () => `realistic-sea-${river}-${foamZ ?? "open"}`;
+    m.customProgramCacheKey = () => `realistic-sea-${river}-${foamZ ?? "open"}${mirrored ? "-mirror" : ""}`;
     return [m, u] as const;
-  }, [amp, deep, shallow, river, foamZ]);
+  }, [amp, deep, shallow, river, foamZ, mirrored]);
   own.uT.value = t;
   // The land side stays where the illustrated water ends; the far side runs out into the haze.
   const [near, far] = foamZ === undefined ? [-230, 230] : foamZ < 0 ? [-48, 200] : [-200, 48];
-  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, baseY, 0]} receiveShadow material={material}><planeGeometry args={[460, far - near]} onUpdate={g => { if (!g.userData.moved) { g.translate(0, -(near + far) / 2, 0); g.userData.moved = true; } }} /></mesh>;
+  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, baseY, 0]} receiveShadow material={material} {...(mirrored ? { userData: { mirror: [{ strength: calm(amp) }] } } : {})}><planeGeometry args={[460, far - near]} onUpdate={g => { if (!g.userData.moved) { g.translate(0, -(near + far) / 2, 0); g.userData.moved = true; } }} /></mesh>;
 };

@@ -380,3 +380,16 @@ export function hiddenShowcaseDressingIndices(
   });
   return hidden;
 }
+
+/**
+ * Which pieces can be drawn together: the same thing in the same colour, two or more of it. `variant` tells apart those
+ * whose shape differs. Answers lists of indices; whatever is in none is drawn on its own.
+ */
+export function repeats(items: readonly DressingItemSpec[], hidden: ReadonlySet<number> | undefined, variant: (index: number) => string | null): number[][] {
+  const same = new Map<string, number[]>();
+  items.forEach((d, i) => {
+    const v = hidden?.has(i) || d.text || d.screenMotif || d.screenSubject || d.screenLines?.length ? null : variant(i);
+    if (v !== null) same.set(`${d.kind}|${d.color ?? ""}|${v}`, [...(same.get(`${d.kind}|${d.color ?? ""}|${v}`) ?? []), i]);
+  });
+  return [...same.values()].filter(own => own.length > 1);
+}

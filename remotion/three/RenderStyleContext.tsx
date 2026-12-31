@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from "react";
+import type { Finish3d } from "../lib/finish";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 
 export type ShadingMode = "pbr" | "toon";
@@ -10,6 +11,8 @@ export type Look = "illustrated" | "realistic";
 export type RenderStyleConfig = {
   /** Missing = illustrated. */
   look?: Look;
+  /** Settings of the cinematic finish. Missing = the standard finish. */
+  finish?: Finish3d;
   shadingMode: ShadingMode;
   inkOutlines: InkOutlineMode;
   contactShadows: boolean;

@@ -15,7 +15,7 @@ const STUFF: Record<Stuff, { kind: SurfaceMaterialKind; rough: number; metal?: n
 };
 
 /** `colours` is absent in a draft. `wet`: 0 dry to 1 soaked by rain. */
-export type Finish = { colours: WorldStyle["finish"]; wet: number } | null;
+export type Finish = { colours: WorldStyle["finish"]; wet: number; /** The cinematic finish. */ rich?: boolean } | null;
 export const FinishContext = React.createContext<Finish>(null);
 export const useFinish = (): Finish => React.useContext(FinishContext);
 
@@ -28,8 +28,10 @@ export const Surface: React.FC<{ colour: string; clip: THREE.Plane[]; stuff: Stu
   ({ colour, clip, stuff, real, seed = 0, shine = 0, flat = false, dull = 0.9 }) => {
     const finish = useFinish();
     const { kind, rough, metal = 0, wear = 0.5 } = STUFF[stuff];
+    const rich = Boolean(finish?.rich), soak = React.useMemo(() => ({ value: 0 }), []);
+    soak.value = stuff === "skin" || stuff === "hat" ? 0 : finish?.wet ?? 0;
     const patch = React.useMemo(() => {
-      const p = realisticSurface(kind, false, wear, seed);
+      const p = realisticSurface(kind, false, wear, seed, rich ? { soak } : undefined);
       if (!flat) return p;
       return {
         ...p, customProgramCacheKey: () => `${p.customProgramCacheKey.call(undefined as never)}-flat`,
@@ -38,7 +40,7 @@ export const Surface: React.FC<{ colour: string; clip: THREE.Plane[]; stuff: Stu
           shader.vertexShader = shader.vertexShader.replace("varying vec3 vMetres, vSide;", "varying vec3 vMetres, vSide; attribute vec3 aFlat;").replace("vMetres = position *", "vMetres = aFlat *");
         },
       };
-    }, [kind, wear, seed, flat]);
+    }, [kind, wear, seed, flat, rich, soak]);
     if (!finish) return <meshStandardMaterial color={colour} roughness={dull - shine} side={THREE.DoubleSide} clippingPlanes={clip} clipShadows />;
     const base = new THREE.Color(real ?? colour).multiplyScalar(1 - 0.28 * finish.wet * (stuff === "skin" || stuff === "hat" ? 0 : 1));
     return <meshStandardMaterial key="real" color={base} roughness={rough * (1 - 0.45 * finish.wet)} metalness={metal} side={THREE.DoubleSide} clippingPlanes={clip} clipShadows {...patch} />;

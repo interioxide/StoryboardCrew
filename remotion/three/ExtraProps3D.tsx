@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Prop3dSpec } from "../../src/script/scriptJson.js";
@@ -934,7 +935,7 @@ export const ExtraProp3D: React.FC<{
             {/* Shimmering shallow flooded water bed */}
             <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[t.w - 0.28, t.d - 0.28]} />
-              {realistic ? <meshStandardMaterial color="#4E6B66" roughness={0.12} metalness={0.2} /> : <meshBasicMaterial color="#7AB3C6" />}
+              {realistic ? <meshStandardMaterial {...made("glass")} color="#4E6B66" roughness={0.12} metalness={0.2} /> : <meshBasicMaterial color="#7AB3C6" />}
             </mesh>
             {/* Neat rows of lush green rice shoots */}
             {([-0.42, 0, 0.42] as const).map((rz, ri) => (

@@ -1,4 +1,5 @@
 /** The universe at large: a galaxy, a deep field of them, the edge of what can be seen, the first light, the cosmic web and stretching light. Sizes are in `COSMIC_RADIUS`. */
+import { made } from "./realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { COSMIC_RADIUS, cosmicWeb, galaxyField, UNIVERSE_GLY } from "../lib/cosmos";
@@ -237,11 +238,11 @@ export const BalloonUniverse: React.FC<{ color?: string | undefined; tSec: numbe
     <group rotation={[0, tSec * 0.12, 0]}>
       <mesh scale={[size, size * tall, size]} userData={INKLESS}>
         <sphereGeometry args={[1, 64, 48]} />
-        <meshPhysicalMaterial color={color} roughness={0.28} clearcoat={0.8} clearcoatRoughness={0.15} emissive={color} emissiveIntensity={0.12} />
+        <meshPhysicalMaterial {...made("plastic")} color={color} roughness={0.28} clearcoat={0.8} clearcoatRoughness={0.15} emissive={color} emissiveIntensity={0.12} />
       </mesh>
       <mesh position={[0, -size * tall - 0.07, 0]} userData={INKLESS}>
         <coneGeometry args={[0.14, 0.2, 24]} />
-        <meshPhysicalMaterial color={color} roughness={0.35} />
+        <meshPhysicalMaterial {...made("plastic")} color={color} roughness={0.35} />
       </mesh>
       {DOTS.map((d, i) => (
         <group key={i} position={[d.x * size * 1.015, d.y * size * tall * 1.015, d.z * size * 1.015]} quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)} scale={0.13}>

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
+import { FINISHES, type VideoFinish } from "../../remotion/lib/finish.js";
 import { CAMERA_STYLES, type CameraStyle } from "../../remotion/lib/world/places.js";
 import { CHANNEL_ID_RE, LOOKS, type VideoFormat, type VideoLook } from "../script/scriptJson.js";
 import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
@@ -100,6 +101,19 @@ export function readBriefLook(briefMd: string | undefined): VideoLook | undefine
 export function briefLook(videoDir: string): VideoLook | undefined {
   const p = join(videoDir, "brief.md");
   return existsSync(p) ? readBriefLook(readFileSync(p, "utf8")) : undefined;
+}
+
+/** The brief.md `Finish:` line, absent → undefined (a video made before finishes were recorded, or an illustrated one). */
+export function readBriefFinish(briefMd: string | undefined): VideoFinish | undefined {
+  const raw = briefMd?.match(/^[*_]*Finish\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (raw === undefined) return undefined;
+  if ((FINISHES as readonly string[]).includes(raw)) return raw as VideoFinish;
+  throw new ConfigError(`brief.md: Finish: "${raw}" is not a finish (use "Finish: cinematic" or "Finish: standard")`);
+}
+
+export function briefFinish(videoDir: string): VideoFinish | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefFinish(readFileSync(p, "utf8")) : undefined;
 }
 
 /** The brief.md `Camera:` line, absent → undefined (a video made before the choice existed). */

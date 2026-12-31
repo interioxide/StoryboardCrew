@@ -1,14 +1,16 @@
 import React from "react";
 import type { DressingItemSpec, DressingKind, Scene3dSpec } from "../../../src/script/scriptJson.js";
-import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../lib/dressing";
+import { DRESSING_FOOTPRINT, repeats, WALL_DRESSING } from "../../lib/dressing";
 import { resolveCatalogModelForKind, type CatalogEntryInfo } from "../../lib/modelMatch";
 import { ContactShadow } from "../ContactShadow";
 import { Inked } from "../Inked";
 import { useRenderStyle } from "../RenderStyleContext";
-import { isFurniture } from "../../lib/realisticFurniture";
+import { buildFurniture, FURNITURE_COLOR, isFurniture, LAMP_HEIGHT } from "../../lib/realisticFurniture";
 import { hangFrom, isFixture } from "../../lib/realisticFixtures";
 import { RealisticFixture } from "../realistic/Fixtures";
 import { RealisticFurniture } from "../realistic/Furniture";
+import { canCopy } from "../../lib/realisticHouse";
+import { BuiltCopies } from "../realistic/House";
 import { isSmall } from "../../lib/realisticSmall";
 import { RealisticSmall } from "../realistic/Small";
 import { GlbModelProp } from "../Props3D";
@@ -46,9 +48,24 @@ export const Dressing: React.FC<{
   /** Height of the room's ceiling, which a chandelier hangs from in the realistic look. */
   ceiling?: number | undefined;
 }> = ({ items, hiddenIndices, frame, fps, modelCatalog, lighting = "day", ceiling }) => {
-  const realistic = useRenderStyle().look === "realistic";
+  const { look, finish } = useRenderStyle(), realistic = look === "realistic";
+  const hidden = hiddenIndices ? [...hiddenIndices].join() : "";
+  /** With the cinematic finish, sixteen of the same chair are one chair drawn in sixteen places. */
+  const together = React.useMemo(() => {
+    if (!finish || !realistic) return [];
+    return repeats(items, hiddenIndices, i => {
+      const { kind, color } = items[i]!;
+      if (!isFurniture(kind) || kind === "poster" || kind === "window" || LAMP_HEIGHT[kind] !== undefined || resolveCatalogModelForKind(kind, modelCatalog, { hasCustomOverrides: Boolean(color) })) return null;
+      return canCopy(buildFurniture(kind, color, i % 4)) ? String(i % 4) : null;
+    }).map(own => {
+      const { kind, color } = items[own[0]!]!;
+      return { own, built: buildFurniture(kind as Exclude<typeof kind & keyof typeof FURNITURE_COLOR, "poster">, color, own[0]! % 4), places: own.map(i => ({ at: items[i]!.pos, turn: items[i]!.rotY ?? 0, scale: items[i]!.scale ?? 1, seed: i })) };
+    });
+  }, [items, hidden, finish, realistic, modelCatalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shared = new Set(together.flatMap(g => g.own));
   return (
   <>
+    {together.map(g => <BuiltCopies key={g.own.join()} built={g.built} places={g.places} indoors />)}
     {items.map((d, i) => {
       if (hiddenIndices?.has(i)) return null;
       const K = DRESSING_COMPONENTS[d.kind];
@@ -61,7 +78,7 @@ export const Dressing: React.FC<{
       });
       return (
         <group key={`${d.kind}-${i}`} position={realistic && d.kind === "chandelier" ? [d.pos[0], hangFrom(d.pos[1], ceiling, sc).y, d.pos[2]] : d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
-          {glbMatch ? (
+          {shared.has(i) ? null : glbMatch ? (
             <GlbModelProp modelId={glbMatch.modelId} targetHeightM={glbMatch.targetHeightM} />
           ) : realistic && isFurniture(d.kind) ? (
             <RealisticFurniture item={{ ...d, kind: d.kind }} seed={i} lighting={lighting}>

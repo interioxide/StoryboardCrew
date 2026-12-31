@@ -1,4 +1,8 @@
 import React, { useMemo } from "react";
+import { GLOWS } from "./finish/lights";
+import { lampBeam } from "../lib/beams";
+import { Beams } from "./finish/beams";
+import { useRenderStyle } from "./RenderStyleContext";
 import * as THREE from "three";
 import type { PracticalLightSpec } from "../../src/script/scriptJson.js";
 
@@ -38,6 +42,7 @@ const Glow: React.FC<{ pos: [number, number, number]; color: string; size: numbe
 );
 
 const Flashlight: React.FC<{ p: PracticalLightSpec; color: string; k: number; g: number }> = ({ p, color, k, g }) => {
+  const { finish } = useRenderStyle();
   const target = p.target ?? [p.pos[0], 0, p.pos[2] - 2];
   const aim = useMemo(() => {
     const o = new THREE.Object3D();
@@ -57,10 +62,10 @@ const Flashlight: React.FC<{ p: PracticalLightSpec; color: string; k: number; g:
     <>
       <primitive object={aim} />
       <spotLight position={p.pos} target={aim} color={color} intensity={6 * k} distance={14} angle={0.35} penumbra={0.6} decay={1.4} castShadow />
-      <mesh position={beam.mid} quaternion={beam.q}>
+      {finish ? <Beams beams={[lampBeam(p.pos, target, 0.35, color, 0.6 * Math.min(1.5, k))]} /> : <mesh position={beam.mid} quaternion={beam.q}>
         <coneGeometry args={[beam.radius, beam.len, 24, 1, true]} />
         <meshBasicMaterial color={color} transparent opacity={0.12 * g} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
+      </mesh>}
       <Glow pos={p.pos} color={color} size={0.7} opacity={0.85 * g} />
       {/* Pool of light where the beam lands: only on the ground; aimed at a person it would float as a disc. */}
       {target[1] < 0.35 && <mesh position={[target[0], target[1] + 0.03, target[2]]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -72,8 +77,9 @@ const Flashlight: React.FC<{ p: PracticalLightSpec; color: string; k: number; g:
 };
 
 /** Visible practical lights: each is a real light plus an additive glow (and a beam for flashlights). */
-export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: number }> = ({ practicals, glow: g = 1 }) => (
-  <>
+export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: number }> = ({ practicals, glow: g = 1 }) => {
+  const { finish } = useRenderStyle();
+  return <>
     {practicals.map((p, i) => {
       const color = p.color ?? DEFAULT_COLOR[p.type];
       const k = p.intensity ?? 1;
@@ -98,7 +104,7 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: num
             <group key={i}>
               <directionalLight position={p.pos} color={color} intensity={0.9 * k} target-position={target} />
               {/* Diagonal volumetric sunbeam / god-ray shaft from window into room */}
-              <mesh position={[mid.x, mid.y, mid.z]} quaternion={q}>
+              {finish ? <Beams beams={[lampBeam(p.pos, target, Math.atan(1.1 / len), color, 0.3 * Math.min(1.5, k))]} /> : <mesh position={[mid.x, mid.y, mid.z]} quaternion={q}>
                 <cylinderGeometry args={[0.45, 1.35, len, 12, 1, true]} />
                 <meshBasicMaterial
                   color={color}
@@ -108,7 +114,7 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: num
                   depthWrite={false}
                   side={THREE.DoubleSide}
                 />
-              </mesh>
+              </mesh>}
               <Glow pos={p.pos} color={color} size={2.8} opacity={0.38 * g} />
             </group>
           );
@@ -116,7 +122,7 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: num
         case "door-crack":
           return (
             <group key={i}>
-              <mesh position={[p.pos[0], 0.03, p.pos[2]]}>
+              <mesh position={[p.pos[0], 0.03, p.pos[2]]} userData={GLOWS}>
                 <boxGeometry args={[0.9, 0.04, 0.02]} />
                 <meshBasicMaterial color={color} />
               </mesh>
@@ -133,5 +139,5 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: num
           );
       }
     })}
-  </>
-);
+  </>;
+};

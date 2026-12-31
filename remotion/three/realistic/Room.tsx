@@ -10,6 +10,8 @@ import { buildRoom, type RoomOptions } from "../../lib/realisticRoom";
 import { getStainedGlassTexture } from "../textures";
 import { NOISE } from "./glsl";
 import { BuiltParts } from "./House";
+import { SUNBEAM, windowBeam } from "../../lib/beams";
+import { Beams } from "../finish/beams";
 
 type Lighting = Scene3dSpec["lighting"];
 /** Light from outside: colour, strength, height above the horizon in degrees, and how far round to the left. */
@@ -69,7 +71,7 @@ export const Outside: React.FC<{ sky: RealisticSky; backdrop: string; t: number;
 };
 
 /** Sun or moon behind the back wall. Only its own openings let it in. */
-const LightIn: React.FC<{ lighting: Lighting; holes: ReturnType<typeof buildRoom>["holes"]; strength: number }> = ({ lighting, holes, strength }) => {
+const LightIn: React.FC<{ lighting: Lighting; holes: ReturnType<typeof buildRoom>["holes"]; strength: number; t: number }> = ({ lighting, holes, strength, t }) => {
   const [color, power, high, round] = OUTSIDE[lighting];
   const target = useMemo(() => { const o = new THREE.Object3D(); o.position.set(0, 1.5, 7); return o; }, []);
   const from = useMemo(() => {
@@ -81,8 +83,13 @@ const LightIn: React.FC<{ lighting: Lighting; holes: ReturnType<typeof buildRoom
     for (const h of holes) s.holes.push(new THREE.Path([[h.x, h.y], [h.x, h.y + h.h], [h.x + h.w, h.y + h.h], [h.x + h.w, h.y]].map(([x, y]) => new THREE.Vector2(x! - 13, y!))));
     return new THREE.ShapeGeometry(s);
   }, [holes]);
+  const beams = useMemo(() => {
+    const way = [-from[0], 1.5 - from[1], 7 - from[2]] as const;
+    return holes.map(h => windowBeam({ x: h.x - 13, y: h.y, w: h.w, h: h.h }, way, color, SUNBEAM[lighting]! * Math.min(1, strength)));
+  }, [from, holes, color, lighting, strength]);
   return (
     <>
+      <Beams beams={beams} t={t} />
       <primitive object={target} />
       <directionalLight
         position={from} target={target} color={color} intensity={power * strength} castShadow
@@ -122,7 +129,7 @@ export const RealisticRoom: React.FC<{ options: RoomOptions; lighting: Lighting;
       <BuiltParts built={room.built} indoors cast={false} lit={sky.dark < 0.3 ? 0.8 : sky.dark < 0.5 ? 0.45 : 0.05} />
       <BuiltParts built={room.ceiling} indoors cast={false} bounce={[sky.dark > 0.3 ? "#8C7A6A" : "#FFF3E2", sky.dark > 0.3 ? 0.24 : 0.42]} />
       {room.holes.length > 0 && <Outside sky={lighting === "candlelit" ? REALISTIC_SKY.night : sky} backdrop={backdrop} t={t} rain={weather === "rain" || weather === "mist"} />}
-      {room.holes.length > 0 && <LightIn lighting={lighting} holes={room.holes} strength={room.paper ? 0 : (weather === "rain" ? 0.4 : 1) * (pane === "stained" ? 0.5 : 1)} />}
+      {room.holes.length > 0 && <LightIn lighting={lighting} holes={room.holes} strength={room.paper ? 0 : (weather === "rain" ? 0.4 : 1) * (pane === "stained" ? 0.5 : 1)} t={t} />}
       {pane && <Panes holes={room.holes} lighting={lighting} kind={pane} />}
     </>
   );

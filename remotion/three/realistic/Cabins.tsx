@@ -1,5 +1,6 @@
 /** Draws the vehicle interiors of `lib/realisticCabins.ts`: scenery passing the windows, the sun coming in through them, and lamps. */
 import React, { useMemo } from "react";
+import { SCREEN } from "../finish/lights";
 import * as THREE from "three";
 import type { Scene3dSpec } from "../../../src/script/scriptJson.js";
 import { buildCabin, buildCabinCeiling, buildStrap, CABIN, type CabinKind, DISPLAY_Z, DISPLAYS, STRAPS } from "../../lib/realisticCabins";
@@ -84,7 +85,7 @@ function display(kind: string): THREE.CanvasTexture {
 const Displays: React.FC<{ glow: number }> = ({ glow }) => (
   <>
     {DISPLAYS.map(([x, y, w, h, kind], i) => (
-      <mesh key={i} position={[x, y, DISPLAY_Z + 0.002]} userData={{ ink: false }}>
+      <mesh key={i} position={[x, y, DISPLAY_Z + 0.002]} userData={{ ink: false, ...SCREEN }}>
         <planeGeometry args={[w, h]} />
         <meshStandardMaterial color="#050607" roughness={0.18} emissive="#FFFFFF" emissiveMap={display(kind)} emissiveIntensity={glow} />
       </mesh>

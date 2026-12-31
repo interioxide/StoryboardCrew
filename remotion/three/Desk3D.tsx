@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { GLOWS, SCREEN } from "./finish/lights";
 import * as THREE from "three";
 import type { SceneEra } from "../../src/script/scriptJson.js";
 import { getBeveledBoxGeometry } from "../lib/bevelGeo";
@@ -110,7 +111,7 @@ const ComputerWorkstation: React.FC<{
         <Part size={[0.78, 0.14, 0.56]} pos={[0, 0.07, -0.04]} color="#DDD6C7" />
         <Part size={[0.18, 0.02, 0.04]} pos={[0.22, 0.08, 0.25]} color="#334155" />
         <Part size={[0.62, 0.52, 0.48]} pos={[0, 0.4, -0.04]} color="#E7E1D3" />
-        <mesh position={[0, 0.41, 0.205]}>
+        <mesh position={[0, 0.41, 0.205]} userData={SCREEN}>
           <planeGeometry args={[0.48, 0.38]} />
           <meshBasicMaterial map={screenTex} />
         </mesh>
@@ -131,7 +132,7 @@ const ComputerWorkstation: React.FC<{
       {/* Thin-bezel widescreen monitor housing */}
       <Part size={[0.98, 0.58, 0.045]} pos={[0, 0.48, -0.15]} color="#1E293B" />
       {/* Illuminated illustrated UI screen */}
-      <mesh position={[0, 0.485, -0.124]}>
+      <mesh position={[0, 0.485, -0.124]} userData={SCREEN}>
         <planeGeometry args={[0.9, 0.5]} />
         <meshBasicMaterial map={screenTex} />
       </mesh>
@@ -281,7 +282,7 @@ export const Desk3D: React.FC<Desk3DProps> = ({
             <cylinderGeometry args={[0.045, 0.05, 0.28, 8]} />
             <SurfaceMaterial kind="paper" color="#FFF8E7" />
           </mesh>
-          <mesh position={[0.88, 0.47, -0.18]}>
+          <mesh position={[0.88, 0.47, -0.18]} userData={GLOWS}>
             <sphereGeometry args={[0.052, 8, 8]} />
             <meshBasicMaterial color="#FFD86B" />
           </mesh>

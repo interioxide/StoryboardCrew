@@ -5,6 +5,8 @@
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useRenderStyle } from "../RenderStyleContext";
+import { MIRROR_GLSL, mirrorUniforms, UNMIRRORED, type MirrorUniforms } from "../finish/mirror";
 import type { RealisticSky } from "../../lib/realisticLight";
 import { hash2i } from "../../lib/noise";
 import type { Tree } from "../../lib/realisticTrees";
@@ -109,27 +111,45 @@ const COVER: Record<GroundCover, string> = {
     col = base * mix(0.74, 1.2, h1(vec2(row, piece + 7.0))) * mix(1.0, mix(0.78, 1.18, w.grain) * mix(0.88, 1.08, w.fine) * w.dark, seen) * (0.86 + 0.24 * fbm(g * 0.8)); col *= 1.0 - 0.75 * gap; bump = (0.0008 * w.grain + 0.0003 * w.fine) * seen - 0.004 * gap; rough = 0.6 + 0.18 * w.grain;`,
 };
 
-export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet: number; snow: boolean; position: [number, number, number]; size: [number, number] }> = ({ cover, color, wet, snow, position, size }) => {
+/**
+ * How much each ground mirrors, for the cinematic finish: `shine` 0 to 1 and `soft` 0 to 1. Hard ground holds a film of rain
+ * with puddles in it, earth only the puddles; grass and sand soak the rain up. Indoors, tiles and boards are polished.
+ */
+const SHINE: Partial<Record<GroundCover, string>> = {
+  asphalt: `float pool = smoothstep(0.44, 0.58, fbm(g * 0.33 + 20.0)); shine = uWet * mix(0.62, 1.0, pool); soft = mix(0.42, 0.10, pool); col *= mix(1.0, 0.72, uWet * (1.0 - pool)); rough = mix(rough, mix(0.38, 0.09, pool), uWet); bump *= 1.0 - 0.7 * uWet;`,
+  cobble: `float pool = smoothstep(0.50, 0.62, fbm(g * 0.4 + 20.0)); shine = uWet * mix(0.5, 1.0, pool); soft = mix(0.5, 0.14, pool); col *= mix(1.0, 0.6, uWet); rough = mix(rough, 0.3, uWet); bump *= 1.0 - 0.8 * uWet * pool;`,
+  dirt: `float pool = smoothstep(0.56, 0.64, fbm(g * 0.4 + 20.0)) * uWet; shine = pool; soft = 0.12; col *= mix(1.0, 0.6, max(uWet * 0.6, pool)); rough = mix(rough, 0.12, pool); bump *= 1.0 - 0.95 * pool;`,
+  tile: `shine = max(uWet, uPolish * (1.0 - 0.8 * joint)); soft = mix(0.30 + 0.3 * wear, 0.15, uWet); rough = mix(rough, 0.3, shine * 0.6); col *= mix(1.0, 0.7, uWet);`,
+  wood: `shine = max(uWet, uPolish * 0.7) * (1.0 - gap); soft = 0.5; rough = mix(rough, 0.4, shine * 0.5); col *= mix(1.0, 0.7, uWet);`,
+};
+
+/** `polish`: 0 a bare floor to 1 a waxed one. It shows with the cinematic finish only, as does a mirror in wet ground. */
+export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet: number; snow: boolean; position: [number, number, number]; size: [number, number]; polish?: number }> = ({ cover, color, wet, snow, position, size, polish = 0 }) => {
+  const mirrored = Boolean(useRenderStyle().finish), shiny = mirrored && !snow && (wet > 0 || polish > 0) ? SHINE[cover] : undefined;
   const material = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0, envMapIntensity: 0.6 });
-    const own = { uWet: { value: wet } };
+    if (shiny) m.userData.mirror = mirrorUniforms();
+    const own = { uWet: { value: wet }, ...(shiny ? { uPolish: { value: polish }, ...m.userData.mirror as MirrorUniforms } : {}) };
     m.onBeforeCompile = p => {
       Object.assign(p.uniforms, own);
       p.vertexShader = p.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGround;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xyz;");
       p.fragmentShader = p.fragmentShader
-        .replace("#include <common>", `#include <common>\nvarying vec3 vGround; uniform float uWet; float gBump, gRough; mat2 turn(float a){ return mat2(cos(a), sin(a), -sin(a), cos(a)); }\n${NOISE}${NOISE_3D}${WOOD}${STEADY}`)
+        .replace("#include <common>", `#include <common>\nvarying vec3 vGround; uniform float uWet; float gBump, gRough;${shiny ? ` uniform float uPolish; float gShine, gSoft; ${MIRROR_GLSL}` : ""} mat2 turn(float a){ return mat2(cos(a), sin(a), -sin(a), cos(a)); }\n${NOISE}${NOISE_3D}${WOOD}${STEADY}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
-          { vec2 g = vGround.xz; float far = length(vGround - cameraPosition), bump = 0.0, rough = 0.94; vec3 base = diffuseColor.rgb, col = base; ${COVER[cover]} ${snow ? "float drift = smoothstep(0.30, 0.58, 0.6 * fbm(g * 0.7) + 0.4 * fbm(g * 5.0) + bump * 6.0); col = mix(col, vec3(0.74, 0.79, 0.86) * (0.9 + 0.16 * fbm(g * 3.0)), drift * 0.94); rough = mix(rough, 0.8, drift); bump = mix(bump, 0.02 * fbm(g * 2.0) + 0.02, drift);" : ""} diffuseColor.rgb = col; gBump = bump; gRough = rough; }`)
+          { vec2 g = vGround.xz; float far = length(vGround - cameraPosition), bump = 0.0, rough = 0.94; vec3 base = diffuseColor.rgb, col = base; ${COVER[cover]} ${shiny ? `float shine = 0.0, soft = 0.0; ${shiny} gShine = shine; gSoft = soft;` : ""} ${snow ? "float drift = smoothstep(0.30, 0.58, 0.6 * fbm(g * 0.7) + 0.4 * fbm(g * 5.0) + bump * 6.0); col = mix(col, vec3(0.74, 0.79, 0.86) * (0.9 + 0.16 * fbm(g * 3.0)), drift * 0.94); rough = mix(rough, 0.8, drift); bump = mix(bump, 0.02 * fbm(g * 2.0) + 0.02, drift);" : ""} diffuseColor.rgb = col; gBump = bump; gRough = rough; }`)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gRough;")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition); vec3 r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1), px = length(fwidth(vGround.xz));
             normal = steady(abs(det) * normal - sign(det) * smoothstep(0.12, 0.01, px) * (dFdx(gBump) * r1 + dFdy(gBump) * r2), normal); }`)
         .replace("#include <opaque_fragment>", SAFE);
+      if (shiny) p.fragmentShader = p.fragmentShader.replace("#include <lights_fragment_end>", /* glsl */ `#include <lights_fragment_end>
+          { vec3 v = normalize(vViewPosition), flat3 = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec4 seen = mirrorAt((normal - flat3).xy * 0.16, gSoft);
+            float k = uMirror * gShine, f = 0.04 + 0.96 * pow(1.0 - max(dot(flat3, v), 0.0), 5.0); reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * (1.0 - seen.a * k) + seen.rgb * f * k; }`);
     };
-    m.customProgramCacheKey = () => `realistic-ground-${cover}-${snow}`;
+    m.customProgramCacheKey = () => `realistic-ground-${cover}-${snow}${shiny ? "-mirror" : ""}`;
     return m;
-  }, [cover, color, wet, snow]);
-  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={position} receiveShadow material={material}><planeGeometry args={size} /></mesh>;
+  }, [cover, color, wet, snow, shiny, polish]);
+  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={position} receiveShadow material={material} {...(mirrored ? { userData: { mirror: [{ strength: shiny ? 1 : 0 }] } } : {})}><planeGeometry args={size} /></mesh>;
 };
 
 const at = (n: number, seed: number) => hash2i(n, seed, 977);
@@ -177,7 +197,7 @@ export const RealisticGrass: React.FC<{ color: string; t: number; middle: readon
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [color, middle[0], middle[1], clear]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <instancedMesh ref={ref} args={[geometry, material, BLADES]} frustumCulled={false} receiveShadow />;
+  return <instancedMesh ref={ref} args={[geometry, material, BLADES]} frustumCulled={false} receiveShadow userData={UNMIRRORED} />;
 };
 
 export const RealisticTrees: React.FC<{ trees: readonly Tree[]; light: string; eye: readonly [number, number, number]; t: number }> = ({ trees, light, eye, t }) => (

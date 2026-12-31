@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { SurfaceMaterial } from "./materials";
@@ -1034,7 +1035,7 @@ export const CrocodileSkeleton3D: React.FC<{
       ] as const).map(([cx, cz], idx) => (
         <mesh key={`wire_${idx}`} position={[cx, 2.4, cz]}>
           <cylinderGeometry args={[0.008, 0.008, 4.8, 6]} />
-          <meshStandardMaterial color="#5E6466" roughness={0.35} metalness={0.78} />
+          <meshStandardMaterial {...made("brushed-metal")} color="#5E6466" roughness={0.35} metalness={0.78} />
         </mesh>
       ))}
     </group>

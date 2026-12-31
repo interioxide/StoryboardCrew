@@ -9,12 +9,17 @@ import { aroundSpots, outOfSight } from "../../lib/world/land";
 import { cameraPath } from "../../lib/world/path";
 import { pick, worldAt } from "../../lib/world/state";
 import { shaken } from "../../lib/world/shake";
+import { detailNow, worldDetail } from "../../lib/world/detail";
+import { GroundDetail } from "../GroundDetail";
 import { frontEdge, frontOf, onGround } from "../../lib/world/terrain";
 import type { P3, WorldPlan, WorldState } from "../../lib/world/types";
 import { FONT } from "../../theme";
 import { Bushes, Land, River, Trees } from "./Ground";
 import { DraftAround, DraftLand, DraftWaters } from "./DraftLand";
 import { FinishContext } from "./finish";
+import { FinishFx, Sun } from "../finish/FinishFx";
+import { UNMIRRORED } from "../finish/mirror";
+import { skyGrade, type Finish3d } from "../../lib/finish";
 import { Grass, Woods } from "./real/Plants";
 import { RealAround } from "./real/Around";
 import { RealTerrain } from "./real/Terrain";
@@ -105,13 +110,15 @@ const Arrow: React.FC<{ from: P3; to: P3; show: number; colour: string }> = ({ f
   </group>;
 };
 
-export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number; height: number; clear: Lens["clear"] }> = ({ plan, frame, width, height, clear }) => {
+export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number; height: number; clear: Lens["clear"]; /** The cinematic finish; missing = standard. A draft never has it. */ finish?: Finish3d | undefined }> = ({ plan, frame, width, height, clear, finish: chosen }) => {
   const { style } = plan;
   const { colours } = style;
+  const finish = plan.draft ? undefined : chosen;
   const lens = React.useMemo<Lens>(() => ({ fovDeg: style.lens_fov_deg, aspect: width / height, clear }), [style, width, height, clear.left, clear.right, clear.top, clear.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   const camera = React.useMemo(() => cameraPath(plan, lens), [plan, lens]);
   const flow = React.useMemo(() => flows(plan), [plan]);
   const planted = React.useMemo(() => plan.place.kind === "land" ? outOfSight(aroundSpots(plan.place, plan.things), Array.from({ length: Math.ceil(plan.durationFrames / 6) }, (_, i) => camera(i * 6))) : [], [plan, camera]);
+  const bits = React.useMemo(() => finish ? worldDetail(plan, Array.from({ length: Math.ceil(plan.durationFrames / 6) }, (_, i) => camera(i * 6).pos), finish.ground_detail) : [], [plan, camera, finish]);
   const seen = camera(frame);
   const state = worldAt(plan, frame);
   const { place } = plan;
@@ -128,13 +135,15 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
     <div style={{ position: "absolute", inset: 0 }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: seen.pos, fov: style.lens_fov_deg, far: place.kind === "land" ? 1500 : 400 }}>
         <Rig seen={view} fov={style.lens_fov_deg} far={place.kind === "land" ? 1500 : 400} />
+        {finish && <FinishFx finish={finish} grade={skyGrade(finish.grades, day.low, day.wet)} edge={0.3} />}
+        {finish && <Sun towards={day.sun} strength={day.sky.sun * (1 - 0.6 * day.sky.cover) * (1 - 0.9 * day.wet)} />}
         {/* The sky and the sun stand still while the ground shakes. */}
         {plan.draft ? <Light state={state} look={[0, 0, 0]} colours={colours} far={place.kind === "land" ? Math.max(1.4, place.size[0] / 70) : 1} />
           : <Sky day={day} eye={seen.pos} t={frame / plan.fps} {...(place.kind === "land" ? { look: seen.lookAt, reach: 60, open: place.water.some(b => b.kind === "sea" && !b.area) } : {})} />}
         <group position={off.ground}>
         {place.kind === "land" && !plan.draft ? <>
           <RealTerrain place={place} state={state} finish={style.finish} />
-          {place.water.length > 0 && <RealWaters plan={plan} place={place} state={state} finish={style.finish} day={day} flow={gone} t={frame / plan.fps} />}
+          {place.water.length > 0 && <RealWaters plan={plan} place={place} state={state} finish={style.finish} day={day} flow={gone} t={frame / plan.fps} mirrored={Boolean(finish)} />}
         </> : place.kind === "land" ? <>
           <DraftLand place={place} state={state} ground={style.ground} />
           <DraftWaters plan={plan} place={place} state={state} flow={gone} />
@@ -146,12 +155,13 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
           <Bushes place={place} colours={colours} edge={edge} />
         </> : <>
           <RealLand place={place} state={state} finish={style.finish} />
-          <RealRiver place={place} state={state} finish={style.finish} day={day} flow={gone} />
+          <RealRiver place={place} state={state} finish={style.finish} day={day} flow={gone} mirrored={Boolean(finish)} />
         </>}
-        <FinishContext.Provider value={plan.draft ? null : { colours: style.finish, wet: state.rain }}>
+        <FinishContext.Provider value={plan.draft ? null : { colours: style.finish, wet: state.rain, rich: Boolean(finish) }}>
           {!plan.draft && place.kind === "river" && <Woods place={place} finish={style.finish} t={frame / plan.fps} edge={edge} />}
           {!plan.draft && place.kind === "land" && <RealAround all={spots} place={place} finish={style.finish} edge={edge} t={frame / plan.fps} />}
-          {!plan.draft && <Grass place={place} pits={state.pits} finish={style.finish} eye={seen.pos} edge={edge} t={frame / plan.fps} />}
+          {!plan.draft && <group userData={UNMIRRORED}><Grass place={place} pits={state.pits} finish={style.finish} eye={seen.pos} edge={edge} t={frame / plan.fps} /></group>}
+          {finish && bits.length > 0 && <group userData={UNMIRRORED}><GroundDetail bits={bits} colours={finish.ground_colours} wet={state.rain} stands={detailNow(place, state, seen.pos, edge)} /></group>}
           {!plan.draft && <RealBursts bursts={state.puffs} finish={style.finish} seconds={1.1} />}
           <Things things={state.things} colours={colours} worker={style.worker.colours} clip={clip} />
         </FinishContext.Provider>

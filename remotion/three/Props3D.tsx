@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React, { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -174,7 +175,7 @@ const screenTexCache = new Map<string, THREE.Texture>();
 
 /** Printed paper: evenly bright when illustrated, lit by the scene in the realistic look. */
 const Note: React.FC<{ attach?: string; map?: THREE.Texture; color?: string; side?: THREE.Side }> = props =>
-  useRenderStyle().look === "realistic" ? <meshStandardMaterial roughness={0.9} {...props} /> : <meshBasicMaterial {...props} />;
+  useRenderStyle().look === "realistic" ? <meshStandardMaterial {...made("paper")} roughness={0.9} {...props} /> : <meshBasicMaterial {...props} />;
 
 const ModelScreenOverlay: React.FC<{ scene: THREE.Object3D; imageFile: string }> = ({ scene, imageFile }) => {
   const { advance } = useThree();

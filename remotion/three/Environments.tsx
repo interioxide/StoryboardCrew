@@ -1,9 +1,15 @@
+import { made } from "./realistic/made";
+import { GroundDetail } from "./GroundDetail";
+import { UNMIRRORED } from "./finish/mirror";
+import { groundDetail } from "../lib/groundDetail";
+import type { SceneGround } from "../lib/sceneGround";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { useVideoConfig } from "remotion";
 import { treesFor } from "../lib/realisticTrees";
 import { RealisticWeather } from "./realistic/Weather";
+import { Sun } from "./finish/FinishFx";
 import { realisticMood, REALISTIC_SKY } from "../lib/realisticLight";
 import { onTrack, type TrackLine } from "../lib/realisticTrain";
 import { HAZE, RealisticGrass, RealisticGround, RealisticSkyDome, RealisticTrees, TreeCard, type GroundCover } from "./realistic/Outdoors";
@@ -1195,7 +1201,7 @@ const Window3D: React.FC<{
       {lit ? (
         <meshStandardMaterial color="#FDE68A" emissive="#F59E0B" emissiveIntensity={0.85} roughness={0.6} />
       ) : (
-        <meshStandardMaterial color="#182230" roughness={0.9} />
+        <meshStandardMaterial {...made("plaster")} color="#182230" roughness={0.9} />
       )}
     </mesh>
     {/* Reflective outer glass pane */}
@@ -1673,10 +1679,12 @@ export const Environment3D: React.FC<{
   /** Things on a room's back wall, which its windows keep clear of. */
   hungOnWall?: RoomOptions["hung"];
   /** Railway tracks, which grass and trees keep clear of. */
+  /** What the scene does on its ground, for the small things that lie there. */
+  floor?: SceneGround | undefined;
   tracks?: readonly TrackLine[];
   frame: number;
-}> = ({ tracks = NO_TRACKS, ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, hungOnWall, frame }) => {
-  const { look, shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
+}> = ({ floor, tracks = NO_TRACKS, ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, hungOnWall, frame }) => {
+  const { look, finish, shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
   const realistic = look === "realistic";
   const { fps } = useVideoConfig();
   const drawnMood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
@@ -1798,6 +1806,14 @@ export const Environment3D: React.FC<{
     return (wild ? all : all.filter(p => p.z < -20)).filter(p => !onTrack(tracks, p.x, p.z, 2));
   }, [tracks, natural, backdrop, envPalette?.flora, groundKind, waterLayout]);
 
+  /** Leaves, stones and shells of the cinematic finish. Floors, roads, snow and full sea have none. */
+  const bits = useMemo(() => {
+    const soil = cover === "grass" || cover === "dirt" ? cover : cover === "sand" ? (waterLayout === "none" ? "sand" : "shore") : undefined;
+    if (!finish || !floor || !natural || !soil || weather === "snow" || waterLayout === "full" || backdrop === "crystals") return [];
+    const wooded = backdrop === "forest" ? 1 : backdrop === "palms" ? 0.6 : trees.length === 0 ? 0 : envPalette?.flora && envPalette.flora !== "none" ? 0.6 : 0.2;
+    return groundDetail({ round: floor.looks, reach: 13, amount: finish.ground_detail, ground: () => ({ soil, trees: wooded }), keepClear: (x, z) => bare(x, z) || floor.keepClear(x, z) });
+  }, [finish, floor, natural, cover, waterLayout, weather, backdrop, trees, envPalette?.flora, bare]);
+
   const envRigKind: EnvRigKind = isSpace
     ? "space"
     : isUnderwater || isMicro
@@ -1889,6 +1905,7 @@ export const Environment3D: React.FC<{
           <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
         </mesh>
       )}
+      {natural && finish && <Sun towards={mood.keyPos} strength={naturalSky.sun * (1 - 0.6 * naturalSky.cover) * (weather === "mist" || weather === "rain" || weather === "snow" ? 0.2 : 1)} mist={weather === "mist"} />}
       {natural && <RealisticTrees trees={trees} light={naturalSky.ground} eye={cameraPos ?? [0, 1.6, 8]} t={frame / fps} />}
 
       <hemisphereLight args={[mood.ambient, groundColor, hemiIntensity]} />
@@ -1939,6 +1956,8 @@ export const Environment3D: React.FC<{
               cover={cover}
               color={landColor}
               snow={weather === "snow"}
+              // A palm hut or a mud-brick house has no polished floor.
+              polish={isRoom && !isPrison && enclosure?.house !== "nipa-hut" && enclosure?.house !== "mudbrick-house" ? 0.75 : 0}
               wet={weather === "rain" ? 1 : naturalSky.dark > 0.5 && cover === "asphalt" ? 0.55 : 0}
               // The land ends at the shoreline: 120 m deep, away from the water.
               position={[0, 0, waterLayout === "ocean-front" || waterLayout === "river-bank" ? WATER_LAYOUT_METRICS[waterLayout].shoreZ - 60 : waterLayout === "horizon" ? WATER_LAYOUT_METRICS.horizon.shoreZ + 60 : 0]}
@@ -1946,6 +1965,7 @@ export const Environment3D: React.FC<{
             />
           )}
           {cover === "grass" && natural && weather !== "snow" && <RealisticGrass color={landColor} t={frame / fps} middle={[focusPoint?.[0] ?? 0, focusPoint?.[2] ?? 0]} clear={bare} />}
+          {finish && bits.length > 0 && <group userData={UNMIRRORED}><GroundDetail bits={bits} colours={finish.ground_colours} wet={weather === "rain" ? 1 : 0} /></group>}
           {!cover && <mesh
             rotation={[-Math.PI / 2, 0, 0]}
             position={[

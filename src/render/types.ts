@@ -143,6 +143,8 @@ export type RenderPlan = {
   styleBible?: StyleBible;
   /** How 3D places and objects are drawn. Missing = illustrated. */
   look?: "illustrated" | "realistic";
+  /** Missing = standard. */
+  finish?: "cinematic" | "standard";
   /** Per-model sizing metadata from assets/models/catalog.json for GLB props referenced in this video. */
   modelCatalog?: Record<string, { targetHeightM: number; footprint?: [number, number] }>;
   scenes: ScenePlan[];

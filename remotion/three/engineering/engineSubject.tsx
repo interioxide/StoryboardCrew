@@ -1,5 +1,6 @@
 /** The four-stroke engine as a subject of the engineering stage: its own exact geometry, poses and annotations. */
 import React, { useMemo } from "react";
+import { GLOWS } from "../finish/lights";
 import * as THREE from "three";
 import { chamberGas, flowMarkers } from "../../lib/engineering/flow";
 import { gasHeat, heatColor, PART_HEAT } from "../../lib/engineering/heat";
@@ -264,11 +265,11 @@ const Engine: React.FC<Parts & { data: MachineData; pose: EnginePose; angle: num
       )}
       {pose.sparking && (
         <group position={[0, l.deckY - 3, 8]} renderOrder={1002}>
-          <mesh>
+          <mesh userData={GLOWS}>
             <sphereGeometry args={[2.6, 16, 12]} />
             <meshBasicMaterial color="#FFFFFF" toneMapped={false} />
           </mesh>
-          <mesh>
+          <mesh userData={GLOWS}>
             <sphereGeometry args={[5.2, 16, 12]} />
             <meshBasicMaterial color="#60B6FF" toneMapped={false} transparent opacity={0.62} depthWrite={false} />
           </mesh>
@@ -322,7 +323,7 @@ const Gas: React.FC<{
         const grown = Math.min(1, 0.28 + deg / 42) * share;
         const up = Math.max(3, (height / 2) * grown);
         return (
-          <mesh key={share} position={[0, gas.to - up - 0.6, 0]} scale={[(d.bore / 2 - 1.4) * grown, up, (d.bore / 2 - 1.4) * grown]} renderOrder={1002 + i}>
+          <mesh key={share} userData={GLOWS} position={[0, gas.to - up - 0.6, 0]} scale={[(d.bore / 2 - 1.4) * grown, up, (d.bore / 2 - 1.4) * grown]} renderOrder={1002 + i}>
             <sphereGeometry args={[1, 32, 22]} />
             <meshBasicMaterial
               color={color}

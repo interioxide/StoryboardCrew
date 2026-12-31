@@ -1,5 +1,6 @@
 /** A small motorcycle repair shop round the engine, in real metres: painted brick, a bench and tools, hanging lamps. */
 import React, { useMemo } from "react";
+import { GLOWS } from "../finish/lights";
 import * as THREE from "three";
 import { getSurfacePbrSet } from "../textures";
 
@@ -247,7 +248,7 @@ export const WorkshopStage: React.FC<{ metre: number }> = ({ metre }) => {
               <coneGeometry args={[0.24, 0.2, 32, 1, true]} />
               <meshStandardMaterial color="#1F4A45" roughness={0.4} metalness={0.5} side={THREE.DoubleSide} />
             </mesh>
-            <mesh position={[0, -0.05, 0]}>
+            <mesh position={[0, -0.05, 0]} userData={GLOWS}>
               <sphereGeometry args={[0.055, 16, 12]} />
               <meshBasicMaterial color="#FFE3AE" toneMapped={false} />
             </mesh>

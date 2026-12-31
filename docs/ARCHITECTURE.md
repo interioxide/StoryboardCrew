@@ -163,6 +163,23 @@ The stage is shared and the thing on it is a *subject*. `SubjectScene.tsx` does 
 | Smoke, fire, sparks and the other `vfx` kinds | `Effects.tsx`, `particles.tsx`. A new `vfx.kind` needs an entry in `EFFECT`, or in `DRAWN` to stay as it is |
 | Camera of models and of full realistic views | `src/script/modelCamera.ts` (choice), `remotion/lib/model/stageCamera.ts` (moves round the stage) |
 
+**The cinematic finish** is a layer over the realistic look, for videos that record `"finish": "cinematic"`. `finishOf(plan)` in `remotion/lib/styleBible.ts` turns the video's choice into settings; without them every drawing stays as it was.
+
+| Part | Where |
+| --- | --- |
+| Settings, film grades and which effects count as flashes (pure) | `remotion/lib/finish.ts`; checked in `src/config/styleBibleTypes.ts` |
+| The chain: mirror, scene with its depth, crevice shade, glow and light in the air, depth of field, tone, grade | `remotion/three/finish/FinishFx.tsx`, used by `Scene3D.tsx`, `world/WorldView.tsx` and covers. Full views use its passes in `engineering/EngineeringPost.tsx` |
+| What gives off light | `remotion/three/finish/lights.ts` |
+| Reflections | `remotion/lib/mirror.ts` picks the one level surface that fills most of the picture (pure); `remotion/three/finish/mirror.ts` draws the scene mirrored in it, before the scene itself. `Sea.tsx`, `RealisticGround` in `Outdoors.tsx`, `River.tsx` and `Waters.tsx` read it |
+| Beams and low-sun rays | `remotion/lib/beams.ts` shapes them and says how strong they are in each light (pure); `remotion/three/finish/beams.tsx` draws them. Put `<Beams>` beside a new lamp; `Sun` in `FinishFx.tsx` gives the rays |
+| Surfaces | `remotion/three/realistic/surface.ts`: `GLSL` holds colour, bumps and shine for each pattern, and `RICH` adds rust and hollows for the finish. A hand-made material says what it is made of with `{...made("wood")}` from `remotion/three/realistic/made.ts`; a test fails without it. One-take things go through `remotion/three/world/finish.tsx` |
+| Ground detail | `remotion/lib/groundDetail.ts` decides what lies where (pure): a new kind of ground needs one line in `LIES`, a new thing one entry in `BITS`, `BIT_SIZE` and the shapes of `remotion/three/GroundDetail.tsx`, and a colour in `ground_colours`. `remotion/lib/sceneGround.ts` keeps ordinary scenes clear; `remotion/lib/world/detail.ts` does it for one-take videos |
+| Repeats | `remotion/three/Copies.tsx` draws one shape many times. `repeats` in `remotion/lib/dressing.ts` finds furniture that can share a draw, and `BuiltCopies` in `remotion/three/realistic/House.tsx` draws it |
+
+Nothing glows because it is bright. A new lamp, flame or screen has to be marked: `userData={GLOWS}` or `userData={SCREEN}` on the mesh, `emissive` on a `SurfaceMaterial`, a `glow = ` pattern in `realistic/House.tsx`, or a `uLightOnly` uniform in a shader that also draws ordinary surfaces. Add it to the list in `tests/remotion/finish-grade.test.ts`.
+
+A level surface mirrors the scene when its mesh carries `userData.mirror` (height, outline, strength) and its material `mirrorUniforms()` with `MIRROR_GLSL` in the shader. Give dry ground strength 0, so that it hides water under it. Rain, grass and dust stay out with `userData={UNMIRRORED}`.
+
 **Building a full realistic view** for a new main subject (`volcano` and `fireworks` are the examples to follow):
 
 1. Plan it as an OpenSpec change. Collect sourced sizes for the fact sheet.
@@ -173,7 +190,7 @@ The stage is shared and the thing on it is a *subject*. `SubjectScene.tsx` does 
 6. Name the block in `REALISTIC_VIEWS` (`src/script/modelLibrary.ts`) and in the library entry's `realisticView`, with nothing in it from a single video. Run `npm run model-catalogue`. Validation then asks for the view in every realistic video on that subject.
 7. Add a benchmark fixture (limit 2×) and document the block in `docs/SCRIPT_SYNTAX.md`.
 
-`npm run bench:engineering` compares its frame time with a normal scene (limit 2×). `npm run bench:look` compares the same scenes in both looks (limit 2×). `npm run ref:frames -- --check` confirms other scenes did not change.
+`npm run bench:engineering` compares its frame time with a normal scene (limit 2×). `npm run bench:look` compares the same scenes in both looks (limit 2×), then in both finishes (limit 1.5×); add `-- finishes` for the second part alone. `npm run ref:frames -- --check` confirms other scenes did not change; name fixtures after it to do only those.
 
 ## Where to change things
 

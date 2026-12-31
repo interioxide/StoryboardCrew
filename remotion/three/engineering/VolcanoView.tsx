@@ -1,5 +1,6 @@
 /** A stratovolcano in its landscape, whole or cut open to its magma, filling the frame. Metres. */
 import React, { useMemo } from "react";
+import { GLOWS } from "../finish/lights";
 import * as THREE from "three";
 import { bombs, ashPlume, puffs, steamPlume, type Puff } from "../../lib/model/volcanoAsh";
 import { volcanoCamera, type Lens, type VolcanoShot } from "../../lib/model/volcanoCamera";
@@ -178,6 +179,7 @@ const Bombs: React.FC<{ p: VolcanoPlan; since: number }> = ({ p, since }) => {
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), 90);
     m.frustumCulled = false;
+    m.userData = GLOWS;
     return m;
   }, []);
   const list = bombs(p, since);

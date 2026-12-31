@@ -852,7 +852,7 @@
       "id": "fixtures",
       "scene3d": {
         "camera": "static",
-        "era": "renaissance",
+        "era": "vintage",
         "lighting": "candlelit",
         "enclosure": {
           "type": "room",

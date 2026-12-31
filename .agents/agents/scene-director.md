@@ -267,7 +267,9 @@ For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` 
 `scenes`, or no line: work as described here, with no `world`. `one-take` or `one-take-cuts`: stop and report; the **world-director** makes those videos.
 
 ## Realistic look (`Look: realistic` in `brief.md`)
-- Copy it to `script.json` as `"look": "realistic"`; validation fails when they differ. The words you use in `scene3d` stay the same.
+- Copy it to `script.json` as `"look": "realistic"`; validation fails when they differ. Copy `Finish:` the same way, as `"finish"`; leave it out when `brief.md` has none.
+- With `Finish: cinematic`, glow, beams, reflections, ground detail and colour are drawn for you, so never build them from set pieces. Beams need a window with sun outside, or a `practicals` lamp in a dark scene; reflections need `water`, `weather: "rain"` on a street, or an indoor `tile` or `wood` floor, and show best from a low camera. Beams stay faint in overcast light.
+- The words you use in `scene3d` stay the same.
 - A subject whose catalogue entry has a full realistic view is always shown with that block (`section`, `works`, `volcano`, `fireworks`). Fix every "has a full realistic view" warning.
 - Give each part its real `material` and a natural colour, and build set pieces from several rounded parts at true size: a plain box shows up more beside real surfaces. Use `props` and library shapes before primitives.
 - Leave `camera` out of model scenes unless the line needs a certain move; the chosen one is listed by `npm run validate`.
@@ -285,6 +287,7 @@ For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` 
   "topic": "<topic from script.md>",
   "format": "short-9x16",
   "look": "<brief.md Look:>",
+  "finish": "<brief.md Finish:, or leave the line out>",
   "presentation": "cinematic",
   "channel": "<id>",
   "voice": "<channel.json voice.id>",

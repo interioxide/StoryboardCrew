@@ -1,3 +1,4 @@
+import { glowFlashes } from "../../remotion/lib/finish.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { StyleBible } from "../config/styleBibleTypes.js";
@@ -268,6 +269,7 @@ export function evaluateQa(inp: QaInputs): QaReport {
   const flashFrames: number[] = [];
   for (const sc of plan.scenes) {
     if (sc.fx?.includes("impact_flash")) flashFrames.push(sc.startFrame + (sc.revealFrames[0] ?? 0));
+    if (plan.finish === "cinematic") flashFrames.push(...glowFlashes({ ...sc, vfx: sc.scene3d?.vfx }));
   }
   const peakFlashes = maxFlashesInAnySecond(flashFrames, plan.fps);
   checks.push({

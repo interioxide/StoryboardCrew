@@ -4,7 +4,7 @@ import { readModelFile } from "../script/modelChecks.js";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CameraStyle } from "../../remotion/lib/world/places.js";
-import { briefCamera, briefChannel, briefFormat, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { briefCamera, briefChannel, briefFormat, briefFinish, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
@@ -19,6 +19,7 @@ import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type VideoFormat, type VideoLook, type VideoMode } from "../script/scriptJson.js";
+import type { VideoFinish } from "../../remotion/lib/finish.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -84,6 +85,14 @@ export function lookConsistencyErrors(scriptLook: string | undefined, briefL?: V
   return [scriptLook === undefined ? `script.json is missing "look": "${briefL}" (brief.md names it)` : `script.json look "${scriptLook}" does not match brief.md Look: ${briefL}`];
 }
 
+/** script.json's finish must agree with brief.md Finish: (absent in the brief = no claim), and the cinematic one needs the realistic look. */
+export function finishConsistencyErrors(scriptFinish: string | undefined, scriptLook: string | undefined, briefF?: VideoFinish): string[] {
+  const out: string[] = [];
+  if (scriptFinish === "cinematic" && scriptLook !== "realistic") out.push(`script.json finish "cinematic" needs "look": "realistic", but the look is "${scriptLook ?? "illustrated"}"`);
+  if (briefF !== undefined && briefF !== scriptFinish) out.push(scriptFinish === undefined ? `script.json is missing "finish": "${briefF}" (brief.md names it)` : `script.json finish "${scriptFinish}" does not match brief.md Finish: ${briefF}`);
+  return out;
+}
+
 /** The script must move its camera the way brief.md Camera: says (absent in the brief = no claim). */
 export function cameraConsistencyErrors(world: unknown, briefC: CameraStyle | undefined, maxCuts: number): string[] {
   if (briefC === undefined) return [];
@@ -129,6 +138,8 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   consistency.push(...formatConsistencyErrors(scriptFormat, briefFormat(dir)));
   const rawLook = (json as { look?: unknown } | null)?.look;
   consistency.push(...lookConsistencyErrors(typeof rawLook === "string" ? rawLook : undefined, briefLook(dir)));
+  const rawFinish = (json as { finish?: unknown } | null)?.finish;
+  consistency.push(...finishConsistencyErrors(typeof rawFinish === "string" ? rawFinish : undefined, typeof rawLook === "string" ? rawLook : undefined, briefFinish(dir)));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
   consistency.push(...cameraConsistencyErrors((json as { world?: unknown } | null)?.world, briefCamera(dir), bundle.styleBible.world.max_cuts));

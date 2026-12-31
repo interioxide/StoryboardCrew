@@ -1,5 +1,6 @@
 /** Draws the TV, clock, fan and chandelier of `lib/realisticFixtures.ts`, and what moves or shines on them. */
 import React, { useMemo } from "react";
+import { GLOWS, SCREEN } from "../finish/lights";
 import * as THREE from "three";
 import type { DressingItemSpec, Scene3dSpec } from "../../../src/script/scriptJson.js";
 import {
@@ -67,7 +68,7 @@ const Chandelier: React.FC<{ color: string; t: number; lit: number; long: number
       <BuiltParts built={buildChandelier(color, long)} lit={0.4 + 0.6 * lit} indoors />
       {CANDLES.map((c, i) => {
         const k = 1 + 0.09 * Math.sin(t * 7.3 + i * 1.7) + 0.05 * Math.sin(t * 13.1 + i * 2.9);
-        return <mesh key={i} geometry={shape} material={paint} position={[c.x, c.y + 0.004, c.z]} rotation={[0.05 * Math.sin(t * 3.1 + i), 0, 0.07 * Math.sin(t * 4.3 + i * 2.1)]} scale={[1.15, 1.15 * k, 1.15]} userData={{ ink: false }} />;
+        return <mesh key={i} geometry={shape} material={paint} position={[c.x, c.y + 0.004, c.z]} rotation={[0.05 * Math.sin(t * 3.1 + i), 0, 0.07 * Math.sin(t * 4.3 + i * 2.1)]} scale={[1.15, 1.15 * k, 1.15]} userData={{ ...GLOWS, ink: false }} />;
       })}
       {lit > 0 && <pointLight position={[0, 0.95, 0]} color="#FFB468" intensity={20 * lit * waver} distance={16} decay={1.6} />}
     </>
@@ -93,7 +94,7 @@ export const RealisticFixture: React.FC<{ item: DressingItemSpec & { kind: Fixtu
         <>
           <BuiltParts built={buildClock(Boolean(item.text))} indoors />
           {item.text ? (
-            <mesh position={[0, 0, 0.097]} userData={{ ink: false }}><planeGeometry args={[0.43, 0.16]} /><meshBasicMaterial map={textTexture(item.text, "#0B0C0E", "#5BE3FF", 0.43 / 0.16, false)} /></mesh>
+            <mesh position={[0, 0, 0.097]} userData={{ ink: false, ...SCREEN }}><planeGeometry args={[0.43, 0.16]} /><meshBasicMaterial map={textTexture(item.text, "#0B0C0E", "#5BE3FF", 0.43 / 0.16, false)} /></mesh>
           ) : (
             <mesh position={[0, 0, 0.034]} receiveShadow userData={{ ink: false }}><circleGeometry args={[0.211, 56]} /><meshStandardMaterial map={dial(color)} roughness={0.8} /></mesh>
           )}

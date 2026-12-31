@@ -8,6 +8,7 @@ import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
 import type { Model } from "./modelFile.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import type { EngineeringMaterial } from "../../remotion/lib/engineering/parts.js";
+import { FINISHES } from "../../remotion/lib/finish.js";
 import { z } from "zod";
 import { closestObjectNames, HOUSE_STYLES, SET_PIECE_OBJECTS, SET_PIECE_OBJECT_NAMES, type SetPieceObjectName } from "./setPieceObjects.js";
 import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
@@ -2105,6 +2106,8 @@ export const ScriptJsonSchema = z.object({
   format: z.enum(["short-9x16", "landscape-16x9"]).default("short-9x16"),
   /** How the 3D scenes are drawn. Recorded when the video is created, so a later change of the channel never alters it. Missing = illustrated. */
   look: z.enum(LOOKS).optional(),
+  /** Realistic look only: "cinematic" adds reflections, soft glow, beams of light, ground detail and a film grade. Recorded when the video is created. Missing = standard. */
+  finish: z.enum(FINISHES).optional(),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),

@@ -730,6 +730,7 @@ export function buildPlan(
     ...frame,
     format: script.format,
     ...(script.look ? { look: script.look } : {}),
+    ...(script.finish ? { finish: script.finish } : {}),
     layout: layoutFor(script.format, styleBible),
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),

@@ -15,6 +15,7 @@ import type { Scene3DProps } from "../Scene3D";
 import { getSkyGradientTexture, getSurfacePbrSet, getValleyMistTexture } from "../textures";
 import { DEFAULT_RENDER_STYLE, RenderStyleProvider } from "../RenderStyleContext";
 import { RealisticEverything } from "../realistic/RealisticEverything";
+import { sceneGrade } from "../../lib/finish";
 import { EngineeringPost } from "./EngineeringPost";
 import { Overlay } from "./Overlay";
 import { overlayContent } from "./overlayContent";
@@ -284,6 +285,8 @@ export function SubjectScene<Pose>({
   const outdoors = subject.stageStyle === "valley" || subject.stageStyle === "section";
   const workshop = subject.stageStyle === "workshop";
   const studio = realistic && !workshop && !outdoors;
+  // The studio stage stays neutral. Heat colours are read against a scale, so nothing may tint them.
+  const finish = studio || spec.heat ? undefined : renderStyle?.finish;
   const daylight = 1 - 0.62 * (subject.gloom?.(pose) ?? 0);
   const faded = spec.seeThrough ? progress((spec.seeThrough.atPct ?? 0) * durationSec, CUT_SWEEP_S) : 0;
   const scale = (spec.displayScale / 1000) * UNITS_PER_METRE;
@@ -490,6 +493,7 @@ export function SubjectScene<Pose>({
         <StageSetup clipping={Boolean(cut)} envIntensity={workshop ? 0.42 : 0.55} />
         <Camera pos={view.pos} lookAt={view.lookAt} up={view.up} fov={own?.fov ?? lens} {...(own ? { near: own.near } : {})} far={own?.far ?? Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : workshop ? 14 * metre : 40)} />
         <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight ?? subject.camera) || workshop || (studio && !spec.heat)}
+          cinematic={finish && { finish, grade: sceneGrade(finish.grades, scene3d.lighting) }}
           {...(workshop ? { blur: { from: view.distance + Math.min(0.9 * metre, halfLength) + 0.15 * metre, to: view.distance + 2.8 * metre } } : {})} />
         {workshop && <fog attach="fog" args={["#0F151D", view.distance + 1.2 * metre, view.distance + 9 * metre]} />}
         <hemisphereLight args={workshop ? ["#8FB4DA", "#2B221A", 0.16] : subject.flight ? ["#C4DAF0", "#7A6A50", 0.55 * daylight] : outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />

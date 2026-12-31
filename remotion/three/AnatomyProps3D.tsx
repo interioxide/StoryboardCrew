@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React from "react";
 import * as THREE from "three";
 import type { Prop3dSpec } from "../../src/script/scriptJson.js";
@@ -28,7 +29,7 @@ type OrganProps = { color?: string; tSec: number; glow?: boolean };
 
 /** Wet organ surface. `painted` uses the shading stored in the geometry. */
 const Wet: React.FC<{ color: string; painted?: boolean; glow?: number; roughness?: number }> = ({ color, painted = false, glow = 0, roughness = 0.42 }) => (
-  <meshPhysicalMaterial color={color} vertexColors={painted} roughness={roughness} metalness={0} clearcoat={0.25} clearcoatRoughness={0.4} emissive={color} emissiveIntensity={glow} />
+  <meshPhysicalMaterial {...made("matte")} color={color} vertexColors={painted} roughness={roughness} metalness={0} clearcoat={0.25} clearcoatRoughness={0.4} emissive={color} emissiveIntensity={glow} />
 );
 
 const HeartModel: React.FC<OrganProps> = ({ color, tSec, glow }) => {

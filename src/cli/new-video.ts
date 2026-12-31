@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { slugify, uniqueSlug } from "../video/slug.js";
 import { assertChannelExists, defaultChannelId, loadChannelBundle, readBriefVoice, VIDEOS_DIR } from "../config/channels.js";
 import { LOOKS, type VideoLook } from "../script/scriptJson.js";
+import { FINISHES, type VideoFinish } from "../../remotion/lib/finish.js";
 import { CAMERA_STYLES, PLACES, readyPlaces, type CameraStyle, type PlaceInfo } from "../../remotion/lib/world/places.js";
 import { STRUCTURES, type Structure } from "../script/checks.js";
 
@@ -19,6 +20,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let structure: Structure | undefined;
   let photoHeads = false;
   let look: VideoLook | undefined;
+  let finish: VideoFinish | undefined;
   let camera: CameraStyle | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
@@ -66,6 +68,13 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       look = v as VideoLook;
+    } else if (a === "--finish" || a.startsWith("--finish=")) {
+      const v = a === "--finish" ? argv[++i] : a.slice(9);
+      if (!v || !(FINISHES as readonly string[]).includes(v)) {
+        deps.err(`Usage: npm run new-video -- "<topic>" [--finish ${FINISHES.join("|")}]`);
+        return 1;
+      }
+      finish = v as VideoFinish;
     } else if (a === "--structure" || a.startsWith("--structure=")) {
       const v = (a === "--structure" ? argv[++i] : a.slice(12))?.toLowerCase();
       if (!v || !(STRUCTURES as readonly string[]).includes(v)) {
@@ -123,7 +132,10 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     return 1;
   }
   try {
-    look ??= loadChannelBundle(ch, deps.channelsRoot).styleBible.render_flags.look;
+    const flags = loadChannelBundle(ch, deps.channelsRoot).styleBible.render_flags;
+    look ??= flags.look;
+    if (finish === "cinematic" && look !== "realistic") { deps.err("--finish cinematic needs the realistic look; leave it out or use --look realistic"); return 1; }
+    finish ??= flags.finish;
   } catch (e) {
     deps.err((e as Error).message);
     return 1;
@@ -139,6 +151,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     (voice !== undefined ? `Voice: ${voice}\n` : "") +
     (format === "16:9" ? "Format: 16:9\n" : "") +
     `Look: ${look}\n` +
+    (look === "realistic" ? `Finish: ${finish}\n` : "") +
     (camera !== undefined ? `Camera: ${camera}\n` : "") +
     (structure !== undefined ? `Structure: ${structure}\n` : "") +
     (photoHeads && mode !== "fiction" ? "PhotoHeads: on\n" : "");

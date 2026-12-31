@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React from "react";
 import * as THREE from "three";
 import type { Prop3dSpec, UnderwaterPropType } from "../../src/script/scriptJson.js";
@@ -56,7 +57,7 @@ export function isSeabedProp(type: Prop3dSpec["type"]): boolean {
 type SeaProps = { color?: string; tSec: number; seed: number };
 
 const Skin: React.FC<{ color: string; painted?: boolean; roughness?: number; both?: boolean }> = ({ color, painted = false, roughness = 0.6, both = false }) => (
-  <meshStandardMaterial color={color} vertexColors={painted} roughness={roughness} metalness={0} side={both ? THREE.DoubleSide : THREE.FrontSide} />
+  <meshStandardMaterial {...made("matte")} color={color} vertexColors={painted} roughness={roughness} metalness={0} side={both ? THREE.DoubleSide : THREE.FrontSide} />
 );
 
 /** Additive light ignores fog; otherwise it adds the water colour as a flat card. */
@@ -118,7 +119,7 @@ const Octopus: React.FC<SeaProps> = ({ color = "#B5563A", tSec, seed }) => {
   const skin = getOctopusSkinTexture(color);
   // The mantle swells and shrinks as it breathes.
   const breath = 1 + Math.sin(tSec * 2.1 + seed) * 0.035;
-  const mat = <meshStandardMaterial color={skin ? "#FFFFFF" : color} map={skin ?? undefined} bumpMap={skin ?? undefined} bumpScale={0.6} roughness={0.5} />;
+  const mat = <meshStandardMaterial {...made("matte")} color={skin ? "#FFFFFF" : color} map={skin ?? undefined} bumpMap={skin ?? undefined} bumpScale={0.6} roughness={0.5} />;
   return (
     <group position={[0, 1.55 + Math.sin(tSec * 0.8 + seed) * 0.06, 0]} rotation={[0.05, Math.sin(tSec * 0.4 + seed) * 0.2 + 0.3, 0]}>
       <mesh position={[0, 0.42, -0.16]} rotation={[-0.42, 0, 0]} scale={[0.86 * breath, 1.22, 0.92 * breath]} castShadow><sphereGeometry args={[0.4, 48, 32]} />{mat}</mesh>
@@ -126,11 +127,11 @@ const Octopus: React.FC<SeaProps> = ({ color = "#B5563A", tSec, seed }) => {
       {[-1, 1].map(s => (
         <group key={s} position={[s * 0.19, 0.14, 0.13]} rotation={[0, s * 0.75, 0]}>
           <mesh><sphereGeometry args={[0.095, 28, 20]} />{mat}</mesh>
-          <mesh position={[0, 0.01, 0.045]}><sphereGeometry args={[0.068, 28, 20]} /><meshStandardMaterial color="#D9B65A" roughness={0.15} /></mesh>
-          <mesh position={[0, 0.01, 0.106]} scale={[1, 0.32, 0.3]}><sphereGeometry args={[0.036, 20, 12]} /><meshStandardMaterial color="#0B0B0D" roughness={0.1} /></mesh>
+          <mesh position={[0, 0.01, 0.045]}><sphereGeometry args={[0.068, 28, 20]} /><meshStandardMaterial {...made("glass")} color="#D9B65A" roughness={0.15} /></mesh>
+          <mesh position={[0, 0.01, 0.106]} scale={[1, 0.32, 0.3]}><sphereGeometry args={[0.036, 20, 12]} /><meshStandardMaterial {...made("glass")} color="#0B0B0D" roughness={0.1} /></mesh>
         </group>
       ))}
-      <mesh geometry={limbs.arms} castShadow><meshStandardMaterial color={color} roughness={0.5} /></mesh>
+      <mesh geometry={limbs.arms} castShadow><meshStandardMaterial {...made("matte")} color={color} roughness={0.5} /></mesh>
       <mesh geometry={limbs.suckers}><Skin color="#EBCDB4" /></mesh>
     </group>
   );
@@ -146,7 +147,7 @@ const SeaTurtle: React.FC<SeaProps> = ({ color, tSec, seed }) => {
       <mesh position={[0.86, 0.0, 0]} rotation={[0, 0, -0.15]} scale={[1.5, 0.8, 0.85]} castShadow><sphereGeometry args={[0.13, 28, 18]} /><Skin color="#8B8560" /></mesh>
       <mesh position={[1.06, 0.03, 0]} scale={[1.15, 0.92, 0.88]} castShadow><sphereGeometry args={[0.155, 32, 22]} /><Skin color={limb} /></mesh>
       <mesh position={[1.2, -0.01, 0]} rotation={[0, 0, -Math.PI / 2 - 0.35]} scale={[0.85, 1, 0.75]}><coneGeometry args={[0.09, 0.13, 20]} /><Skin color="#4C4733" /></mesh>
-      {[-1, 1].map(s => <mesh key={s} position={[1.12, 0.07, s * 0.118]}><sphereGeometry args={[0.03, 18, 12]} /><meshStandardMaterial color="#0A0A0B" roughness={0.08} /></mesh>)}
+      {[-1, 1].map(s => <mesh key={s} position={[1.12, 0.07, s * 0.118]}><sphereGeometry args={[0.03, 18, 12]} /><meshStandardMaterial {...made("glass")} color="#0A0A0B" roughness={0.08} /></mesh>)}
       <mesh geometry={right} position={[0.5, -0.03, 0.34]} castShadow><Skin color={limb} /></mesh>
       <mesh geometry={left} position={[0.5, -0.03, -0.34]} castShadow><Skin color={limb} /></mesh>
       {([1, -1] as const).map(s => <mesh key={s} geometry={hindFlipperGeometry(s)} position={[-0.66, -0.03, s * 0.2]} rotation={[Math.sin(tSec + seed) * 0.12, 0, 0]} castShadow><Skin color={limb} /></mesh>)}
@@ -177,7 +178,7 @@ const MantaRay: React.FC<SeaProps> = ({ color = "#2B3440", tSec, seed }) => {
         <group key={s}>
           {/* Paired head fins that steer food into the mouth */}
           <mesh geometry={hornGeometry()} position={[0.54, 0, s * 0.17]} rotation={[s * 0.5, -s * 0.18, -0.12]} castShadow><Skin color={color} /></mesh>
-          <mesh position={[0.5, 0.03, s * 0.245]}><sphereGeometry args={[0.032, 16, 12]} /><meshStandardMaterial color="#0A0A0B" roughness={0.1} /></mesh>
+          <mesh position={[0.5, 0.03, s * 0.245]}><sphereGeometry args={[0.032, 16, 12]} /><meshStandardMaterial {...made("glass")} color="#0A0A0B" roughness={0.1} /></mesh>
         </group>
       ))}
       <mesh position={[-1.2, 0.02, tail]} rotation={[0, tail, Math.PI / 2]}><cylinderGeometry args={[0.024, 0.005, 1.4, 10]} /><Skin color={color} /></mesh>
@@ -192,11 +193,11 @@ const Anglerfish: React.FC<SeaProps> = ({ color, tSec, seed }) => {
   return (
     <group position={[0, 1.45 + Math.sin(tSec * 0.9 + seed) * 0.05, 0]} rotation={[0.05, -0.5 + wag * 0.03, 0]}>
       <mesh geometry={anglerGeometry()} castShadow receiveShadow><Skin color={color ?? "#FFFFFF"} painted roughness={0.55} /></mesh>
-      <mesh geometry={fangsGeometry()}><meshStandardMaterial color="#EFF2E6" emissive="#9FB4B0" emissiveIntensity={0.06} roughness={0.2} /></mesh>
+      <mesh geometry={fangsGeometry()}><meshStandardMaterial {...made("ceramic")} color="#EFF2E6" emissive="#9FB4B0" emissiveIntensity={0.06} roughness={0.2} /></mesh>
       {[-1, 1].map(s => (
         <group key={s} position={[0.33, 0.24, s * 0.225]}>
-          <mesh><sphereGeometry args={[0.055, 20, 14]} /><meshStandardMaterial color="#A9B9B4" roughness={0.15} /></mesh>
-          <mesh position={[0.02, 0.005, s * 0.03]}><sphereGeometry args={[0.034, 16, 12]} /><meshStandardMaterial color="#08090A" roughness={0.05} /></mesh>
+          <mesh><sphereGeometry args={[0.055, 20, 14]} /><meshStandardMaterial {...made("glass")} color="#A9B9B4" roughness={0.15} /></mesh>
+          <mesh position={[0.02, 0.005, s * 0.03]}><sphereGeometry args={[0.034, 16, 12]} /><meshStandardMaterial {...made("glass")} color="#08090A" roughness={0.05} /></mesh>
         </group>
       ))}
       <group position={[-0.74, 0.03, 0]} rotation={[0, wag * 0.35, 0]}><mesh geometry={finGeometry("tail", [0, 0, 0], Math.PI - 0.65, Math.PI + 0.65, 0.42, 9)} castShadow><Skin color="#FFFFFF" painted both /></mesh></group>
@@ -244,16 +245,16 @@ const KelpForest: React.FC<SeaProps> = ({ color = "#6E6A2A", tSec, seed }) => {
 const Shipwreck: React.FC<SeaProps> = ({ color = "#6B5642" }) => {
   const wood = getShipwreckWoodTexture(color);
   const L = 3.5, H = 1.35, B = 1.15, deck = hullDeckY("galleon", H);
-  const timber = <meshStandardMaterial color="#5A4939" roughness={0.95} />;
+  const timber = <meshStandardMaterial {...made("wood")} color="#5A4939" roughness={0.95} />;
   return (
     <group position={[0, -0.3, 0]} rotation={[0.42, 0.28, -0.1]}>
       <mesh geometry={getBoatHullGeometry({ style: "galleon", length: L, height: H, beam: B, hollow: true })} castShadow receiveShadow>
-        <meshStandardMaterial color={wood ? "#FFFFFF" : color} map={wood ?? undefined} bumpMap={wood ?? undefined} bumpScale={1.2} roughness={0.95} side={THREE.DoubleSide} />
+        <meshStandardMaterial {...made("wood")} color={wood ? "#FFFFFF" : color} map={wood ?? undefined} bumpMap={wood ?? undefined} bumpScale={1.2} roughness={0.95} side={THREE.DoubleSide} />
       </mesh>
       {/* Breaches in the planking, with the ribs showing across them */}
       {([[-0.42, 0.72, 0.2, 0.1], [0.5, 0.7, 0.13, 0.08], [-1.2, 1.02, 0.1, 0.09]] as const).map(([x, y, w, h], i) => (
         <group key={i} position={[x, y, sampleHullBeam("galleon", L, B, x, y / H) - 0.025]}>
-          <mesh geometry={breachGeometry(i)} scale={[w, h, 0.035]}><meshStandardMaterial color="#0C1418" roughness={1} /></mesh>
+          <mesh geometry={breachGeometry(i)} scale={[w, h, 0.035]}><meshStandardMaterial {...made("wood")} color="#0C1418" roughness={1} /></mesh>
           {[-0.4, 0.4].map(k => <mesh key={k} position={[k * w, 0, 0.02]} rotation={[0, 0, k * 0.12]}><boxGeometry args={[0.028, h * 1.5, 0.02]} />{timber}</mesh>)}
         </group>
       ))}
@@ -324,7 +325,7 @@ export const UnderwaterProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({
         {/* Main yellow/titanium cylindrical pressure hull */}
         <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
           <capsuleGeometry args={[0.48, 1.15, 14, 24]} />
-          <meshStandardMaterial color={hullCol} roughness={0.34} metalness={0.25} />
+          <meshStandardMaterial {...made("metal")} color={hullCol} roughness={0.34} metalness={0.25} />
         </mesh>
         {/* Front hemispherical acrylic viewport dome + warm cabin glow */}
         <mesh position={[0.84, 0.02, 0]}>
@@ -334,40 +335,40 @@ export const UnderwaterProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({
         {/* Conning tower / hatch */}
         <mesh position={[0.05, 0.58, 0]} castShadow>
           <cylinderGeometry args={[0.24, 0.28, 0.42, 16]} />
-          <meshStandardMaterial color={hullCol} roughness={0.36} metalness={0.25} />
+          <meshStandardMaterial {...made("metal")} color={hullCol} roughness={0.36} metalness={0.25} />
         </mesh>
         {[-0.36, 0.36].flatMap(sz => [-0.42, 0.42].map(sx => (
-          <mesh key={`${sz}${sx}`} position={[sx, -0.47, sz * 0.93]} rotation={[sz > 0 ? -0.3 : 0.3, 0, 0]}><cylinderGeometry args={[0.025, 0.025, 0.24, 10]} /><meshStandardMaterial color="#334155" roughness={0.45} metalness={0.5} /></mesh>
+          <mesh key={`${sz}${sx}`} position={[sx, -0.47, sz * 0.93]} rotation={[sz > 0 ? -0.3 : 0.3, 0, 0]}><cylinderGeometry args={[0.025, 0.025, 0.24, 10]} /><meshStandardMaterial {...made("metal")} color="#334155" roughness={0.45} metalness={0.5} /></mesh>
         )))}
         {/* Bottom skids */}
         {[-0.36, 0.36].map((sz, i) => (
           <mesh key={i} position={[0, -0.56, sz]}>
             <boxGeometry args={[1.35, 0.07, 0.08]} />
-            <meshStandardMaterial color="#334155" roughness={0.45} metalness={0.68} />
+            <meshStandardMaterial {...made("metal")} color="#334155" roughness={0.45} metalness={0.68} />
           </mesh>
         ))}
         {/* Tail cone, cross fins, ring guard and spinning propeller */}
         <mesh position={[-1.13, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.09, 0.34, 0.42, 28]} />
-          <meshStandardMaterial color={hullCol} roughness={0.36} metalness={0.3} />
+          <meshStandardMaterial {...made("metal")} color={hullCol} roughness={0.36} metalness={0.3} />
         </mesh>
         {[0, Math.PI / 2, Math.PI, -Math.PI / 2].map(r => (
           <mesh key={r} position={[-1.2, Math.sin(r) * 0.27, Math.cos(r) * 0.27]} rotation={[-r, 0, 0]} castShadow>
             <boxGeometry args={[0.24, 0.03, 0.34]} />
-            <meshStandardMaterial color={hullCol} roughness={0.4} metalness={0.3} />
+            <meshStandardMaterial {...made("metal")} color={hullCol} roughness={0.4} metalness={0.3} />
           </mesh>
         ))}
         <mesh position={[-1.42, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
           <torusGeometry args={[0.36, 0.028, 10, 48]} />
-          <meshStandardMaterial color="#39434F" roughness={0.45} metalness={0.5} />
+          <meshStandardMaterial {...made("metal")} color="#39434F" roughness={0.45} metalness={0.5} />
         </mesh>
         <group position={[-1.42, 0, 0]} rotation={[tSec * 9, 0, 0]}>
-          <mesh rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.055, 0.07, 0.16, 16]} /><meshStandardMaterial color="#8A6A35" roughness={0.35} metalness={0.7} /></mesh>
+          <mesh rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.055, 0.07, 0.16, 16]} /><meshStandardMaterial {...made("metal")} color="#8A6A35" roughness={0.35} metalness={0.7} /></mesh>
           {[0, 1, 2, 3].map(bi => (
             <group key={bi} rotation={[(bi * Math.PI) / 2, 0, 0]}>
               <mesh position={[0, 0.18, 0]} rotation={[0, 0.65, 0]} scale={[0.02, 0.15, 0.075]}>
                 <sphereGeometry args={[1, 16, 12]} />
-                <meshStandardMaterial color="#A8813F" roughness={0.3} metalness={0.7} />
+                <meshStandardMaterial {...made("metal")} color="#A8813F" roughness={0.3} metalness={0.7} />
               </mesh>
             </group>
           ))}

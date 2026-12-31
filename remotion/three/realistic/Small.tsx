@@ -8,6 +8,9 @@ import {
 import { textTexture } from "../dressing/prims";
 import { lampsOn } from "./Furniture";
 import { BuiltParts } from "./House";
+import { lampBeam } from "../../lib/beams";
+import { Beams } from "../finish/beams";
+import { useRenderStyle } from "../RenderStyleContext";
 
 const pages = new Map<string, THREE.CanvasTexture>();
 /** One month on a wall calendar. */
@@ -63,6 +66,7 @@ const Sheet: React.FC<{ w: number; h: number; lift: number; y?: number; z?: numb
 };
 
 export const RealisticSmall: React.FC<{ item: DressingItemSpec & { kind: Small }; lighting: Scene3dSpec["lighting"]; indoors: boolean; seed: number; frame?: number | undefined; fps?: number | undefined }> = ({ item, lighting, indoors, seed, frame = 0, fps = 30 }) => {
+  const { weatherKind } = useRenderStyle();
   const color = item.color ?? SMALL_COLOR[item.kind];
   const t = frame / Math.max(1, fps);
   switch (item.kind) {
@@ -94,6 +98,7 @@ export const RealisticSmall: React.FC<{ item: DressingItemSpec & { kind: Small }
         <>
           <BuiltParts built={buildStreetlight(color)} lit={lit} />
           {lit > 0 && <pointLight position={[STREET_LAMP[0], STREET_LAMP[1] - 0.45, STREET_LAMP[2]]} color="#FFCF8E" intensity={20} distance={13} decay={1.6} />}
+          {lit > 0 && <Beams beams={[lampBeam([STREET_LAMP[0], STREET_LAMP[1] - 0.12, STREET_LAMP[2]], [STREET_LAMP[0], 0, STREET_LAMP[2]], 0.36, "#FFCF8E", weatherKind === "mist" || weatherKind === "rain" ? 0.34 : 0.18)]} t={t} />}
         </>
       );
     }

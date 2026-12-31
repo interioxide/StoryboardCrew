@@ -28,6 +28,9 @@ export type HouseOptions = {
   far?: boolean | undefined;
 };
 export type House = { parts: HousePart[]; eave: number };
+const CLEAR: readonly HousePattern[] = ["glass", "tint", "foam", "room"];
+/** Clear parts have to be drawn from back to front, so what has any is drawn one by one. */
+export const canCopy = (h: House): boolean => !h.parts.some(p => CLEAR.includes(p.pattern));
 
 export const ROOF_COLOR: Record<HouseStyle, string> = {
   "nipa-hut": "#8D7650", "wooden-house": "#5E5A55", "concrete-house": "#8C5A45", "bahay-na-bato": "#8E5A47", "mudbrick-house": "#A98A64", "stone-house": "#8E6150",

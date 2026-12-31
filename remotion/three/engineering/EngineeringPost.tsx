@@ -9,7 +9,11 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 
 import { seedGtaoNoise } from "../seedGtaoNoise";
+import { gradePass, LightPass, ScenePass, setGrade } from "../finish/FinishFx";
+import type { Finish3d, GradeNumbers } from "../../lib/finish";
 
+/** How dark the corners of a full view get. */
+const EDGE = 0.42;
 /** Outdoor film look: firmer contrast, cool shade against warm light, and darker corners. */
 const FILM = {
   uniforms: { tDiffuse: { value: null } },
@@ -52,14 +56,15 @@ const COPIED = [
  * The stage's own composer: multisampled, with a stencil for cut faces, and crevice shading whose depth and normals
  * are drawn with each mesh's own clipping, so removed material leaves no shading behind.
  */
-export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; shade: boolean; grade?: boolean; blur?: { from: number; to: number } }> = ({
-  samples, aoIntensity, shade, grade = false, blur,
+export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; shade: boolean; grade?: boolean; blur?: { from: number; to: number }; /** The cinematic finish of a full view, in place of the film look. */ cinematic?: { finish: Finish3d; grade: GradeNumbers } | undefined }> = ({
+  samples, aoIntensity, shade, grade = false, blur, cinematic,
 }) => {
   const { gl, scene, camera, size } = useThree();
   const fx = useMemo(() => {
-    const target = new THREE.WebGLRenderTarget(size.width, size.height, { type: THREE.HalfFloatType, stencilBuffer: true, samples });
+    const target = new THREE.WebGLRenderTarget(size.width, size.height, { type: THREE.HalfFloatType, stencilBuffer: !cinematic, samples: cinematic ? 0 : samples });
     const composer = new EffectComposer(gl, target);
-    composer.addPass(new RenderPass(scene, camera));
+    const first = cinematic ? new ScenePass(scene, camera, size.width, size.height, samples, true) : null;
+    composer.addPass(first ?? new RenderPass(scene, camera));
     const w = Math.round(size.width / 2);
     const h = Math.round(size.height / 2);
     const depth = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
@@ -77,6 +82,8 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
       pass.setSize = () => setSize(w, h);
       composer.addPass(gtao);
     }
+    const lights = first ? new LightPass(scene, camera, first) : null;
+    if (lights) composer.addPass(lights);
     let lens: ShaderPass | null = null;
     if (blur) {
       lens = new ShaderPass(BLUR);
@@ -84,11 +91,16 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
       composer.addPass(lens);
     }
     composer.addPass(new OutputPass());
-    if (grade) composer.addPass(new ShaderPass(FILM));
-    return { composer, gtao, lens, gbuffer, twins: new WeakMap<THREE.Material, THREE.Material>() };
-  }, [gl, scene, camera, size.width, size.height, samples, aoIntensity, grade, Boolean(blur)]);
+    const film = cinematic ? gradePass() : null;
+    if (film) composer.addPass(film);
+    else if (grade) composer.addPass(new ShaderPass(FILM));
+    return { composer, first, lights, film, gtao, lens, gbuffer, twins: new WeakMap<THREE.Material, THREE.Material>() };
+  }, [gl, scene, camera, size.width, size.height, samples, aoIntensity, grade, Boolean(blur), Boolean(cinematic)]);
 
   useEffect(() => () => {
+    fx.first?.dispose();
+    fx.lights?.dispose();
+    fx.film?.dispose();
     fx.gtao?.dispose();
     fx.gbuffer.dispose();
     fx.composer.dispose();
@@ -149,6 +161,11 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
       u.start!.value = blur.from;
       u.end!.value = blur.to;
       u.aspect!.value = size.width / size.height;
+    }
+    if (cinematic && fx.lights && fx.film) {
+      fx.lights.glow = cinematic.finish.glow_strength;
+      fx.lights.reach = cinematic.finish.glow_reach;
+      setGrade(fx.film, cinematic.grade, EDGE);
     }
     fx.composer.render();
   }, 1);

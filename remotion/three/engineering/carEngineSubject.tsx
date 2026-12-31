@@ -1,5 +1,6 @@
 /** A multi-cylinder car engine as a subject of the engineering stage, built round the single cylinder's moving parts. */
 import React, { useMemo } from "react";
+import { GLOWS } from "../finish/lights";
 import * as THREE from "three";
 import { carBounds, FLYWHEEL_R, PAN_FLOOR } from "../../lib/engineering/carBounds";
 import { combustion, cylinderAngle, cylinders, engineSize, type CarEngine, type Cylinder } from "../../lib/engineering/carEngine";
@@ -296,7 +297,7 @@ export function useCarEngineSubject(machine: MachineSpec & { data: MachineData }
                     </group>
                   </group>
                   {fire.sparking && (
-                    <mesh position={[0, l.deckY - 4, 0]} renderOrder={1002}>
+                    <mesh position={[0, l.deckY - 4, 0]} renderOrder={1002} userData={GLOWS}>
                       <sphereGeometry args={[6, 16, 12]} />
                       <meshBasicMaterial color="#FFF2A8" toneMapped={false} />
                     </mesh>

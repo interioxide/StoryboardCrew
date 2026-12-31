@@ -8,6 +8,7 @@ import { actorKey, computeNeighborClearance, computeSocialContext, bodyProportio
 import { nearestPartner, needsPartner } from "../lib/storyActions";
 import { type Camera3dPose, emphasisPunch, objectDiveTiming } from "../lib/camera3d";
 import { joinedPose, joinProgress, sceneCamera, type CameraStyle, type SceneCameraInput } from "../lib/sceneCamera";
+import { sceneGround } from "../lib/sceneGround";
 import { withResolvedDressing } from "../lib/stageCast";
 import type { CatalogEntryInfo } from "../lib/modelMatch";
 import { ScreenMotionFx } from "../fx/ScreenMotionFx";
@@ -25,6 +26,8 @@ import { resolveVehicleOverlaps } from "../lib/obstacles3d";
 import { collectJumpDustVfx } from "../lib/jumpDust";
 import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
+import { FinishFx } from "./finish/FinishFx";
+import { sceneGrade } from "../lib/finish";
 import type { StyleBible } from "../../src/config/styleBibleTypes";
 import { EngineScene } from "./engineering/EngineScene";
 import { RealisticEverything } from "./realistic/RealisticEverything";
@@ -373,6 +376,14 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
       .map(p => ({ x: p.x, z: p.z, turn: p.rotY ?? 0, scale: p.scale * VEHICLE_SCALE_TABLE.train.renderScale })),
     [renderStyle.look, outdoors, snappedProps],
   );
+  const detailed = Boolean(renderStyle.finish) && renderStyle.look === "realistic" && outdoors;
+  const floor = useMemo(
+    () => (detailed ? sceneGround({ scene3d, characters, durationFrames, fps, width, height, revealAt, sceneId, cameraStyle, staticMode, docCfg, carry, modelCatalog }) : undefined),
+    [detailed, scene3d, characters, durationFrames, fps, width, height, staticMode], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const focusDistance = docReading
+    ? (docSpec?.style === "quill-macro" ? 0.75 : READ_DISTANCE)
+    : (pose.focusDistance ?? Math.hypot(pose.lookAt[0] - pose.pos[0], pose.lookAt[1] - pose.pos[1], pose.lookAt[2] - pose.pos[2]));
   const cameraFar = Math.max(260, monumentalRadius >= 5 ? monumentalRadius * 14 : 260);
 
   return (
@@ -390,13 +401,17 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
           }}
         >
         <CameraRig pose={pose} />
-        {postFx && !staticMode && (postFx.depthOfField || postFx.bloom || (postFx.ambientOcclusion && renderStyle.shadingMode === "pbr")) && (
+        {renderStyle.finish && (
+          <FinishFx
+            finish={renderStyle.finish}
+            grade={sceneGrade(renderStyle.finish.grades, scene3d.lighting, activeLightingTo, activeLightingPct)}
+            ao={postFx?.ambientOcclusion ? postFx.aoIntensity ?? 0.45 : 0}
+            {...(postFx?.depthOfField ? { lens: { dof, focus: focusDistance } } : {})}
+          />
+        )}
+        {!renderStyle.finish && postFx && !staticMode && (postFx.depthOfField || postFx.bloom || (postFx.ambientOcclusion && renderStyle.shadingMode === "pbr")) && (
           <PostFx
-            focusDistance={
-              docReading
-                ? (docSpec?.style === "quill-macro" ? 0.75 : READ_DISTANCE)
-                : (pose.focusDistance ?? Math.hypot(pose.lookAt[0] - pose.pos[0], pose.lookAt[1] - pose.pos[1], pose.lookAt[2] - pose.pos[2]))
-            }
+            focusDistance={focusDistance}
             dof={dof}
             bloomStrength={postFx.bloom ? postFx.bloomStrength : 0}
             bloomThreshold={postFx.bloomThreshold ?? 0.97}
@@ -426,6 +441,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
           monumentalRadius={Math.max(monumentalRadius, battlefieldExtent(scene3d, characters) > 16 ? battlefieldExtent(scene3d, characters) * 0.55 : 0)}
           focusPoint={pose.lookAt}
           tracks={tracks}
+          floor={floor}
           frame={gFrame}
         />
         <Props3D props={snappedProps} hiddenIndices={hiddenProps} frame={worldFrame} fps={fps} revealAt={revealAt} scenePct={worldFrame / Math.max(1, durationFrames)} era={scene3d.era} modelCatalog={modelCatalog} />
@@ -699,11 +715,11 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
         {scene3d.projectiles && scene3d.projectiles.length > 0 && (
           <Projectiles3D projectiles={scene3d.projectiles} scenePct={scenePct} />
         )}
-          {renderStyle.look === "realistic" && <RealisticEverything />}
+          {renderStyle.look === "realistic" && <RealisticEverything rich={Boolean(renderStyle.finish)} />}
         </RenderStyleProvider>
       </ThreeCanvas>
-      {/* Per-mood colour grade (multiply at night, soft-light by day) */}
-      <div
+      {/* Per-mood colour grade (multiply at night, soft-light by day); the cinematic finish has its own. */}
+      {!renderStyle.finish && <div
         style={{
           position: "absolute",
           inset: 0,
@@ -712,7 +728,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
           opacity: grade.opacity,
           mixBlendMode: grade.blend,
         }}
-      />
+      />}
       {scene3d.callouts && scene3d.callouts.length > 0 && (
         <CalloutOverlay3D
           callouts={scene3d.callouts}

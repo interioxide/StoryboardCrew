@@ -1,5 +1,6 @@
 /** Rain through the space in front of the camera. Drops keep their place in the world while the camera moves past. */
 import React from "react";
+import { UNMIRRORED } from "../../finish/mirror";
 import { hash2i } from "../../../lib/noise";
 import type { P3 } from "../../../lib/world/types";
 import { Streaks, type Streak } from "../../realistic/particles";
@@ -16,5 +17,5 @@ export const RealRain: React.FC<{ amount: number; eye: P3; look: P3; t: number }
     const near = Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]);
     return { from: [at[0] - 0.08, at[1] + 0.55, at[2]], to: at, width: 0.004, alpha: 0.5 * Math.min(1, Math.max(0, (near - 1.5) / 2)), color: "#DCE6EE" };
   });
-  return <Streaks streaks={drops} glow={false} />;
+  return <group userData={UNMIRRORED}><Streaks streaks={drops} glow={false} /></group>;
 };

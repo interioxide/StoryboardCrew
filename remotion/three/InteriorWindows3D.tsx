@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Scene3dSpec, SceneEra } from "../../src/script/scriptJson.js";
@@ -172,7 +173,7 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
               {/* Translucent rice-paper backing panel */}
               <mesh position={[0, 0, 0.04]}>
                 <planeGeometry args={[w, h]} />
-                <meshStandardMaterial color={paperCol} emissive={paperCol} emissiveIntensity={lighting === "night" ? 0.14 : 0.28} roughness={0.92} />
+                <meshStandardMaterial {...made("paper")} color={paperCol} emissive={paperCol} emissiveIntensity={lighting === "night" ? 0.14 : 0.28} roughness={0.92} />
               </mesh>
               {/* Outer dark-timber screen frame */}
               <FrameBox size={[w + 0.18, 0.14, 0.14]} position={[0, h / 2 + 0.05, 0.07]} color={timber} />

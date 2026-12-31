@@ -1,3 +1,4 @@
+import { made } from "../realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { KindProps } from "./prims";
@@ -15,11 +16,11 @@ export const Chandelier: React.FC<KindProps> = ({ color = "#C9963B", frame = 0, 
   const t = frame / Math.max(1, fps);
 
   const mats = useMemo(() => ({
-    brass: new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.82 }),
-    brassTrim: new THREE.MeshStandardMaterial({ color: "#E2B957", roughness: 0.22, metalness: 0.88 }),
-    chain: new THREE.MeshStandardMaterial({ color: "#8C6A2E", roughness: 0.36, metalness: 0.78 }),
-    wax: new THREE.MeshStandardMaterial({ color: "#F4ECD8", roughness: 0.72, metalness: 0.0 }),
-    wick: new THREE.MeshStandardMaterial({ color: "#23201E", roughness: 0.9, metalness: 0.0 }),
+    brass: new THREE.MeshStandardMaterial({ ...made("brushed-metal"), color, roughness: 0.28, metalness: 0.82 }),
+    brassTrim: new THREE.MeshStandardMaterial({ ...made("brushed-metal"), color: "#E2B957", roughness: 0.22, metalness: 0.88 }),
+    chain: new THREE.MeshStandardMaterial({ ...made("brushed-metal"), color: "#8C6A2E", roughness: 0.36, metalness: 0.78 }),
+    wax: new THREE.MeshStandardMaterial({ ...made("matte"), color: "#F4ECD8", roughness: 0.72, metalness: 0.0 }),
+    wick: new THREE.MeshStandardMaterial({ ...made("fabric"), color: "#23201E", roughness: 0.9, metalness: 0.0 }),
     crystal: new THREE.MeshStandardMaterial({ color: "#F2EDE0", roughness: 0.14, metalness: 0.45, transparent: true, opacity: 0.86 }),
     flame: new THREE.MeshBasicMaterial({ color: "#FFF3C4" }),
     halo: new THREE.MeshBasicMaterial({ color: "#FFAE42", transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }),

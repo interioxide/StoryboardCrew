@@ -9,7 +9,8 @@ import { Scene3D } from "./three/Scene3D";
 import { WorldView } from "./three/world/WorldView";
 import { heroShot } from "./lib/world/review";
 import { worldClear } from "./lib/world/views";
-import { DEFAULT_STYLE_BIBLE } from "./lib/styleBible";
+import { DEFAULT_STYLE_BIBLE, finishOf } from "./lib/styleBible";
+import { DEFAULT_RENDER_STYLE } from "./three/RenderStyleContext";
 import { fitFontSize } from "./lib/fit";
 import {
   getThumbnailLinePlan,
@@ -21,6 +22,9 @@ import { THUMBNAIL_FONT, THUMBNAIL_FONT_FAMILY } from "./theme";
 const THUMB_ACCENT = "#FFE84D";
 /** Where a world's subject sits, as parts of the height: below the headline, above the buttons. */
 const THUMB_CLEAR = { top: 0.3, bottom: 0.78 };
+
+/** A cinematic video's cover is drawn as the video is; others keep the drawing covers have always had. */
+const cinematicThumb = (plan: RenderPlan) => { const own = finishOf(plan); return own.finish ? { renderStyle: { ...DEFAULT_RENDER_STYLE, look: "realistic" as const, ...own } } : {}; };
 
 /** Bold 1–3 line thumbnail headline with 3D extruded ink contour, multi-word accent pop & two-tier typography hierarchy. */
 const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string; maxWidth: number; isWide: boolean }> = ({
@@ -138,7 +142,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
     <AbsoluteFill>
       <AbsoluteFill style={{ filter: "contrast(1.09) saturate(1.18) brightness(1.03)" }}>
         {plan.world ? (
-          <WorldView {...heroShot(plan.world, plan.worldHeroScene)} width={width} height={height} clear={{ ...worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE), ...THUMB_CLEAR }} />
+          <WorldView {...heroShot(plan.world, plan.worldHeroScene)} width={width} height={height} clear={{ ...worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE), ...THUMB_CLEAR }} {...finishOf(plan)} />
         ) : hero3d && thumbScene3d ? (
           <Scene3D
             scene3d={thumbScene3d}
@@ -149,6 +153,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
             width={width}
             height={height}
             staticMode
+            {...cinematicThumb(plan)}
           />
         ) : heroGeo ? (
           heroGeo.renderer === "globe3d"

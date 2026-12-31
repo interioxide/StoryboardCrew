@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { SHINES } from "./finish/lights";
 import * as THREE from "three";
 import {
   applyFinishToPreset,
@@ -81,7 +82,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   aoVertexColors,
   proceduralMaps = true,
 }) => {
-  const { look, shadingMode, sceneEra, weatherKind, enclosureType, surfaceWear } = useRenderStyle();
+  const { look, shadingMode, sceneEra, weatherKind, enclosureType, surfaceWear, finish: cinematic } = useRenderStyle();
 
   const resolvedFinish = resolveSurfaceFinish({
     kind,
@@ -96,7 +97,8 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   const realistic = look === "realistic" && shadingMode === "pbr";
   const laid = Boolean(map) || !patternFor(kind);
   const wear = resolvedFinish === "clean" ? 0 : resolvedFinish === "aged" ? 1 : 0.5;
-  const patch = useMemo(() => (realistic ? realisticSurface(kind, laid, wear) : {}), [realistic, kind, laid, wear]);
+  const soak = resolvedFinish === "wet" ? 0.8 : 0, full = Boolean(cinematic);
+  const patch = useMemo(() => (realistic ? realisticSurface(kind, laid, wear, undefined, full ? { soak: { value: soak } } : undefined) : {}), [realistic, kind, laid, wear, full, soak]);
   const pbrSet =
     shadingMode === "pbr" && proceduralMaps && (!realistic || laid)
       ? getSurfacePbrSet(kind, resolvedFinish)
@@ -128,7 +130,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         gradientMap={toonGradient(3)}
         {...(map ? { map } : {})}
         {...(bumpMap ? { bumpMap, bumpScale: bumpScale ?? 0.03 } : {})}
-        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}) } : {})}
+        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}), ...(emissiveMap ? {} : { userData: SHINES }) } : {})}
         {...(transparent !== undefined ? { transparent } : {})}
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
@@ -153,7 +155,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
         {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
         {...(autoRough ? { roughnessMap: autoRough } : {})}
-        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}) } : {})}
+        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}), ...(emissiveMap || kind === "membrane" ? {} : { userData: SHINES }) } : {})}
         {...(transparent !== undefined ? { transparent } : {})}
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
@@ -174,7 +176,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
       {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
       {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
       {...(autoRough ? { roughnessMap: autoRough } : {})}
-      {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}) } : {})}
+      {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}), ...(emissiveMap || kind === "membrane" ? {} : { userData: SHINES }) } : {})}
       {...(transparent !== undefined ? { transparent } : {})}
       {...(opacity !== undefined ? { opacity } : {})}
       {...(side !== undefined ? { side } : {})}

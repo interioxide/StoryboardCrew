@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React from "react";
 import * as THREE from "three";
 import type { BioPropType, Prop3dSpec } from "../../src/script/scriptJson.js";
@@ -43,7 +44,7 @@ export function isBioProp(type: Prop3dSpec["type"]): boolean {
 
 /** Moist, softly shining living tissue. */
 const Flesh: React.FC<{ color: string; painted?: boolean; roughness?: number; glow?: number }> = ({ color, painted = false, roughness = 0.5, glow = 0 }) => (
-  <meshStandardMaterial color={color} vertexColors={painted} roughness={roughness} metalness={0} emissive={color} emissiveIntensity={glow} />
+  <meshStandardMaterial {...made("matte")} color={color} vertexColors={painted} roughness={roughness} metalness={0} emissive={color} emissiveIntensity={glow} />
 );
 
 const SPIKES = spreadDirections(34).map(d => ({
@@ -156,7 +157,7 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
         <group position={[0, 1.6 + bob, 0]} rotation={[0.12, tSec * 0.45 + seed, 0.14]}>
           <mesh geometry={dnaStrandGeometry(0)} castShadow><Flesh color={c ?? "#3E8FCB"} glow={0.12} roughness={0.4} /></mesh>
           <mesh geometry={dnaStrandGeometry(1)} castShadow><Flesh color="#C9527C" glow={0.12} roughness={0.4} /></mesh>
-          <mesh geometry={dnaRungGeometry()} castShadow><meshStandardMaterial vertexColors roughness={0.5} /></mesh>
+          <mesh geometry={dnaRungGeometry()} castShadow><meshStandardMaterial {...made("matte")} vertexColors roughness={0.5} /></mesh>
         </group>
       );
 

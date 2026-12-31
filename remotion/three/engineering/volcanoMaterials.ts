@@ -46,11 +46,13 @@ export function volcanoUniforms(p: VolcanoPlan, light: Light) {
     uLayers: { value: p.layers },
     /** Height magma has reached in the pipe, and the foot of a plug that stops it. */
     uMagma: { value: 1e6 }, uPlug: { value: 1e6 },
+    /** 1 while only what gives off light is drawn. */
+    uLightOnly: { value: 0 },
   };
 }
 
 const SHARED = /* glsl */ `
-  uniform float uT, uGrown, uCut, uWarm, uStorm, uLava, uVent, uLake, uFlowLong, uLayers, uMagma, uPlug; uniform int uFlowCount;
+  uniform float uT, uGrown, uCut, uWarm, uStorm, uLava, uVent, uLake, uFlowLong, uLayers, uMagma, uPlug, uLightOnly; uniform int uFlowCount;
   uniform vec3 uSun, uEye, uTint, uZone; uniform vec4 uSize; uniform vec3 uFlow[${FLOW_POINTS}];
   float coneAt(float r, float g){
     float top = uSize.x * g, rim = uSize.z * mix(${YOUNG.crater.toFixed(3)}, 1.0, g), foot = uSize.y * mix(${YOUNG.foot.toFixed(3)}, 1.0, g);
@@ -220,8 +222,8 @@ export const landMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `
     vec3 sky = mix(vec3(0.30, 0.37, 0.47), vec3(0.24, 0.27, 0.32), uStorm) * (0.55 + 0.45 * n.y);
     col = col * (sky * shade + srgb(uTint) * sun * 1.75 * mix(0.75, 1.0, shade) + vec3(0.10, 0.08, 0.05) * max(-n.y + 0.6, 0.0));
     col = airy(col + glow, vP);
-    gl_FragColor = vec4(col, 1.0);
-  }`, { side: THREE.DoubleSide });
+    gl_FragColor = vec4(mix(col, glow, uLightOnly), 1.0);
+  }`, { side: THREE.DoubleSide, userData: { lightOnly: u.uLightOnly } });
 
 /** The mountain and the ground sawn open: beds, uneven layers of lava and ash, the pipe and the magma zone. */
 export const faceMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `
@@ -332,8 +334,8 @@ export const faceMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `
     col *= mix(1.0, 0.44, down) * mix(0.62, 1.0, smoothstep(0.0, 26.0, d));
     // Turf and roots along the top edge.
     float turf = smoothstep(26.0, 8.0, d) * smoothstep(0.36, 0.22, p.y / H) * seen(60.0, px); col = mix(col, srgb(vec3(0.24, 0.24, 0.13)) * 0.8, turf * 0.8);
-    gl_FragColor = vec4(col + glow, 1.0);
-  }`, { side: THREE.DoubleSide });
+    gl_FragColor = vec4(col * (1.0 - uLightOnly) + glow, 1.0);
+  }`, { side: THREE.DoubleSide, userData: { lightOnly: u.uLightOnly } });
 
 /** Sky all round the eye, with heaped cloud lit from the sun's side. */
 export const domeMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `

@@ -1,4 +1,6 @@
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
+import type { RenderPlan } from "../../src/render/types.js";
+import { DEFAULT_FINISH_3D, type Finish3d } from "./finish.ts";
 
 /** Browser/Remotion-safe fallback matching the channel's style_bible.yaml (channels/<id>/) (used if a legacy RenderPlan omits styleBible). */
 export const DEFAULT_STYLE_BIBLE: StyleBible = {
@@ -114,6 +116,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
   },
   render_flags: {
     look: "illustrated",
+    finish: "standard",
     film_grain_overlay: true,
     grain_opacity: 0.035,
     motion_blur_whip: true,
@@ -138,6 +141,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     surface_wear: 0.65,
     crt_finish: false,
   },
+  finish_3d: DEFAULT_FINISH_3D,
   infographics: {
     series_palette: ["#2A9D8F", "#FF6B4A", "#E9C46A", "#5B8DEF", "#B07CC6"],
     positive: "#2A9D8F",
@@ -350,4 +354,11 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
 /** Convert a style-bible frame count (written at the bible's canvas.fps) to the render fps. */
 export function scaleFrames(frames: number, fps: number, baseFps: number): number {
   return Math.max(1, Math.round((frames * fps) / baseFps));
+}
+
+/** What the 3D drawing needs for a video's finish: nothing for a standard one. */
+export function finishOf(plan: Pick<RenderPlan, "look" | "finish" | "styleBible">): { finish?: Finish3d } {
+  if (plan.finish !== "cinematic" || plan.look !== "realistic") return {};
+  const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE, own = bible.finish_3d ?? DEFAULT_FINISH_3D;
+  return { finish: bible.render_flags.bloom === false ? { ...own, glow_strength: 0 } : own };
 }

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { BITS, type Bit } from "../../remotion/lib/groundDetail.js";
+import { DEFAULT_FINISH_3D, DEFAULT_GRADES, FINISHES, GRADE_MOODS, type Grade, type GradeMood } from "../../remotion/lib/finish.js";
 
 const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a 6-digit hex color like #1D1D1F");
 const nonPureHex = hex.refine(
@@ -188,6 +190,37 @@ export const WorldStyleSchema = z.object({
       boots: hex.default("#6B4A32"),
     }).prefault({}),
   }).prefault({}),
+});
+
+const gradeOf = (d: Grade) => z.object({
+  /** 0 = none, 1 = a full film curve. */
+  contrast: z.number().min(0).max(1).default(d.contrast),
+  /** 0 = black and white, 1 = as drawn. */
+  saturation: z.number().min(0).max(1.6).default(d.saturation),
+  /** Raises (or lowers) the middle greys; black and white stay. */
+  lift: z.number().min(-0.1).max(0.1).default(d.lift),
+  /** How far the tints below go. */
+  strength: z.number().min(0).max(1).default(d.strength),
+  shadows: hex.default(d.shadows),
+  mids: hex.default(d.mids),
+  highlights: hex.default(d.highlights),
+}).strict().prefault({});
+
+/** The cinematic finish. Only videos that record `finish: cinematic` read it. */
+export const Finish3dSchema = z.object({
+  glow_strength: z.number().min(0).max(1.5).default(DEFAULT_FINISH_3D.glow_strength),
+  /** How far a glow spreads, 0 tight to 1 wide. */
+  glow_reach: z.number().min(0).max(1).default(DEFAULT_FINISH_3D.glow_reach),
+  /** Size of the mirror picture against the frame. */
+  reflection_scale: z.number().min(0.2).max(1).default(DEFAULT_FINISH_3D.reflection_scale),
+  reflection_strength: z.number().min(0).max(1).default(DEFAULT_FINISH_3D.reflection_strength),
+  beam_strength: z.number().min(0).max(1).default(DEFAULT_FINISH_3D.beam_strength),
+  /** How much small detail lies on natural ground, 0 none to 1 thick. */
+  ground_detail: z.number().min(0).max(1).default(DEFAULT_FINISH_3D.ground_detail),
+  /** What lies on natural ground, by kind. */
+  ground_colours: z.object(Object.fromEntries(BITS.map(b => [b, hex.default(DEFAULT_FINISH_3D.ground_colours[b])])) as Record<Bit, ReturnType<typeof hex.default>>).strict().prefault({}),
+  /** One film grade for each lighting mood. */
+  grades: z.object(Object.fromEntries(GRADE_MOODS.map(m => [m, gradeOf(DEFAULT_GRADES[m])])) as Record<GradeMood, ReturnType<typeof gradeOf>>).strict().prefault({}),
 });
 
 export const EngineeringSchema = z.object({
@@ -488,6 +521,8 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   render_flags: z.object({
     /** Look given to new videos: "realistic" or "illustrated". Each video keeps the one it was made with. */
     look: z.enum(["illustrated", "realistic"]).default("realistic"),
+    /** Finish given to new realistic videos: "cinematic" or "standard". Each video keeps the one it was made with. */
+    finish: z.enum(FINISHES).default("cinematic"),
     film_grain_overlay: z.boolean().default(true),
     grain_opacity: z.number().min(0).max(0.15).default(0.035),
     motion_blur_whip: z.boolean().default(true),
@@ -529,6 +564,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     crt_finish: z.boolean().default(false),
   }).default({
     look: "realistic",
+    finish: "cinematic",
     film_grain_overlay: true,
     grain_opacity: 0.035,
     motion_blur_whip: true,
@@ -572,6 +608,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   infographics: InfographicsSchema,
   engineering: EngineeringSchema.prefault({}),
   world: WorldStyleSchema.prefault({}),
+  finish_3d: Finish3dSchema.prefault({}),
   formats: z.object({ "landscape-16x9": landscapeOverride.optional() }).optional(),
   accessibility: z.object({
     max_flashes_per_second: z.number().positive(),

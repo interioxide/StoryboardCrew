@@ -11,6 +11,7 @@ import { Puffs, Streaks, type Puff, type Streak } from "../../realistic/particle
 import { NOISE } from "../../realistic/glsl";
 import { sheet, useGeometry } from "../Ground";
 import { gridOf } from "./Terrain";
+import { MIRROR_GLSL, mirrorUniforms, type MirrorMark } from "../../finish/mirror";
 
 const SHARED = /* glsl */ `${NOISE}
   uniform float uT, uGone, uGlow, uRough; uniform vec3 uSun, uSeaClear, uSeaDeep, uClear, uDeep, uMud, uFoam, uZenith, uHorizon, uHaze, uKey; uniform vec4 uIn[${MOST}]; uniform int uCount; uniform vec4 uCrest;
@@ -23,7 +24,7 @@ const VERTEX = /* glsl */ `
     vAt = p; vUp = normal; vDeep = aDeep; vRise = aRise; vBreak = aBreak; vOver = aOver; vSea = aSea; vFlow = aFlow; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`;
 const FINISH = "\n#include <tonemapping_fragment>\n#include <colorspace_fragment>";
 
-const TOP = /* glsl */ `${SHARED}
+const TOP = (mirrored: boolean) => /* glsl */ `${SHARED}${mirrored ? MIRROR_GLSL : ""}
   // Small waves running the way the wind blows; in a river they are carried along by the current instead.
   vec2 slope(vec2 g, float px){
     vec2 s = vec2(0.0), q = g + 1.6 * (vec2(fbm3(g * 0.23), fbm3(g * 0.23 + 9.0)) - 0.5) - vFlow * uGone; float a = 1.0;
@@ -37,7 +38,11 @@ const TOP = /* glsl */ `${SHARED}
     float ride = smoothstep(0.1, 2.0, vRise), shoal = smoothstep(9.0, 3.0, vDeep - vRise); vec2 g = vAt.xz - uCrest.xy * uCrest.z * 0.75 * ride, side = vec2(-uCrest.y, uCrest.x);
     float over = smoothstep(0.0, 1.6, vOver), storm = clamp(uRough + 0.5 * ride * shoal + over, 0.0, 1.6); vec2 s = slope(vAt.xz, px) * mix(0.022, 0.085, clamp(storm, 0.0, 1.0)); vec3 up = normalize(vUp), n = normalize(vec3(up.x / max(up.y, 0.15) - s.x, 1.0, up.z / max(up.y, 0.15) - s.y));
     float ripple = fbm(g * vec2(0.9, 0.9)), fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0); vec3 r = reflect(-V, n); r.y = abs(r.y);
-    vec3 sky = mix(uHorizon, uZenith, 1.0 - exp(-r.y * 2.6)) * 0.85 + uKey * uGlow * (pow(max(dot(r, uSun), 0.0), 420.0) * 4.0 + pow(max(dot(r, uSun), 0.0), 34.0) * 0.10);
+    vec3 sky = mix(uHorizon, uZenith, 1.0 - exp(-r.y * 2.6)) * 0.85;
+    // Only still water is flat enough for the mirror: a wave, a flood, foam and other levels keep the plain sky.
+    ${mirrored ? `{ float still = (1.0 - smoothstep(0.08, 0.5, abs(vRise))) * (1.0 - smoothstep(0.0, 0.3, vOver)) * (1.0 - smoothstep(0.25, 0.95, storm)) * smoothstep(0.9, 0.99, up.y) * (1.0 - smoothstep(0.0, 0.3, vBreak)) * (1.0 - smoothstep(0.02, 0.08, abs(vAt.y - vRise - uMirrorY) - 0.35 * uRough * vSea));
+      if (still > 0.0 && !under) { vec4 seen = mirrorAt((viewMatrix * vec4(n - vec3(0.0, 1.0, 0.0), 0.0)).xy * 0.42, 0.10 + 0.4 * smoothstep(0.05, 0.8, px)); float k = uMirror * still; sky = sky * (1.0 - seen.a * k) + seen.rgb * k; } }` : ""}
+    sky += uKey * uGlow * (pow(max(dot(r, uSun), 0.0), 420.0) * 4.0 + pow(max(dot(r, uSun), 0.0), 34.0) * 0.10);
     float deep = max(vDeep, 0.0), way = deep / max(V.y, 0.22), light = 0.5 + 0.5 * uKey.r; vec3 clear = mix(uClear, uSeaClear, vSea), dark = mix(uDeep, uSeaDeep, vSea);
     vec3 body = mix(clear, dark, 1.0 - exp(-way * mix(0.3, 0.13, vSea))); float thin = smoothstep(1.0, 0.45, up.y) * smoothstep(0.6, 3.0, vRise); body = mix(body, clear * 1.15, thin * 0.75);
     float dirt = clamp(over * 0.95 + 0.55 * ride * smoothstep(3.5, 0.5, deep - vRise), 0.0, 1.0); vec3 silt = mix(uMud, vec3(dot(uMud, vec3(0.33))) * vec3(1.12, 1.0, 0.82), 0.6) * (0.95 + 0.7 * ripple); body = mix(body, silt, dirt); body *= light;
@@ -73,7 +78,7 @@ function linesFor(waves: readonly WaveNow[], axis: 0 | 1): number[] {
   });
 }
 
-export const RealWaters: React.FC<{ plan: WorldPlan; place: LandPlace; state: WorldState; finish: WorldStyle["finish"]; day: Daylight; flow: number; t: number }> = ({ plan, place, state, finish, day, flow, t }) => {
+export const RealWaters: React.FC<{ plan: WorldPlan; place: LandPlace; state: WorldState; finish: WorldStyle["finish"]; day: Daylight; flow: number; t: number; /** Mirrors what stands over it, for the cinematic finish. */ mirrored?: boolean }> = ({ plan, place, state, finish, day, flow, t, mirrored = false }) => {
   const edge = frontEdge(state.slice, frontOf(place));
   const moving = JSON.stringify([linesFor(state.waves, 0)[0], linesFor(state.waves, 1)[0]]);
   const { xs, zs } = React.useMemo(() => gridOf(place, edge, { x: linesFor(state.waves, 0), z: linesFor(state.waves, 1) }, 240, 130), [place, edge, moving]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,9 +88,13 @@ export const RealWaters: React.FC<{ plan: WorldPlan; place: LandPlace; state: Wo
       uT: n(), uGone: n(), uGlow: n(), uRough: n(), uSun: { value: new THREE.Vector3() }, uSeaClear: c(), uSeaDeep: c(), uClear: c(), uDeep: c(), uMud: c(), uFoam: c(), uZenith: c(), uHorizon: c(), uHaze: c(), uKey: c(),
       uIn: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uCount: n(), uCrest: { value: new THREE.Vector4() },
     };
+    const mirror = mirrored ? mirrorUniforms() : null;
+    if (mirror) Object.assign(u, mirror);
     const make = (fragmentShader: string) => new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: VERTEX, fragmentShader });
-    return [u, make(TOP), make(CUT)] as const;
-  }, []);
+    const top = make(TOP(mirrored));
+    if (mirror) top.userData.mirror = mirror;
+    return [u, top, make(CUT)] as const;
+  }, [mirrored]);
   uniforms.uT.value = t; uniforms.uGone.value = flow; uniforms.uGlow.value = day.sky.sun * (1 - day.wet); uniforms.uSun.value.set(...day.sun);
   uniforms.uRough.value = Math.min(1, Math.max(0, ...place.water.map(w => w.rough ?? (w.kind === "sea" ? 0.3 : 0.1))) + 0.3 * state.rain);
   uniforms.uSeaClear.value.set(finish.sea_clear); uniforms.uSeaDeep.value.set(finish.sea_deep); uniforms.uClear.value.set(finish.water_clear); uniforms.uDeep.value.set(finish.water_deep); uniforms.uMud.value.set(finish.water_flood); uniforms.uFoam.value.set(finish.foam);
@@ -116,10 +125,14 @@ export const RealWaters: React.FC<{ plan: WorldPlan; place: LandPlace; state: Wo
   const height = (x: number, z: number) => surfaceAt(plan, state, x, z);
   const surface = useGeometry(() => numbers(sheet(xs.length - 1, zs.length - 1, (c, r) => { const y = height(xs[c]!, zs[r]!); return [xs[c]!, y === -Infinity ? groundAt(place, state.pits, xs[c]!, zs[r]!) - 2 : y, zs[r]!]; }, undefined,
     (x, z) => height(x, z) > groundAt(place, state.pits, x, z) - 1.5), (_x, y, _z, ground) => y - ground, height), key);
+  const marks: MirrorMark[] = !mirrored ? [] : place.water.map(b => {
+    const { y } = state.waters.find(w => w.id === b.id)!, [x0, x1, z0, z1] = b.area ? [b.area.at[0] - b.area.size[0] / 2, b.area.at[0] + b.area.size[0] / 2, b.area.at[1] - b.area.size[1] / 2, b.area.at[1] + b.area.size[1] / 2] : [xs[0]!, xs.at(-1)!, -Infinity, edge];
+    return { y, box: [x0, x1, z0, Math.min(edge, z1)], strength: 1, open: (x, z) => groundAt(place, state.pits, x, z) < y };
+  });
   const face = useGeometry(() => numbers(sheet(xs.length - 1, 14, (c, r) => { const x = xs[c]!, ground = groundAt(place, state.pits, x, edge), y = Math.max(ground, height(x, edge)); return [x, y + (ground - y) * (r / 14), edge + 0.012]; }),
     (x, y) => Math.max(height(x, edge), -1e6) - y, height), `f${key}`);
   return <>
-    <mesh geometry={surface} material={top} renderOrder={2} />
+    <mesh geometry={surface} material={top} renderOrder={2} {...(mirrored ? { userData: { mirror: marks } } : {})} />
     {state.slice > 0.01 && <mesh geometry={face} material={cut} renderOrder={3} />}
     {state.waves.map((w, i) => <Spray key={i} plan={plan} place={place} state={state} wave={w} t={t} edge={edge} />)}
   </>;

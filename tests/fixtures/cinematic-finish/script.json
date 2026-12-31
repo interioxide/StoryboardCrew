@@ -1,0 +1,535 @@
+{
+  "version": 1,
+  "slug": "cinematic-finish",
+  "topic": "Fixture for the cinematic finish",
+  "format": "short-9x16",
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Rain turns the night street into a mirror.",
+    "measuredSeconds": 2.63
+  },
+  "narrationSeconds": 28.35,
+  "scenes": [
+    {
+      "id": "street",
+      "role": "hook",
+      "narration": "Rain turns the night street into a mirror.",
+      "template": "character-bullets",
+      "pose": "talking",
+      "templateProps": {
+        "bullets": [
+          "Light",
+          "Shade"
+        ]
+      },
+      "scene3d": {
+        "camera": "static",
+        "era": "modern",
+        "lighting": "night",
+        "weather": "rain",
+        "ground": {
+          "kind": "asphalt"
+        },
+        "backdrop": "skyline",
+        "dressing": [
+          {
+            "kind": "streetlight",
+            "pos": [
+              -2.1,
+              0,
+              -1.4
+            ]
+          },
+          {
+            "kind": "streetlight",
+            "pos": [
+              -0.2,
+              0,
+              -7
+            ]
+          }
+        ],
+        "props": [
+          {
+            "type": "car",
+            "x": 2.0,
+            "z": -3.6,
+            "scale": 0.8,
+            "rotY": 0.6
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.75,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "lake",
+      "role": "body",
+      "narration": "But the lake lies so still that it holds the whole sky, the hills and one small boat.",
+      "template": "character-bullets",
+      "pose": "talking",
+      "templateProps": {
+        "bullets": [
+          "Light",
+          "Shade"
+        ]
+      },
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "mountains",
+        "water": {
+          "layout": "horizon"
+        },
+        "props": [
+          {
+            "type": "fishing-boat",
+            "x": 0.6,
+            "z": -10.6,
+            "scale": 1
+          }
+        ],
+        "shot": "WIDE"
+      },
+      "characters": [
+        {
+          "id": "ben",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": -1.1,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "room",
+      "role": "body",
+      "narration": "Morning light falls through the tall windows and lies down on the tiles.",
+      "template": "character-bullets",
+      "pose": "talking",
+      "templateProps": {
+        "bullets": [
+          "Light",
+          "Shade"
+        ]
+      },
+      "scene3d": {
+        "camera": "static",
+        "era": "modern",
+        "lighting": "golden",
+        "enclosure": {
+          "type": "room",
+          "windows": "tall"
+        },
+        "ground": {
+          "kind": "tile"
+        },
+        "dressing": [
+          {
+            "kind": "sofa",
+            "pos": [
+              -1.6,
+              0,
+              -1.6
+            ]
+          },
+          {
+            "kind": "plant",
+            "pos": [
+              2.2,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "kind": "floor-lamp",
+            "pos": [
+              -3.2,
+              0,
+              -1.7
+            ]
+          }
+        ],
+        "shot": "WIDE"
+      },
+      "characters": [
+        {
+          "id": "cara",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.9,
+          "z": 0.4,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "forest",
+      "role": "body",
+      "narration": "The sun sinks low behind the trees of the forest, and the grass turns to gold.",
+      "template": "character-bullets",
+      "pose": "talking",
+      "templateProps": {
+        "bullets": [
+          "Light",
+          "Shade"
+        ]
+      },
+      "scene3d": {
+        "camera": "static",
+        "lighting": "sunset",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "keyAzimuth": 172,
+        "keyElevation": 14
+      },
+      "characters": [
+        {
+          "id": "dan",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": -0.9,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "classroom",
+      "role": "body",
+      "narration": "Every chair in the classroom waits for a student, because school starts tomorrow.",
+      "template": "character-bullets",
+      "pose": "talking",
+      "templateProps": {
+        "bullets": [
+          "Light",
+          "Shade"
+        ]
+      },
+      "scene3d": {
+        "camera": "static",
+        "era": "modern",
+        "lighting": "day",
+        "enclosure": {
+          "type": "room",
+          "windows": "tall"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "dressing": [
+          {
+            "kind": "chair",
+            "pos": [
+              -3.0,
+              0,
+              -3.4
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -1.8,
+              0,
+              -3.4
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -0.6000000000000001,
+              0,
+              -3.4
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              0.5999999999999996,
+              0,
+              -3.4
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              1.7999999999999998,
+              0,
+              -3.4
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -3.0,
+              0,
+              -2.0999999999999996
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -1.8,
+              0,
+              -2.0999999999999996
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -0.6000000000000001,
+              0,
+              -2.0999999999999996
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              0.5999999999999996,
+              0,
+              -2.0999999999999996
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              1.7999999999999998,
+              0,
+              -2.0999999999999996
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -3.0,
+              0,
+              -0.7999999999999998
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -1.8,
+              0,
+              -0.7999999999999998
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              -0.6000000000000001,
+              0,
+              -0.7999999999999998
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              0.5999999999999996,
+              0,
+              -0.7999999999999998
+            ],
+            "rotY": 3.14159
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              1.7999999999999998,
+              0,
+              -0.7999999999999998
+            ],
+            "rotY": 3.14159
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "white",
+      "role": "body",
+      "narration": "A white shirt and a white sheet dry in the full sun, and neither of them glows.",
+      "template": "character-bullets",
+      "pose": "talking",
+      "templateProps": {
+        "bullets": [
+          "Light",
+          "Shade"
+        ]
+      },
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "sand"
+        },
+        "setPieces": [
+          {
+            "name": "sheet",
+            "pos": [
+              1.6,
+              0,
+              -1.4
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  1.5,
+                  1.7,
+                  0.03
+                ],
+                "pos": [
+                  0,
+                  1.5,
+                  0
+                ],
+                "color": "#FDFCF8",
+                "material": "fabric"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.07,
+                  2.5,
+                  0.07
+                ],
+                "pos": [
+                  -0.8,
+                  1.25,
+                  0
+                ],
+                "color": "#8A6A48",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.07,
+                  2.5,
+                  0.07
+                ],
+                "pos": [
+                  0.8,
+                  1.25,
+                  0
+                ],
+                "color": "#8A6A48",
+                "material": "wood"
+              }
+            ]
+          },
+          {
+            "name": "wall",
+            "pos": [
+              -1.8,
+              0,
+              -2.2
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  2.0,
+                  2.4,
+                  0.2
+                ],
+                "pos": [
+                  0,
+                  1.2,
+                  0
+                ],
+                "color": "#FBF9F4",
+                "material": "plaster"
+              }
+            ]
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "eve",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0,
+          "z": 0.6,
+          "facing": "front",
+          "palette": {
+            "skin": "#C68642",
+            "outfit": "#FDFCF8"
+          }
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    }
+  ],
+  "metadata": {
+    "title": "Finish fixture",
+    "description": "Fixture for checking the cinematic finish. It must not be published.",
+    "hashtags": [
+      "#history",
+      "#light",
+      "#shorts"
+    ],
+    "thumbnailText": "Light and rain"
+  },
+  "look": "realistic",
+  "mode": "fiction",
+  "overlays": "captions-only",
+  "finish": "cinematic",
+  "channel": "wizzy-en"
+}

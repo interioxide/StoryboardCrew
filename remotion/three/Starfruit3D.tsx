@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 
@@ -94,7 +95,7 @@ export const Starfruit3D: React.FC<{
   return (
     <group>
       <mesh geometry={bodyGeo} castShadow receiveShadow>
-        <meshPhysicalMaterial
+        <meshPhysicalMaterial {...made("plastic")}
           vertexColors
           roughness={0.22}
           metalness={0.02}
@@ -105,16 +106,16 @@ export const Starfruit3D: React.FC<{
       {/* Top calyx cap */}
       <mesh position={[0, h * 0.48, 0]} castShadow>
         <cylinderGeometry args={[w * 0.055, w * 0.09, h * 0.04, 5]} />
-        <meshStandardMaterial color="#5A7228" roughness={0.6} />
+        <meshStandardMaterial {...made("foliage")} color="#5A7228" roughness={0.6} />
       </mesh>
       {/* Curved woody stem */}
       <mesh geometry={stemGeo} castShadow>
-        <meshStandardMaterial color="#5C4827" roughness={0.75} />
+        <meshStandardMaterial {...made("bark")} color="#5C4827" roughness={0.75} />
       </mesh>
       {/* Bottom calyx tip */}
       <mesh position={[0, -h * 0.485, 0]}>
         <coneGeometry args={[w * 0.04, h * 0.035, 5]} />
-        <meshStandardMaterial color="#4D5E22" roughness={0.7} />
+        <meshStandardMaterial {...made("foliage")} color="#4D5E22" roughness={0.7} />
       </mesh>
     </group>
   );

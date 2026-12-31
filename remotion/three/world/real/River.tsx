@@ -6,13 +6,14 @@ import { MOST, wading, type Daylight } from "../../../lib/world/look";
 import type { RiverPlace as Place, WorldState, WorldStyle } from "../../../lib/world/types";
 import { NOISE } from "../../realistic/glsl";
 import { BACK, sheet, useGeometry } from "../Ground";
+import { MIRROR_GLSL, mirrorUniforms } from "../../finish/mirror";
 
 const SHARED = /* glsl */ `${NOISE}
   uniform float uFlow, uFast, uMurk, uGlow; uniform vec3 uSun, uClear, uDeep, uMud, uZenith, uHorizon, uHaze, uKey; uniform vec4 uIn[${MOST}]; uniform int uCount; uniform vec4 uDry[4]; uniform float uDryAt[4];
   bool dry(vec2 g, float y){ for (int i = 0; i < 4; i++) if (uDry[i].z > 0.0 && abs(g.x - uDry[i].x) < uDry[i].z && abs(g.y - uDry[i].y) < uDry[i].w && y > uDryAt[i]) return true; return false; }`;
 const FINISH = "\n#include <tonemapping_fragment>\n#include <colorspace_fragment>";
 
-const TOP = /* glsl */ `${SHARED}
+const TOP = (mirrored: boolean) => /* glsl */ `${SHARED}${mirrored ? MIRROR_GLSL : ""}
   varying vec3 vAt; varying float vDeep;
   vec2 slope(vec2 g, float px){
     vec2 s = vec2(0.0), q = g + 1.6 * (vec2(fbm3(g * 0.23), fbm3(g * 0.23 + 9.0)) - 0.5); q.y -= uFlow; float a = 1.0;
@@ -24,7 +25,7 @@ const TOP = /* glsl */ `${SHARED}
     float px = length(fwidth(vAt.xz)), fast = clamp((uFast - 1.0) / 2.5, 0.0, 1.0); bool under = cameraPosition.y < vAt.y; vec3 V = normalize(cameraPosition - vAt); V.y = max(abs(V.y), 0.05); V = normalize(V);
     vec2 s = slope(vAt.xz, px) * mix(0.022, 0.075, fast); vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
     float ripple = fbm(vec2(vAt.x * 1.3, (vAt.z - uFlow) * 0.5)), fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0); vec3 r = reflect(-V, n); r.y = abs(r.y);
-    vec3 sky = mix(uHorizon, uZenith, 1.0 - exp(-r.y * 2.6)) * 0.85 + uKey * uGlow * (pow(max(dot(r, uSun), 0.0), 380.0) * 5.0 + pow(max(dot(r, uSun), 0.0), 30.0) * 0.10);
+    vec3 sky = mix(uHorizon, uZenith, 1.0 - exp(-r.y * 2.6)) * 0.85; ${mirrored ? `{ vec4 seen = mirrorAt((viewMatrix * vec4(n - vec3(0.0, 1.0, 0.0), 0.0)).xy * 0.42, 0.10 + 0.4 * smoothstep(0.05, 0.8, px)); float k = under ? 0.0 : uMirror * (1.0 - fast); sky = sky * (1.0 - seen.a * k) + seen.rgb * k; }` : ""} sky += uKey * uGlow * (pow(max(dot(r, uSun), 0.0), 380.0) * 5.0 + pow(max(dot(r, uSun), 0.0), 30.0) * 0.10);
     float deep = max(vDeep, 0.0), way = deep / max(V.y, 0.22), light = 0.5 + 0.5 * uKey.r;
     vec3 body = mix(mix(uClear, uDeep, 1.0 - exp(-way * 0.3)), uMud * (0.8 + 0.45 * ripple), fast * 0.92) * light; float thick = (1.0 - exp(-way * mix(0.24, 1.9, fast))) * mix(0.86, 0.97, fast);
     // Lines of foam along the bank and round posts and stones, with a trail downstream.
@@ -45,7 +46,7 @@ const CUT = /* glsl */ `${SHARED}
     float rim = smoothstep(0.07, 0.015, d); col = mix(col, vec3(0.92, 0.97, 0.97) * light, rim * 0.8); gl_FragColor = vec4(col, mix(mix(0.30, 0.46, smoothstep(0.0, 3.0, d)), 0.76, fast) + 0.4 * rim); ${FINISH}
   }`;
 
-export const RealRiver: React.FC<{ place: Place; state: WorldState; finish: WorldStyle["finish"]; day: Daylight; flow: number }> = ({ place, state, finish, day, flow }) => {
+export const RealRiver: React.FC<{ place: Place; state: WorldState; finish: WorldStyle["finish"]; day: Daylight; flow: number; /** Mirrors what stands over it, for the cinematic finish. */ mirrored?: boolean }> = ({ place, state, finish, day, flow, mirrored = false }) => {
   const edge = frontEdge(state.slice), { speed } = state.water;
   // In steps of 2 mm, so that a sheet kept from an earlier frame is the one this frame would make.
   const y = Math.round(state.water.y * 500) / 500;
@@ -57,12 +58,16 @@ export const RealRiver: React.FC<{ place: Place; state: WorldState; finish: Worl
       uFlow: { value: 0 }, uFast: { value: 1 }, uMurk: { value: 0 }, uGlow: { value: 1 }, uSun: { value: new THREE.Vector3() }, uClear: c(), uDeep: c(), uMud: c(), uZenith: c(), uHorizon: c(), uHaze: c(), uKey: c(),
       uIn: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uCount: { value: 0 }, uDry: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uDryAt: { value: [0, 0, 0, 0] },
     };
+    const mirror = mirrored ? mirrorUniforms() : null;
+    if (mirror) Object.assign(u, mirror);
     const make = (fragmentShader: string) => new THREE.ShaderMaterial({
       uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, fragmentShader,
       vertexShader: "attribute float aDeep; varying vec3 vAt; varying float vDeep; void main(){ vAt = position; vDeep = aDeep; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     });
-    return [u, make(TOP), make(CUT)] as const;
-  }, []);
+    const top = make(TOP(mirrored));
+    if (mirror) top.userData.mirror = mirror;
+    return [u, top, make(CUT)] as const;
+  }, [mirrored]);
   uniforms.uFlow.value = flow; uniforms.uFast.value = speed; uniforms.uGlow.value = day.sky.sun * (1 - day.wet); uniforms.uSun.value.set(...day.sun);
   uniforms.uClear.value.set(finish.water_clear); uniforms.uDeep.value.set(finish.water_deep); uniforms.uMud.value.set(finish.water_flood);
   uniforms.uZenith.value.set(day.sky.zenith); uniforms.uHorizon.value.set(day.sky.horizon); uniforms.uHaze.value.set(day.sky.haze);
@@ -87,7 +92,7 @@ export const RealRiver: React.FC<{ place: Place; state: WorldState; finish: Worl
     return [x, y + (ground - y) * (r / 10), edge + 0.012];
   }), (_x, at) => y - at), `f${key}`);
   return <>
-    <mesh geometry={surface} material={top} renderOrder={2} />
+    <mesh geometry={surface} material={top} renderOrder={2} {...(mirrored ? { userData: { mirror: [{ y, box: [-half - 8, half + 8, BACK, edge], strength: 1 - Math.min(1, Math.max(0, (speed - 1) / 2.5)), open: (x: number, z: number) => groundAt(place, state.pits, x, z) < y }] } } : {})} />
     {state.slice > 0.01 && <mesh geometry={face} material={cut} renderOrder={3} />}
     {boxes.map((b, i) => {
       const [back, front] = [b.at[2] - b.size[2] / 2, Math.min(edge, b.at[2] + b.size[2] / 2)];
