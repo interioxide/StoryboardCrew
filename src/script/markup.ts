@@ -7,3 +7,7 @@ export type OnScreenKind = (typeof ON_SCREEN_KINDS)[number];
 /** Built-in calls to action a beat can be (`Cta: <kind>`). */
 export const CTA_KINDS = ["comment"] as const;
 export type CtaKind = (typeof CTA_KINDS)[number];
+
+/** `Turn:` in a one-take script: something goes wrong or changes, someone fixes it, or it causes something. */
+export const TURNS = ["problem", "fix", "result"] as const;
+export type Turn = (typeof TURNS)[number];

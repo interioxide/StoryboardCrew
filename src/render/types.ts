@@ -62,6 +62,8 @@ export type ScenePlan = {
   pages: CaptionPage[];
   /** Word indices marked with *emphasis* for keyword highlighting & head accent bob. */
   emphasisWordIndices?: number[];
+  /** One-take videos: what each marked word stands for, by word index. When set, only marked words are coloured. */
+  wordMeanings?: Record<number, "key" | "danger" | "water">;
   /** Frames relative to the scene start: [main] or one per bullet/event. */
   revealFrames: number[];
   /** Lip sync: mouth openness 0..1 per frame of voice (empty = fall back to word timing). */

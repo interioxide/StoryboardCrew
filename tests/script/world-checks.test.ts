@@ -117,3 +117,9 @@ test("a cut belongs near something that happens", () => {
   expect(warn(cut(1))).not.toMatch(/the cut to/);
   expect(warn(cut(8))).toMatch(/scene s2: the cut to "site" at \d+\.\d s is more than 1 s from anything that happens/);
 });
+
+test("every sentence needs something happening", () => {
+  const say = (narration: string) => (j: any) => { j.scenes[1].narration = narration; j.world.events[1].seconds = 0.5; };
+  expect(warn(say("five six. Seven eight nine ten eleven."))).toMatch(/scene s2: nothing in the world changes during "Seven eight nine ten eleven\."/);
+  expect(warn(say("five six. Seven eight nine ten eleven."))).not.toMatch(/during "five six/);
+});

@@ -111,6 +111,8 @@ captions:
   text_color: "#F7F4EC"
   stroke_color: "#121318"
   highlight_color: "#FFE14D" # TODO(Mac): confirm caption highlight accent hex
+  danger_color: "#FF5A4A" # one-take videos: words marked [danger]
+  water_color: "#5CC8FF" # one-take videos: words marked [water]
 
 audio:
   sample_rate: 48000

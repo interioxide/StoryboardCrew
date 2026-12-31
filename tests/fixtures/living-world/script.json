@@ -124,7 +124,7 @@
     {
       "id": "s2",
       "role": "body",
-      "narration": "Pero dumaan ang mabigat na kariton. Lumundo ang troso, at nabali.",
+      "narration": "Pero dumaan ang mabigat na kariton. Lumundo ang troso, at [danger]*nabali.*",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -133,7 +133,7 @@
     {
       "id": "s3",
       "role": "body",
-      "narration": "Kaya nilagyan nila ng batong suporta sa gitna, at makapal na biga.",
+      "narration": "Kaya nilagyan nila ng *batong* *suporta* sa gitna, at makapal na biga.",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -142,7 +142,7 @@
     {
       "id": "s4",
       "role": "body",
-      "narration": "Tapos bumagyo. Inukit ng agos ang lupa sa ilalim ng bato, at gumuho ang tulay.",
+      "narration": "Tapos [danger]*bumagyo.* Inukit ng agos ang lupa sa ilalim ng bato, at [danger]*gumuho* ang tulay.",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -151,7 +151,7 @@
     {
       "id": "s5",
       "role": "body",
-      "narration": "Silipin natin ang ilalim. Nagbaon sila ng bakal na pader, at binomba ang tubig.",
+      "narration": "Silipin natin ang ilalim. Nagbaon sila ng *bakal* *na* *pader,* at binomba ang [water]*tubig.*",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -160,7 +160,7 @@
     {
       "id": "s6",
       "role": "body",
-      "narration": "Hinukay ang lupa hanggang sa matigas na bato, at doon itinayo ang haligi.",
+      "narration": "Hinukay ang lupa hanggang sa *matigas* na bato, at doon itinayo ang haligi.",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -169,7 +169,7 @@
     {
       "id": "s7",
       "role": "body",
-      "narration": "Inilatag ang mas malapad na daan. Pero dumaan ang mga trak, at lumundo ang mahabang sahig.",
+      "narration": "Inilatag ang mas malapad na daan. Pero dumaan ang mga trak, at [danger]*lumundo* ang mahabang sahig.",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -178,7 +178,7 @@
     {
       "id": "s8",
       "role": "body",
-      "narration": "Kaya dinagdagan ng isa pang haligi, at bakal na biga sa ilalim.",
+      "narration": "Kaya dinagdagan ng isa pang *haligi,* at bakal na biga sa ilalim.",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -187,7 +187,7 @@
     {
       "id": "s9",
       "role": "body",
-      "narration": "Bumalik ang bagyo, mas malakas. Pero hindi natinag ang tulay.",
+      "narration": "Bumalik ang [danger]*bagyo,* mas malakas. Pero hindi *natinag* ang tulay.",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],
@@ -196,7 +196,7 @@
     {
       "id": "s10",
       "role": "body",
-      "narration": "At yung nabaling troso? Upuan na ngayon sa tabi ng tulay.",
+      "narration": "At yung nabaling troso? *Upuan* na ngayon sa tabi ng tulay.",
       "template": "did-you-know",
       "pose": "talking",
       "onScreenText": [],

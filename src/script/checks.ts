@@ -8,6 +8,8 @@ import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
 import { showsData } from "../render/sources.js";
+import { TURNS } from "./markup.js";
+import { captionPageWords, paginate } from "../render/captions.js";
 import { type ParsedScript, type OnScreenKind, CTA_KINDS, ON_SCREEN_KINDS, narrationParts, computeNarrationHash } from "./scriptMd.js";
 import { BIO_PROP_TYPES, SPACE_PROP_TYPES, UNDERWATER_PROP_TYPES, ScriptJsonSchema, type Scene3dSpec, type ScriptJson, type VideoFormat, type VideoMode } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
@@ -277,6 +279,7 @@ export function scriptMarkupErrors(s: ParsedScript): string[] {
       else if (words(it.text).length > ON_SCREEN_MAX_WORDS[it.kind])
         errs.push(`beat ${b.id}: OnScreen ${it.kind} "${it.text}" is ${words(it.text).length} words; limit ${ON_SCREEN_MAX_WORDS[it.kind]}`);
     }
+    for (const t of b.badTurns ?? []) errs.push(`beat ${b.id}: Turn "${t}" must be one of ${TURNS.join(", ")}`);
     if (b.cta !== undefined && !(CTA_KINDS as readonly string[]).includes(b.cta))
       errs.push(`beat ${b.id}: Cta "${b.cta}" must be one of ${CTA_KINDS.join(", ")}`);
   }
@@ -312,6 +315,43 @@ export function scriptMarkupWarnings(
   if (!long) return out;
   if (comments.length > 1) out.push(`${comments.length} comment beats (${comments.map(b => b.id).join(", ")}); use one`);
   if (cta.commentPrompt && comments.length === 0) out.push(`long-form video has no "Cta: comment" beat (channel.json cta.commentPrompt)`);
+  return out;
+}
+
+const MIN_LINKS = 3;
+const MAX_TURN_GAP_S = 12;
+
+/** Non-blocking: what makes a one-take script drag or its captions unclear. Only for videos whose camera is a one-take. */
+export function oneTakeWarnings(s: ParsedScript, ctx: { maxWords: number; styleBible: Pick<StyleBible, "pacing" | "captions"> }): string[] {
+  const out: string[] = [];
+  const [lo, hi] = ctx.styleBible.pacing.words_per_second;
+  const wps = (lo + hi) / 2;
+  const turns = s.beats.flatMap(b => b.turns ?? []);
+  // A link is a problem that something later answers, before the next problem.
+  const links = turns.filter((t, i) => t === "problem" && turns[i + 1] !== undefined && turns[i + 1] !== "problem").length;
+  if (links < MIN_LINKS) out.push(`the chain has ${links} link${links === 1 ? "" : "s"} (a problem, then its fix or result); aim for ${MIN_LINKS} to 5 and mark them with "Turn:" lines (docs/HOOK_FORMULA.md → 17)`);
+  const count = (t: string) => words(parseTaggedNarration(t).spokenText).length;
+  let at = count(s.hook), last = 0, label = "the hook";
+  const gap = (to: string) => { const sec = (at - last) / wps; if (sec > MAX_TURN_GAP_S) out.push(`about ${Math.round(sec)} s pass between ${label} and ${to} with no new turn; at most ${MAX_TURN_GAP_S} s`); };
+  for (const b of s.beats) {
+    if (b.turns?.length) { gap(`beat ${b.id}`); last = at; label = `beat ${b.id}`; }
+    at += count(b.text);
+  }
+  gap("the end");
+  const total = countWords(narrationParts(s));
+  if (total > ctx.maxWords) out.push(`${total} words; a one-take video has at most ${ctx.maxWords}`);
+  if (s.outro) out.push("a one-take video ends on its last picture; remove ## Outro");
+  for (const [id, text] of [["the hook", s.hook], ...s.beats.map(b => [`beat ${b.id}`, b.text])] as [string, string][]) {
+    const p = parseTaggedNarration(text);
+    for (const m of p.strayMeanings) out.push(`${id}: [${m}] needs a marked word right after it, like [${m}]*word*`);
+    let from = 0;
+    for (const page of paginate(p.words.map((w, i) => ({ text: w, startMs: i, endMs: i + 1 })), p.words.length, captionPageWords(ctx.styleBible.captions.max_words_on_screen))) {
+      const marks = page.words.map((_, k) => p.emphasisWordIndices.includes(from + k) ? p.meanings[from + k] ?? "key" : undefined);
+      const groups = marks.filter((m, k) => m && m !== marks[k - 1]).length;
+      if (groups > 1) out.push(`${id}: "${page.words.map(w => w.text).join(" ")}" shows ${groups} coloured groups at once; keep one`);
+      from += page.words.length;
+    }
+  }
   return out;
 }
 

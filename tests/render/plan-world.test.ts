@@ -53,3 +53,12 @@ test("sounds sit on what lands and breaks, and a quiet scene stays quiet", () =>
   const s1 = p.scenes[0]!.durationFrames;
   expect(plan(j => { j.scenes[0].sfx = false; }).sfx.filter(c => c.frame < s1 - 10)).toEqual([]);
 });
+
+test("captions carry the meaning of marked words, and only in a world video", () => {
+  const s2 = plan().scenes.find(s => s.id === "s2")!;
+  const at = s2.words.findIndex(w => w.text.includes("nabali"));
+  expect(s2.wordMeanings).toEqual({ [at]: "danger" });
+  expect(plan().scenes.find(s => s.id === "s3")!.wordMeanings).toEqual({ 4: "key", 5: "key" });
+  const ordinary = plan(j => { delete j.world; });
+  expect(ordinary.scenes.every(s => s.wordMeanings === undefined)).toBe(true);
+});

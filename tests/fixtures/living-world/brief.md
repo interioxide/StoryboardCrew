@@ -7,3 +7,4 @@ Mode: fiction
 Ending: payoff
 Look: realistic
 Voice: edge-tts:fil-PH-AngeloNeural@1.0
+Camera: one-take

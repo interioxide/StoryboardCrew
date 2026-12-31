@@ -435,6 +435,9 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     text_color: hex.default("#F7F4EC"),
     stroke_color: hex.default("#121318"),
     highlight_color: hex,
+    /** Words marked [danger] and [water] in a one-take video; key words use highlight_color. */
+    danger_color: hex.default("#FF5A4A"),
+    water_color: hex.default("#5CC8FF"),
   }),
   audio: z.object({
     sample_rate: z.number().int().positive(),

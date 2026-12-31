@@ -17,6 +17,7 @@ type Script = Pick<ScriptJson, "world" | "scenes" | "format" | "ending" | "overl
 
 /** How close to the start of an event a cut has to be, in seconds. */
 const CUT_NEAR_S = 1;
+const SENTENCE_END = /[.!?…]["'”’)*]*$/;
 /** Kinds drawn sagging or cracked. */
 const BENDS: ReadonlySet<string> = new Set(["log", "beam", "deck", "girder"]);
 
@@ -195,6 +196,16 @@ export function worldWarnings(d: Script, bible: StyleBible): string[] {
   for (const s of d.scenes) if (!w.events.some(e => e.scene === s.id)) out.push(`scene ${s.id}: nothing in the world changes while this is said`);
   for (const t of w.things) if (!t.standing && !w.events.some(e => e.thing === t.id && isArrival(e.do))) out.push(`world: "${t.id}" never arrives, so it is never seen`);
   const plan = estimateWorld(d, bible);
+  for (const [i, s] of estimateScenes(d, bible, plan.fps).entries()) {
+    if (!w.events.some(e => e.scene === s.id)) continue;
+    const said = wordsOf(d.scenes[i]!.narration);
+    const frame = (word: number) => s.startFrame + (word < said.length ? (s.words[word]!.startMs / 1000) * plan.fps : s.durationFrames);
+    for (let from = 0, k = 0; k < said.length; k++) {
+      if (k < said.length - 1 && !SENTENCE_END.test(said[k]!)) continue;
+      if (!plan.events.some(e => e.from < frame(k + 1) && e.to > frame(from))) out.push(`scene ${s.id}: nothing in the world changes during "${said.slice(from, k + 1).join(" ")}"`);
+      from = k + 1;
+    }
+  }
   for (const e of fillStops(plan, plan.stops.filter(s => !s.reason)).missed)
     out.push(`scene ${e.scene}: ${e.do}${e.thing ? ` ${e.thing}` : ""} at ${(e.from / plan.fps).toFixed(1)} s has no camera stop, as another is too close; write a stop that shows both`);
   // A cut is for a big moment, so something has to start near it.

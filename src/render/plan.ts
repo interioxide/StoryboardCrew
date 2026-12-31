@@ -27,7 +27,7 @@ import { sfxForCameraMove } from "./sfx.js";
 import { injectAutoObjectZoom } from "./autoObjectZoom.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
-import { paginate } from "./captions.js";
+import { captionPageWords, paginate } from "./captions.js";
 import { creditFor, showsData } from "./sources.js";
 import { NarrationTooLongError } from "./errors.js";
 import type { OutroStyle, PlannedNumberTicker, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
@@ -392,7 +392,7 @@ export function buildPlan(
   const sfxLead = styleBible?.audio.sfx_sync_lead_frames ?? 0;
   /** A scene with no transition gets the style bible default (reference DNA: a quick dissolve), not a hard cut. */
   const defaultTransition = (styleBible?.transitions?.default ?? "quick_dissolve") as NonNullable<ScenePlan["transition"]>;
-  const maxWordsPerPage = Math.min(3, styleBible?.captions.max_words_on_screen ?? 3);
+  const maxWordsPerPage = captionPageWords(styleBible?.captions.max_words_on_screen);
 
   let start = 0;
   const sfx: RenderPlan["sfx"] = [];
@@ -481,6 +481,7 @@ export function buildPlan(
       words: a.words,
       pages: paginate(a.words, (durationFrames / FORMAT.fps) * 1000, maxWordsPerPage),
       ...(parsedTags.emphasisWordIndices.length ? { emphasisWordIndices: parsedTags.emphasisWordIndices } : {}),
+      ...(script.world ? { wordMeanings: Object.fromEntries(parsedTags.emphasisWordIndices.map(n => [n, parsedTags.meanings[n] ?? "key"])) } : {}),
       revealFrames: reveals,
       mouth: a.mouth?.length ? Array.from({ length: audioFrames }, (_, f) => a.mouth![f] ?? 0) : [],
       ...(a.mouthShapes?.length ? { mouthShapes: a.mouthShapes } : {}),

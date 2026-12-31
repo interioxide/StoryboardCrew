@@ -14,7 +14,7 @@ import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
 import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { chosenStops, worldWarnings } from "../script/worldChecks.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings, withStandInMetadata } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, oneTakeWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings, withStandInMetadata } from "../script/checks.js";
 import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import { resolveAutoCameras } from "../script/autoCamera.js";
@@ -242,7 +242,11 @@ export function main(argv: string[], deps: ValidateDeps): number {
     if (parsedMdForWarnings) {
       for (const w of scriptClarityWarnings(parsedMdForWarnings)) deps.log(`warn clarity: ${w}`);
       for (const w of longFormWarnings(parsedMdForWarnings, { targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn long-form: ${w}`);
-      for (const w of hookDnaWarnings(parsedMdForWarnings)) deps.log(`warn hook: ${w}`);
+      const camera = briefCamera(dir);
+      if (camera === "one-take" || camera === "one-take-cuts")
+        for (const w of oneTakeWarnings(parsedMdForWarnings, { maxWords: channel.limits.words[1], styleBible })) deps.log(`warn one-take: ${w}`);
+      // The hook DNA is about a person's strange act; a one-take opens on a simple act instead.
+      else for (const w of hookDnaWarnings(parsedMdForWarnings)) deps.log(`warn hook: ${w}`);
       for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible, overlays: readBriefOverlays(dir) ?? DEFAULT_OVERLAYS })) deps.log(`warn script: ${w}`);
     }
     const researchPath = join(dir, "research.md");

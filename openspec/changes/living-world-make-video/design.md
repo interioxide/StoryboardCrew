@@ -21,7 +21,7 @@
 
 **2. Build-and-Fix follows the camera choice, not the structure.** Any one-take video needs a place that keeps changing, so the chain applies to all of them; the structure still picks the angle and order. For stories without a builder (a flood, a fort's history), the links are *what changed → what that caused*. The two one-take styles are written the same way; cuts are the world-director's job.
 
-**3. Turns are marked in the script.** A beat may carry an unspoken line `Turn: problem`, `Turn: fix` or both (`Turn: fix, problem`). `validate` counts from these. Alternative: find the turns from words such as "pero" and "kaya". It breaks on ordinary sentences and on every new language.
+**3. Turns are marked in the script.** A beat may carry an unspoken line `Turn: problem`, `Turn: fix` or `Turn: result` (what a change caused, for stories where nobody fixes it), or several (`Turn: fix, problem`). A link is a problem that the next turn answers. `validate` counts from these. Alternative: find the turns from words such as "pero" and "kaya". It breaks on ordinary sentences and on every new language.
 
 **4. Caption meaning is a tag before a marked word.** `*word*` is a key word (yellow), `[danger]*word*` red, `[water]*word*` blue. Neighbouring words with the same mark form one group, and a page shows at most one group. In a world video the word being spoken keeps its small lift but is no longer yellow, so a colour always means something. Colours sit in `captions:` in the style bible. Ordinary videos keep today's captions.
 

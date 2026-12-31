@@ -93,6 +93,8 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     text_color: "#F7F4EC",
     stroke_color: "#121318",
     highlight_color: "#FFE14D",
+    danger_color: "#FF5A4A",
+    water_color: "#5CC8FF",
   },
   audio: {
     sample_rate: 48000,

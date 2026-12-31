@@ -4,17 +4,17 @@ Write the test first in every task that names one, see it fail, then make it pas
 
 ## 1. The script
 
-- [ ] 1.1 On `dev`; verify `npm run typecheck` and `npm test` pass before any edit
-- [ ] 1.2 Read `Turn:` in `scriptMd.ts`; verify tests that it is unspoken, leaves the narration hash alone, takes both values and reports an unknown one
-- [ ] 1.3 Read `[danger]` and `[water]` in `tags.ts` as the meaning of the next marked word; verify tests that they are never spoken, and that a tag without a marked word or a page with two groups gives a warning
-- [ ] 1.4 Add script warnings for one-take videos: fewer than 3 problem-and-fix links, more than 12 s without a turn, more than 125 words, an outro; leave out the Strange Act warnings; verify `tests/script` for each, and that ordinary scripts get none of them
-- [ ] 1.5 Warn when no event runs during a sentence, naming scene and sentence; verify a check test
+- [x] 1.1 On `dev`; verify `npm run typecheck` and `npm test` pass before any edit
+- [x] 1.2 Read `Turn:` in `scriptMd.ts`; verify tests that it is unspoken, leaves the narration hash alone, takes both values and reports an unknown one
+- [x] 1.3 Read `[danger]` and `[water]` in `tags.ts` as the meaning of the next marked word; verify tests that they are never spoken, and that a tag without a marked word or a page with two groups gives a warning
+- [x] 1.4 Add script warnings for one-take videos: fewer than 3 problem-and-fix links, more than 12 s without a turn, more than 125 words, an outro; leave out the Strange Act warnings; verify `tests/script` for each, and that ordinary scripts get none of them
+- [x] 1.5 Warn when no event runs during a sentence, naming scene and sentence; verify a check test
 
 ## 2. Captions by meaning
 
-- [ ] 2.1 Add the three colours to `captions:` in the style bible types, fallback and both channels, and the meaning of each word to the plan; verify `validate-channel` for both and a plan test
-- [ ] 2.2 Draw them in world videos only; verify reference frames of ordinary videos are unchanged
-- [ ] 2.3 **Owner gate:** stills with each colour over grass, water and a storm; verify the owner approves them
+- [x] 2.1 Add the three colours to `captions:` in the style bible types, fallback and both channels, and the meaning of each word to the plan; verify `validate-channel` for both and a plan test
+- [x] 2.2 Draw them in world videos only; verify reference frames of ordinary videos are unchanged
+- [x] 2.3 **Owner gate:** stills with each colour over grass, water and a storm; verify the owner approves them
 
 ## 3. Checking a world
 
