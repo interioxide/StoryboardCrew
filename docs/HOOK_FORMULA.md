@@ -16,7 +16,7 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 
 ---
 
-## The 16 Hook Formulas
+## The 17 Hook Formulas
 
 **Default: 16. The Strange Act** (the reference hook DNA). Use it whenever the story has a person who did something. For how something works, with no person, use [Hooks for How-It-Works Topics](#hooks-for-how-it-works-topics); otherwise pick the sharpest other formula.
 
@@ -313,6 +313,24 @@ The DNA above makes the hook start mid-act. These rules make that act impossible
 **In script.md:** `## Hook` holds the act line; `### b1` opens with the twist, then the pivot word, within its first 30 words.
 
 > **Warning:** The act must be real and in research.md: who did it, what they did, the exact numbers. No invented people.
+
+---
+
+### 17. Build-and-Fix (one-take videos)
+
+For videos filmed in one lasting place (`Camera: one-take` or `one-take-cuts`). **A simple act anyone can picture → what you'd expect from it.** The first beat brings the problem.
+
+| Opening | Example |
+|---|---|
+| "If you…" / "Kapag…" | "Kapag naglatag ka ng troso sa ilog, may tulay ka na." |
+| A question about the act | "What happens if you build a bridge pier on sand?" |
+| The act itself | "They built the pier straight on the river bed." |
+
+- Frame 0 shows the act, close up.
+- The hook sounds easy; `b1` proves it isn't ("But…" / "Pero…").
+- Use another opening than the channel's last three videos, or the pattern wears out.
+- The act and what follows must be true and in research.md.
+- The Strange Act checks (`warn hook:`) are not shown for these videos.
 
 ---
 

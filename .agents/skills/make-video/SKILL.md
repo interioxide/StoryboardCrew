@@ -20,6 +20,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 | script-auditor | Independent Script Fact & Clarity Auditor | `.claude/agents/script-auditor.md` | `script-audit.md` |
 | art-director | Art Director + Character Designer | `.claude/agents/art-director.md` | `style-bible.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + `scene3d` / `geoMap` + 2D characters) |
+| world-director | Director of one-take videos (one lasting 3D world) | `.claude/agents/world-director.md` | `script.json` (hook + scenes + `world`) |
 | visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags) | `.claude/agents/visual-auditor.md` | `visual-audit.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` | `script.json` (`metadata`) + `titles.md` |
@@ -42,6 +43,7 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `brief.md` has `PhotoHeads: on`, `refs/` present, and no `heads/` folder → run `npm run -s cut-heads -- videos/<channel>/<slug>`, then step 2
   - `research.md` but no `script.md` → step 2 (scriptwriter)
   - `script.md` with `Status: draft` → step 3 (approval)
+  - `script.md` with `Status: approved`, `Camera: one-take` or `one-take-cuts` in `brief.md`, and no `script.json` → step 4w (world-director)
   - `script.md` with `Status: approved` and no `style-bible.md` → step 4a (art-director)
   - `script.md` with `Status: approved`, `style-bible.md` present, and no `script.json` → step 4b (scene-director)
   - `script.json` without `visual-audit.md` → step 4c (historical audit)
@@ -81,6 +83,7 @@ Each role's full instructions live in one file. Those files are the single sourc
         - `Separate scenes` — A new place for each part of the story, joined by quick dissolves.
       - **Which one to recommend:** judge this story, never its type of topic (a history story can be a one-take, and a how-it-works video can need separate scenes). Ask yourself: Does it stay in one place or on one route? Does something visible keep changing there? Can it be followed without close-ups of faces? Three yeses point to `One-take`; three yeses and several sudden events (a break, a flood, a collapse) point to `One-take with a few cuts`; any no points to `Separate scenes`. This guides your judgement and is not a formula. List the recommended option first with `(Recommended)`, and start its description with the reason in one sentence that names the story, e.g. "Your bridge stays on one river and keeps breaking and being rebuilt."
       - Use whatever the owner picks without asking again. Pass it as `--camera one-take|one-take-cuts|scenes`.
+      - A one-take runs about 40 seconds (the channel's word limit at a quick pace); tell the owner in one line. If they had picked a length over 60 s, ask once: **"A one-take video runs about 40 seconds. Which do you prefer?"** `Keep the one-take` (About 40 seconds, one unbroken place.) / `Keep the length` (Separate scenes at the length you picked.). For a one-take leave out `--duration` unless the length is under 60 s.
       - With either one-take, skip **On-screen extras** and **Infographics** (these videos show captions only) and write `Overlays: captions-only`, `Infographics: off` and `Ending: payoff`.
     - **Narration style** (header `Style`). Question: **"How should the narrator tell it?"**
       - `(Recommended) Storytelling / Kwentuhan` — Like a friend telling a story: a person, a problem, a turning point and a payoff, with natural pauses.
@@ -140,18 +143,19 @@ If `brief.md` has `PhotoHeads: on`, immediately run `npm run -s cut-heads -- vid
 - **`skipped variant` lines:** go on; the main photo is used instead.
 - **Still failing:** report which characters will fall back to illustrated 2D heads, and go on.
 
-**Engineering videos** (how a machine or structure works): the researcher also writes `machine-sheet.json` and reports gaps. Ask the owner about every gap before going to the script. The four-stroke engine is built in; other subjects are models assembled from `docs/MODEL_CATALOG.md`. The later roles switch to their engineering rules on their own. If the catalogue lacks a part the subject needs, tell the owner which one and ask whether to make an ordinary video instead.
+**Engineering videos** (how a machine or structure works; not for one-take videos, which use `## World facts` instead): the researcher also writes `machine-sheet.json` and reports gaps. Ask the owner about every gap before going to the script. The four-stroke engine is built in; other subjects are models assembled from `docs/MODEL_CATALOG.md`. The later roles switch to their engineering rules on their own. If the catalogue lacks a part the subject needs, tell the owner which one and ask whether to make an ordinary video instead.
 
-**Main subjects of a realistic video** (`Look: realistic` in `brief.md`): read `## Main subjects` in `research.md` before the script. If every line says `yes`, go on without a question. Otherwise ask the owner with `AskUserQuestion` / `ask_question` (header `Realism`), naming the subjects that say `no` (several together in one question): **"<Subject> has no detailed realistic version yet. What should we do?"**
+**Main subjects of a realistic video** (`Look: realistic` in `brief.md`; not for one-take videos, whose things already have their finished look): read `## Main subjects` in `research.md` before the script. If every line says `yes`, go on without a question. Otherwise ask the owner with `AskUserQuestion` / `ask_question` (header `Realism`), naming the subjects that say `no` (several together in one question): **"<Subject> has no detailed realistic version yet. What should we do?"**
 - `(Recommended) Use the shared realistic look` — It gets realistic materials, light and surroundings, but simpler shapes. The video can go on now.
 - `Build it in full detail first` — We build a detailed version like the volcano and fireworks, and show you pictures to approve before the video goes on. It takes much longer, and later videos can use it too.
 If the owner picks the build, stop this video here (it resumes with `--resume <slug>`) and follow "Building a full realistic view" in `docs/ARCHITECTURE.md`.
 
 ## 2. Script & Independent Script Audit
 - **2a. Script:** Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
+  - **One-take only:** if the role reports that the story needs a place, thing or action that can't be shown, ask the owner before anything is written: **"The story needs <thing>, which isn't built yet. How should we go on?"** `(Recommended) Tell it without that part` (<one sentence on what changes>) / `Use separate scenes` (Any place or thing can be shown; the camera changes scene.) / `Stop here so it can be built` (Takes longer; later videos can use it too.). For separate scenes, change `Camera:` to `scenes` in `brief.md` and remove `Overlays:`, `Infographics:` and `Ending:` or ask for them as usual. To stop, leave the folder as it is; it resumes with `--resume <slug>`.
   - If the role reports that Kokoro/ffprobe is unavailable (measure-hook exit code 2) or a config problem (exit code 3), show the error to the owner and stop. Don't retry.
   - If it reports the hook is over the limit after its tries, go to step 3 but say so first: "The hook is over the limit (X s; max <the channel's `limits.hookSeconds` maximum> s). Approval needs a shorter hook — suggest one or tell me what to cut." Don't offer approve until the hook is in range.
-- **2b. Script Audit:** Run the **script-auditor** role (`.claude/agents/script-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit videos/<channel>/<slug>/script.md against videos/<channel>/<slug>/research.md and write videos/<channel>/<slug>/script-audit.md."
+- **2b. Script Audit:** Run the **script-auditor** role (`.claude/agents/script-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit videos/<channel>/<slug>/script.md against videos/<channel>/<slug>/research.md and write videos/<channel>/<slug>/script-audit.md." For a one-take video add: "Compare it with these recent scripts of the channel: <paths of up to three newest other videos/<channel>/*/script.md>" (the role can't list folders).
   - If `script-audit.md` has `Status: FIX`, send its findings to the **scriptwriter** once ("Fix these audit issues in script.md and re-measure/validate: <findings>"), then re-run **script-auditor** before moving to step 3.
 
 ## 3. Owner approval (the only stop)
@@ -169,6 +173,13 @@ Question: **"Is the script ready?"** (header `Script`)
 After approval, the narration is frozen.
 
 ## 4. Art Direction & Three.js Storyboarding
+**One-take videos (`Camera: one-take` or `one-take-cuts` in `brief.md`)** take step 4w in place of 4a–4c. There is no art-director, scene-director or `style-bible.md`.
+- **4w. World:** run the **world-director** role (`.claude/agents/world-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved. Write the world in videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit sources when brief.md has Mode: fiction). Then format, validate and look at it yourself, and fix what you find."
+  - If it reports a sentence that needs a missing thing, ask the owner the question in step 2a. "Tell it without that part" means a new script: set `script.md` back to `Status: draft` and return to step 2.
+- **World audit (documentary only):** run the **visual-auditor** role with: "Slug: <slug>. Channel: <id> (channels/<id>/). Do the World audit of videos/<channel>/<slug>/script.json against research.md and sources you open, and write videos/<channel>/<slug>/visual-audit.md." Send WRONG items to the **world-director** ("Fix only these, with small edits: <items>") and audit again, at most 2 rounds; then show the owner what is left. Show any `## Narration / research issues` as usual.
+- Then go to step 5. In steps 5 and 7, send every scene, world, event or stop problem to the **world-director** wherever they say scene-director.
+
+**All other videos:**
 - **4a. Art Direction & Character Sheets:** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md (or story.md in fiction mode), and channels/<id>/channel.json. Lock the 3D environment palette, lighting arc, and 2D character design specs in videos/<channel>/<slug>/style-bible.md."
   - When it is done, run `npm run -s style-toc -- videos/<channel>/<slug>` to add the linked table of contents to the top of `style-bible.md`.
 - **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit body sources when brief.md has Mode: fiction). Then format and validate it yourself, and fix what validate reports."
@@ -179,7 +190,7 @@ After approval, the narration is frozen.
 
 ## 5. Contact-Sheet Visual Review
 1. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` (validates every scene's `scene3d` / `geoMap` and renders a midpoint contact sheet into `render/review/sheet.png`).
-2. Run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<channel>/<slug>/render/review/sheet.png against videos/<channel>/<slug>/style-bible.md and videos/<channel>/<slug>/script.json."
+2. Run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<channel>/<slug>/render/review/sheet.png against videos/<channel>/<slug>/style-bible.md and videos/<channel>/<slug>/script.json." (One-take: leave out style-bible.md; the sheet shows every camera stop and failure.)
 3. If `render/review/review.md` has FIX scenes, send those notes to the **scene-director** once ("Fix only these scenes with small edits; don't rewrite script.json"), then re-run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json`.
 
 ## 6. Upload text and title
@@ -200,7 +211,7 @@ Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.
 - `OK` → step 8.
 - Errors: sort each line into the **first** bucket that matches, in this order:
   - Lines starting `script.md:`, `` `hook is … s; limit` `` lines, `scene narration differs from approved script.md`, `not approved`, or problems with the hook text itself → **don't fix silently.** For a hook-length line, tell the owner the hook is over the limit and needs to be shorter. Show the owner the error, set `script.md` back to `Status: draft`, and return to step 3.
-  - Lines about `scene`, `scene3d`, `geoMap`, `template`, `pose`, `sources`, `hook scene`, `outro`, `measuredSeconds`, `narrationSeconds`, `model`, or `voice` → send those lines to the **scene-director** to fix.
+  - Lines about `world`, `scene`, `scene3d`, `geoMap`, `template`, `pose`, `sources`, `hook scene`, `outro`, `measuredSeconds`, `narrationSeconds`, `model`, or `voice` → send those lines to the **scene-director** to fix.
   - Lines starting `metadata.` or `script.json: metadata` → send to the **publisher**.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.
 

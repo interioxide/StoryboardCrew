@@ -8,6 +8,7 @@ Wrap 1–2 punch words per sentence in asterisks:
 Obviously, the Romans *loved* this—until it *backfired*.
 ```
 - **Captions:** Highlights the word in `captions.highlight_color` (`#FFE14D`) even before/after active speech.
+- **One-take videos:** only marked words are coloured. `*word*` is a key word (yellow), `[danger]*word*` a threat or break (red), `[water]*word*` water or cold (blue). Mark each word of a group, with no space after the tag. Validation warns when two coloured groups would show at once.
 
 ## Expression Tags (`config/expressions.yaml`)
 Available tags (16 presets):
@@ -57,6 +58,8 @@ Sources: https://example.org/report
 ```
 
 ## Lines That Are Not Spoken (`script.md`)
+In a one-take video a beat may also carry `Turn: problem`, `Turn: fix` or `Turn: result`, or several in order (`Turn: fix, problem`). `npm run validate` prints `warn one-take:` when fewer than 3 problems are answered, more than 12 s pass without a turn, the script is over the channel's word limit, or it has an outro.
+
 Like `Sources:` and `Chapter:`, these lines are left out of the narration, its timing and its hash:
 - `TitleCard: <3–8 words>` inside `## Hook` — the big text shown over the hook (see `docs/HOOK_FORMULA.md`). The hook scene's headline must show it word for word.
 - `Direction: <cue>` in a beat (optional) — non-spoken cinematic note for `scene-director` and `audio-engineer` (mood, camera/visual focus, ironic contrast, or sound intent).
@@ -917,5 +920,6 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 
 - **`stops`** say where the camera is on a word. `look`: a thing's id, `river`, `bed` or `site`. `view`: `act` (close), `result` (higher and wider), `slice` (straight on, below ground), `reveal` (high and wide), `detail` (closest). Optional: `side` (`left` or `right`), `at` (a spot instead), `cut: true` (at most `world.max_cuts` in the style bible, 5; validation warns when nothing happens within a second of it). Events that no stop covers get their own; `npm run validate` prints them as `world camera:` lines.
 - **Rules**: 9:16, captions only, `"ending": "payoff"`, no outro, and no `scene3d`, `geoMap`, `transition` or `continuesShot` on the scenes. Validation fails when a thing is used before it has fully arrived or after it is gone or broken, when something it carries is left in the air, when two stops are closer than the shortest camera move, or when the camera would pass through something. It warns about a scene in which nothing changes, long still stretches, and events that had no time for a camera stop.
+- **Thumbnail:** `metadata.heroSceneId` picks the scene whose break or arrival it shows, close up and caught as it happens; without one it shows the finished place from afar.
 - **Sounds** need nothing in the script. Steps, tools, landings, breaks and splashes sound on contact and by material; the river, a flood, rain, truck engines and cart wheels play underneath and drop while someone speaks. `"sfx": false` on a scene silences its short sounds, not that background. To use your own recording, put it in `assets/sfx/` under the sound's name, such as `world-splash-1.wav` or `world-rain.wav` (all names: `SOUNDS` and `LOOPS` in `remotion/lib/world/sounds.ts`).
 - Colours, usual times, sound levels, lens, drift and view angles are in `world:` in the channel's `style_bible.yaml`. Example: `tests/fixtures/living-world/`.

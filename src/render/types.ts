@@ -178,6 +178,8 @@ export type RenderPlan = {
   heroGeoMap?: GeoMapSpec;
   /** One lasting world drawn behind every scene. */
   world?: WorldPlan;
+  /** The scene whose big moment the thumbnail shows. */
+  worldHeroScene?: string;
   heroScene3d?: { scene3d: Scene3dSpec; characters: PlannedCharacter[]; bgColor: string };
   tightenedPercent: number;
 };

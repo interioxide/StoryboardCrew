@@ -18,23 +18,23 @@ Write the test first in every task that names one, see it fail, then make it pas
 
 ## 3. Checking a world
 
-- [ ] 3.1 Let `world-places` print the kinds and actions for each ready place; verify a test ties them to the schema's lists
-- [ ] 3.2 Make `check-scenes --sheet` draw every stop and failure of a world with its label; verify a test of the chosen frames and look at the sheet of the bridge fixture
-- [ ] 3.3 Let `metadata.heroSceneId` choose the thumbnail's moment in a world: the first failure or arrival in that scene, else its middle; verify a test and a thumbnail of the bridge's collapse
+- [x] 3.1 Let `world-places` print the kinds and actions for each ready place; verify a test ties them to the schema's lists
+- [x] 3.2 Make `check-scenes --sheet` draw every stop and failure of a world with its label; verify a test of the chosen frames and look at the sheet of the bridge fixture
+- [x] 3.3 Let `metadata.heroSceneId` choose the thumbnail's moment in a world: the first failure or arrival in that scene, else its middle; verify a test and a thumbnail of the bridge's collapse
 
 ## 4. The agents
 
-- [ ] 4.1 Write `.claude/agents/world-director.md` (input, order of work, placing things, timing, stops and cuts, a small worked example, self-check, output); verify `tests/agents`
-- [ ] 4.2 Add Build-and-Fix to the scriptwriter and formula 17 to `docs/HOOK_FORMULA.md`; add its checks to the script-auditor
-- [ ] 4.3 Add `## World facts` to the researcher and the world checks to the visual-auditor, scene-reviewer and publisher; shorten "Camera style" in the scene-director to separate scenes
-- [ ] 4.4 Route one-take videos in the make-video skill: skip the art-director, run the world-director, the missing-thing question, the note on length (about 40 s), and where a resumed video continues; update the command; run `npm run sync-agents` and verify `tests/agents`
-- [ ] 4.5 Update `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/ARCHITECTURE.md` and `docs/STYLE_GUIDE.md`; verify every documented command runs
+- [x] 4.1 Write `.claude/agents/world-director.md` (input, order of work, placing things, timing, stops and cuts, a small worked example, self-check, output); verify `tests/agents`
+- [x] 4.2 Add Build-and-Fix to the scriptwriter and formula 17 to `docs/HOOK_FORMULA.md`; add its checks to the script-auditor
+- [x] 4.3 Add `## World facts` to the researcher and the world checks to the visual-auditor, scene-reviewer and publisher; shorten "Camera style" in the scene-director to separate scenes
+- [x] 4.4 Route one-take videos in the make-video skill: skip the art-director, run the world-director, the missing-thing question, the note on length (about 40 s), and where a resumed video continues; update the command; run `npm run sync-agents` and verify `tests/agents`
+- [x] 4.5 Update `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/ARCHITECTURE.md` and `docs/STYLE_GUIDE.md`; verify every documented command runs
 
 ## 5. The first real video
 
-- [ ] 5.1 Switch the river on; verify `world-places` lists it and `new-video --camera one-take` works
-- [ ] 5.2 Run `/make-video` for a researched bridge video in Tagalog; note every place an agent got stuck and fix its instructions, not the video by hand
-- [ ] 5.3 **Owner gate:** the script, at the usual approval step
+- [x] 5.1 Switch the river on; verify `world-places` lists it and `new-video --camera one-take` works
+- [x] 5.2 Run `/make-video` for a researched bridge video in Tagalog; note every place an agent got stuck and fix its instructions, not the video by hand
+- [x] 5.3 **Owner gate:** the script, at the usual approval step
 - [ ] 5.4 Render it; verify `npm run qa` passes and compare it with the approved bridge and a reference reel for cuts, pace and still stretches
 - [ ] 5.5 **Owner gate:** the finished video; if it is rejected, switch the river off again
 - [ ] 5.6 Write the script and world, without rendering, for a flood story, to check the instructions do not only fit bridges; verify `validate` passes with no hand edits

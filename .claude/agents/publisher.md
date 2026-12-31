@@ -42,6 +42,8 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
 - **`heroSceneId` (optional):**
   - Pick the `id` of the scene that best satisfies `docs/THUMBNAIL_GUIDE.md`: **one clear focal subject** (plus clear emotion if a character appears), high contrast (readable in grayscale at ~160 px phone width), unobstructed upper third (`y < 520` in 9:16; keep bottom-right duration badge clear in 16:9), clear bottom 20% safe zone, and **zero copyrighted logos or brand art**. **Important:** `Thumbnail.tsx` snapshots `heroSceneId` at **frame 30 (1.0 s)** in `staticMode` — pick a scene whose key prop and peak reaction are already visible at 1.0 s (not hidden behind a late `revealAtPct` or late `atWord` reaction). Avoid dark/low-contrast scenes or cluttered multi-label diagrams.
 
+- **`heroSceneId` for a one-take video** (`world` in `script.json`): pick the scene whose break or arrival makes the best picture; the thumbnail gets its own close camera on it, caught as it happens. A surface break in daylight beats one under water or in a storm. Without it the thumbnail is a far view of the finished place.
+
 ## Output
 Add this to `videos/<channel>/<slug>/script.json` with `Edit`, on the line after `"narrationSeconds"` (or replace the `metadata` already there). Never write the whole file again:
 

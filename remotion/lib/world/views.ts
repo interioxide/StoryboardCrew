@@ -42,7 +42,3 @@ export function worldClear(bible: StyleBible): Clear {
     top: bible.safe_zones.top, bottom: bible.captions.position_y_pct - 0.045,
   };
 }
-
-/** The frame a thumbnail is drawn from: the last wide view once the camera is there, or the end. */
-export const heroFrame = (plan: WorldPlan): number =>
-  Math.min(plan.durationFrames - 1, plan.stops.findLast(s => s.view === "reveal")?.frame ?? plan.durationFrames - 1);

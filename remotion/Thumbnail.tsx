@@ -7,7 +7,8 @@ import { GeoMap } from "./maps/GeoMap";
 import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
 import { WorldView } from "./three/world/WorldView";
-import { heroFrame, worldClear } from "./lib/world/views";
+import { heroShot } from "./lib/world/review";
+import { worldClear } from "./lib/world/views";
 import { DEFAULT_STYLE_BIBLE } from "./lib/styleBible";
 import { fitFontSize } from "./lib/fit";
 import {
@@ -18,6 +19,8 @@ import {
 import { THUMBNAIL_FONT, THUMBNAIL_FONT_FAMILY } from "./theme";
 
 const THUMB_ACCENT = "#FFE84D";
+/** Where a world's subject sits, as parts of the height: below the headline, above the buttons. */
+const THUMB_CLEAR = { top: 0.3, bottom: 0.78 };
 
 /** Bold 1–3 line thumbnail headline with 3D extruded ink contour, multi-word accent pop & two-tier typography hierarchy. */
 const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string; maxWidth: number; isWide: boolean }> = ({
@@ -135,7 +138,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
     <AbsoluteFill>
       <AbsoluteFill style={{ filter: "contrast(1.09) saturate(1.18) brightness(1.03)" }}>
         {plan.world ? (
-          <WorldView plan={plan.world} frame={heroFrame(plan.world)} width={width} height={height} clear={worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE)} />
+          <WorldView {...heroShot(plan.world, plan.worldHeroScene)} width={width} height={height} clear={{ ...worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE), ...THUMB_CLEAR }} />
         ) : hero3d && thumbScene3d ? (
           <Scene3D
             scene3d={thumbScene3d}

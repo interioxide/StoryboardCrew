@@ -4,7 +4,7 @@ import { autoStops, fillStops } from "../../remotion/lib/world/autoStops.js";
 import { cameraPath, pathHits } from "../../remotion/lib/world/path.js";
 import { frontEdge, groundAt } from "../../remotion/lib/world/terrain.js";
 import { worldAt } from "../../remotion/lib/world/state.js";
-import { heroFrame } from "../../remotion/lib/world/views.js";
+import { heroShot } from "../../remotion/lib/world/review.js";
 import { WORLD_VIEWS } from "../../remotion/lib/world/actions.js";
 import { ev, LENS, RIVER, stop, world } from "./world-fixture.js";
 
@@ -105,6 +105,6 @@ test("every event gets a stop or is reported", () => {
   expect(missed.map(e => e.do)).toEqual(["remove"]);
 });
 test("the thumbnail is the last reveal, or the last frame without one", () => {
-  expect(heroFrame(world([], [stop({ frame: 40, look: "site", view: "reveal" }), stop({ frame: 90, look: "log", view: "act" })]))).toBe(40);
-  expect(heroFrame(world([], [stop({ frame: 90, look: "log", view: "act" })]))).toBe(899);
+  expect(heroShot(world([], [stop({ frame: 40, look: "site", view: "reveal" }), stop({ frame: 90, look: "log", view: "act" })])).frame).toBe(40);
+  expect(heroShot(world([], [stop({ frame: 90, look: "log", view: "act" })])).frame).toBe(899);
 });

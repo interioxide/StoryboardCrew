@@ -112,3 +112,15 @@ test("accepts a living world, and rejects one that cannot happen", async () => {
   expect(await main([p], t.d)).toBe(1);
   expect(t.out.join("\n")).toMatch(/there is no "nothing"/);
 });
+
+test("--sheet of a living world shows its camera stops and failures, labelled", async () => {
+  dir = mkdtempSync(join(tmpdir(), "check-world-"));
+  cpSync("tests/fixtures/living-world", dir, { recursive: true });
+  let seen = 0;
+  const t = deps(ok, async (_s, _d, stillsDir, _f, shots) => { seen = shots!.length; return shots!.map((_, i) => join(stillsDir, `${i}.png`)); });
+  expect(await main([join(dir, "script.json"), "--sheet"], t.d)).toBe(0);
+  const index = readFileSync(join(dir, "render/review/index.md"), "utf8");
+  expect(seen).toBeGreaterThan(15);
+  expect(index.match(/^- Tile /gm)).toHaveLength(seen);
+  expect(index).toMatch(/s2 at \d+\.\d s, on ".+": .*collapse log/);
+});

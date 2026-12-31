@@ -72,6 +72,14 @@ Never accept memory as evidence. If you think something is wrong but can't open 
 ## Step 4: Narration and research problems
 You never change the narration. If you find that a **spoken** fact or a `research.md` visual cue is itself wrong, list it under `## Narration / research issues` with the URL you opened. This is the owner's decision, because the narration is frozen after approval.
 
+## World audit (`world` in `script.json`)
+A one-take video has no wardrobe, flags or style-bible.md. Audit the `world` block and the stills instead, item by item:
+- **Sizes** (`place`, `things[].size`): against `## World facts`. Rounding is fine; a size that changes the story, or that no source supports, is WRONG.
+- **Order and cause** (`events`): do things arrive, fail and get fixed in the real order, for the real reason?
+- **Materials and era:** would these things stand here together (a truck beside a medieval bridge)?
+- **Simplifications:** list each under LIMITATION if a viewer could take it for the full truth.
+Fixes go to the **world-director**: name the thing or event and the new value.
+
 ## Engineering audit (scenes with `scene3d.machine`)
 These have no era. Instead, open the reference drawings in `research.md` `## Machine reference` and judge each of these PASS or FIX, citing the source: part arrangement (cylinder direction, timing drive side, valve and port sides), proportions, materials, motion order (valves and spark against piston position), what the cuts show, label and arrow targets, and values against `machine-sheet.json`. Check the script before render, and review stills when they exist. Where no drawing was found, say so; never pass a detail you could not check as if you had.
 

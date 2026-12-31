@@ -42,6 +42,17 @@ Read `sheet.png` for pacing/continuity and inspect the higher-res per-scene stil
 
 9. **Does it carry the cinematic DNA?** (`docs/superpowers/specs/2026-12-07-rickclips-cinematic-dna-review.md`) FIX: the beat's key noun (a message, contract, amount, time, object) spoken but never shown in-world or via a close-up on its word; a sparse set (under `staging.min_set_items` items) in a non-ECU shot; extras standing blank while the line lands (add `groupReactions` on the key word); a cut between two spots of one set that a `fly-between` (with `flyTo`) would carry in one take. For a `scene3d.docReveal` scene, also FIX: document text you cannot read on the contact sheet, a key line or stamp appearing before the narrator says it (key lines on a `push-read` paper its holder shows in both hands are meant to be there from the start), a stamp or `crossOut` on the wrong line, the paper covering the caption band, or a document whose wording doesn't match the narration.
 
+## One-take videos (`world` in `script.json`)
+The nine questions are about sets and characters; use these instead. There is no style-bible.md. The sheet has one tile per camera stop and per failure, and `index.md` says what each should show. Open every still in `render/review/stills/`.
+1. **Is the named thing there?** In view, large enough to read on a phone, above the captions, not hidden behind a tree, bank or vehicle.
+2. **Does the change show?** A break looks broken, a rise looks risen, a hole looks dug.
+3. **Does it hold together?** Nothing floats, overlaps, pokes through or stands beside what should carry it. Broken pieces are cleared or lie where they fell.
+4. **Does the place carry over?** What was built or broken in one tile is still so in the next.
+5. **Do cuts look meant?** The tile after a cut is clearly another view from the one before.
+6. **Is there a finish?** The last tile shows the whole place.
+
+Write one heading per scene as usual. A FIX bullet names the tile, the thing, event or stop, and the change: "s4 tile 9: the pier is behind the wall; `side` right, or `view: \"slice\"`". It goes to the world-director.
+
 ## Engineering scenes (`scene3d.machine`)
 Judge these on: the machine is whole in frame and large; the cut or exploded view shows what the line says; labels point at the right part, do not cover it or each other, and clear the captions and watermark; the stroke shown matches the narration. A slowly turning engine is intended, not a frozen shot.
 

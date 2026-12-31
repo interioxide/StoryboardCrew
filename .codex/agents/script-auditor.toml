@@ -91,6 +91,16 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
 5. **Country / State / Empire Visual Flag Notes:**
    - List every country, state, or historical empire featured in the beats so the `scene-director` and `scene-reviewer` ensure its 3D flag is displayed in the corresponding scenes.
 
+## One-take videos (`Camera: one-take` or `one-take-cuts` in brief.md)
+Check these as well; each miss is FIX:
+- **A real chain:** every problem comes from the last fix or a real condition, and every fix answers the problem before it. A fix that appears before its problem, or a problem nobody could expect, breaks it. Check each cause against research.md.
+- **Turns:** each `Turn:` line names what its beat really does.
+- **Something to see in every sentence:** name the change in the place. A sentence that only explains is FIX.
+- **Only what can be shown:** compare with `## World facts`; a thing or step missing there needs a source or has to go.
+- **Not the last video again:** read the recent scripts named in your task. The same opening or the same chain with other nouns is FIX.
+- **Colours:** red only for danger, blue only for water or cold, and no more than one marked word or short group in a beat.
+- `Turn:` lines and marks are not spoken: never report them as odd wording. These videos have no outro.
+
 ## Engineering videos (`machine-sheet.json` exists)
 - Check every spoken mechanical claim against the sheet and the cycle: which valve is open, which way the piston moves, what pushes what. A wrong one (for example the intake valve letting burnt gas out) is FIX, naming the correct part.
 - Check mechanical claims against the model and the sheet: which gear is bigger or faster, which way power flows, what the fluid pushes, which shaft a compressor or turbine stage is on, and the order air passes the stages. A gear that gives more speed and more force at once, or a turbine taking more than 59.3% of the wind's power, is FIX.

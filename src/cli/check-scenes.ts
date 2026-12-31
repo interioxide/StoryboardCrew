@@ -4,22 +4,26 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { parseTaggedNarration, stripScriptTags } from "../script/tags.js";
 import { withStandInMetadata } from "../script/checks.js";
 import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ParsedScriptJson, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
 import { worldErrors } from "../script/worldChecks.js";
 import { buildPlan } from "../render/plan.js";
+import type { RenderPlan } from "../render/types.js";
 import { tempBundle } from "../render/tempBundle.js";
 import { stageShoutoutImages } from "../render/shoutoutAssets.js";
 import { stagePhotoHeads } from "../render/photoHeadAssets.js";
+import { reviewShots, type ReviewShot } from "../../remotion/lib/world/review.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 
 export type CheckScenesDeps = {
   run: Run;
   log: (s: string) => void;
   err: (s: string) => void;
-  renderStills?: (script: ScriptJson, dir: string, stillsDir: string, fractions: number[]) => Promise<string[]>;
+  /** `shots`: the moments of a living world, drawn in place of the fractions of each scene. */
+  renderStills?: (script: ScriptJson, dir: string, stillsDir: string, fractions: number[], shots?: ReviewShot[]) => Promise<string[]>;
 };
 
 /** Frames to capture for one scene: startFrame + floor(durationFrames × fraction), per fraction. */
@@ -29,20 +33,27 @@ export function stillFrames(scene: { startFrame: number; durationFrames: number 
 
 const USAGE = "Usage: npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet] [--frames 0.15,0.85] [--out <dir>]";
 
-/** Default Three.js / GeoMap review still renderer: bundles Remotion once and captures one still per scene per fraction. */
-async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: string, fractions: number[]): Promise<string[]> {
-  const { ensureBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
-  await ensureBrowser();
+/** The video's plan at reading speed, for stills made before there is a voice. */
+function reviewPlan(script: ScriptJson, dir: string): RenderPlan {
   const b = loadVideoChannel(dir);
   const ch = b.channel;
   const audio = script.scenes.map(s => {
-    const rawWords = s.narration.replace(/\[[^\]]+\]/g, " ").trim().split(/\s+/).filter(Boolean);
+    const rawWords = parseTaggedNarration(s.narration).words;
     const audioSeconds = Math.max(2.5, rawWords.length / 2.8);
     const stepMs = rawWords.length > 0 ? (audioSeconds * 1000) / rawWords.length : 0;
     const words = rawWords.map((text, wi) => ({ text, startMs: Math.round(wi * stepMs), endMs: Math.round((wi + 1) * stepMs) }));
     return { id: s.id, audioSeconds, words };
   });
-  const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, models: readModelFile(dir).file, imperial: ch.units.imperial, notes: ch.engineeringNotes });
+  return buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, models: readModelFile(dir).file, imperial: ch.units.imperial, notes: ch.engineeringNotes });
+}
+
+/** Default Three.js / GeoMap review still renderer: bundles Remotion once and captures one still per scene per fraction. */
+async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: string, fractions: number[], shots?: ReviewShot[]): Promise<string[]> {
+  const { ensureBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
+  await ensureBrowser();
+  const plan = reviewPlan(script, dir);
+  const b = loadVideoChannel(dir);
+  const ch = b.channel;
 
   const pubDir = join(stillsDir, "_public");
   mkdirSync(pubDir, { recursive: true });
@@ -100,6 +111,14 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   try {
     const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
     const outFiles: string[] = [];
+    if (shots) {
+      for (const [k, s] of shots.entries()) {
+        const outPng = join(stillsDir, `${String(k + 1).padStart(2, "0")}_${s.scene}_${s.frame}.png`);
+        await renderStill({ composition: comp, serveUrl, frame: s.frame, output: outPng, inputProps, scale: 0.5 });
+        outFiles.push(outPng);
+      }
+      return outFiles;
+    }
     for (const s of plan.scenes) {
       const frames = stillFrames(s, fractions);
       for (let k = 0; k < frames.length; k++) {
@@ -179,10 +198,12 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
     const reviewDir = outArg ? resolve(outArg) : resolve(dir, "render/review");
     const stillsDir = join(reviewDir, "stills");
     mkdirSync(stillsDir, { recursive: true });
-    const stills = await (deps.renderStills ?? defaultRenderStills)(script, dir, stillsDir, fractions);
+    const plan = script.world ? reviewPlan(script, dir) : undefined;
+    const shots = plan?.world && !framesArg ? reviewShots(plan.world) : undefined;
+    const stills = await (deps.renderStills ?? defaultRenderStills)(script, dir, stillsDir, fractions, shots);
     const wide = script.format === "landscape-16x9";
     const [tw, th] = wide ? [480, 270] : [270, 480];
-    const cols = Math.min(4, stills.length);
+    const cols = Math.min(shots ? 6 : 4, stills.length);
     const inputs: string[] = [], layout: string[] = [];
     stills.forEach((f, idx) => {
       inputs.push("-i", f);
@@ -200,11 +221,19 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
     ]);
     if (res.code !== 0) { deps.log(`sheet: ffmpeg failed: ${res.stderr.slice(-300)}`); return 1; }
     const single = fractions.length === 1 && fractions[0] === 0.5;
-    const lines = ["# Scene review sheet", "", single
+    const lines = ["# Scene review sheet", "", shots
+      ? "`sheet.png`: one tile per camera stop and per failure (left-to-right, top-to-bottom)."
+      : single
       ? "`sheet.png`: one tile per scene (left-to-right, top-to-bottom), midpoint frame."
       : `\`sheet.png\`: ${fractions.length} tiles per scene at ${fractions.map(f => `${Math.round(f * 100)}%`).join(", ")} (left-to-right, top-to-bottom).`, ""];
     let tile = 0;
-    script.scenes.forEach(s => fractions.forEach(f => {
+    if (shots) shots.forEach((s, k) => {
+      const words = plan!.scenes.find(x => x.id === s.scene)!;
+      const at = ((s.frame - words.startFrame) / plan!.fps) * 1000;
+      const word = words.words.findLast(w => w.startMs <= at)?.text;
+      lines.push(`- Tile ${k + 1}: ${s.scene} at ${(s.frame / plan!.fps).toFixed(1)} s, ${word ? `on "${word}"` : "before the first word"}: ${s.shows} — "${stripScriptTags(script.scenes.find(x => x.id === s.scene)!.narration)}"`);
+    });
+    else script.scenes.forEach(s => fractions.forEach(f => {
       tile += 1;
       lines.push(single ? `- Tile ${tile}: ${s.id} — "${s.narration}"` : `- Tile ${tile}: ${s.id} @ ${Math.round(f * 100)}% — "${s.narration}"`);
     }));

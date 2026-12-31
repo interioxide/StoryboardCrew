@@ -752,7 +752,7 @@ export function buildPlan(
     thumbnailText: script.metadata.thumbnailText,
     ...(heroGeoMap ? { heroGeoMap } : {}),
     ...(heroScene3d ? { heroScene3d } : {}),
-    ...(world ? { world } : {}),
+    ...(world ? { world, ...(script.metadata.heroSceneId ? { worldHeroScene: script.metadata.heroSceneId } : {}) } : {}),
     tightenedPercent,
   };
 }

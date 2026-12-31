@@ -115,6 +115,27 @@ A how-it-works script fails when it becomes a parts list. For `Structure: explai
 
 **When `machine-sheet.json` exists:** the voice stays in plain words ("a metal arm turns the push into spin"); technical names and figures go on screen as labels, which the scene director adds. At most one figure in a spoken beat. Say only what the fact sheet and the four-stroke cycle support: intake (inlet valve open, piston away from the head), compression (both closed), power (spark, both closed), exhaust (exhaust valve open, piston toward the head).
 
+## One-take videos: Build-and-Fix (`Camera: one-take` or `one-take-cuts` in brief.md)
+The whole video happens in **one place that keeps changing**. This applies to every topic; `Structure:` still sets the angle and order. The other rules in this file stay, except where this section says otherwise.
+
+- **Before the outline** run `npm run -s world-places`. It lists the places, things and actions that can be shown. Write only what these can show. If the story can't be told without something missing, stop and report what is missing and in which step.
+- **Hook → formula 17 in `docs/HOOK_FORMULA.md`:** a simple act anyone can picture, and what you'd expect from it. Read the last three scripts of the channel and open in another way than they do ("If you…" / "Kapag…", a question, or the act itself).
+- **The chain:** 3 to 5 links. *But* brings the problem, *so* brings the fix, and each problem comes from the last fix or from something real, such as a flood or a heavier load. With no builder in the story (a flood, a place's history) a link is what changed → what that caused.
+- **Every sentence changes something the viewer can see** in the place: it arrives, breaks, rises, is dug, holds. Cut any sentence that only explains; let the picture explain it.
+- **The name comes after the need:** first the thing solves the problem, then, if it helps, say what it is called.
+- **Late lift, then the ending:** near the end the danger returns bigger or the scale jumps. End on the finished place or a callback to the hook's object. No `## Outro`.
+- **Length:** very short sentences, 2.8–3.2 words a second, within the channel's word limit (about 40 s).
+- **Mark the turns.** Put an unspoken `Turn:` line in each beat that has one: `problem`, `fix` or `result`, or several in order (`Turn: fix, problem`). No more than 12 s may pass without one.
+- **Mark the words to colour**, sparingly: at most one word or short group per beat, and never on every beat. `*word*` is a key word (yellow), `[danger]*word*` something breaking or threatening (red), `[water]*word*` water or cold (blue). Mark each word of a group; put no space after the tag; keep punctuation inside the stars (`[danger]*nabali.*`). Leave the hook unmarked unless one word truly carries it.
+- Fix every `warn one-take:` line.
+
+```markdown
+### b1
+Turn: problem
+Pero dumaan ang mabigat na kariton. Lumundo ang troso, at [danger]*nabali.*
+Sources: <url>
+```
+
 ## Plain Words First
 If a 10-year-old couldn't retell the beat, rewrite it.
 
@@ -260,7 +281,7 @@ narrationHash: <hash>
 
 Always write `Status: draft`. Only the coordinator sets it to approved.
 
-## Measuring and checking (Bash is allowed ONLY for these three commands)
+## Measuring and checking (Bash is allowed ONLY for these commands (and `npm run -s world-places` for a one-take video))
 1. `npm run -s measure-hook -- --channel <id> "<hook text>"`, plus `--voice <engine>:<id>[@<speed>]` copied from brief.md's `Voice:` line when there is one. Measure only the hook you chose.
    - exit code 0: hook is in range.
    - exit code 1: hook is too long or too short. Rewrite and measure again, **max 3 tries**. If it's still out of range, keep the shortest, **still write script.md** with it, go on to step 2, and report that the hook is over the limit.

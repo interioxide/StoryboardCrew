@@ -1,8 +1,7 @@
 /** The places a living world can happen in. No imports: the schema, the commands and the tests share this list. */
 export type PlaceInfo = { /** Stories it suits, in plain words. */ fits: string; /** Offered to the owner by /make-video. */ ready: boolean };
 export const PLACES = {
-  // Its look is finished and approved (2026-12-31). It is switched on when /make-video can write a world.
-  river: { fits: "a river with two banks and soil and rock below: crossings, bridges, floods, digging and building beside or in the water", ready: false },
+  river: { fits: "a river with two banks and soil and rock below: crossings, bridges, floods, digging and building beside or in the water", ready: true },
 } as const satisfies Record<string, PlaceInfo>;
 export type PlaceKind = keyof typeof PLACES;
 export const PLACE_KINDS = Object.keys(PLACES) as [PlaceKind, ...PlaceKind[]];

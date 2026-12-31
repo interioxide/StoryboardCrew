@@ -111,6 +111,9 @@ One 3D place lasts the whole video (`world` in `script.json`). `planWorld` turns
 | Finished look | `remotion/three/world/real/` (land, river, plants, sky, vehicles, solid things, rain, dust and spray), `finish.tsx` (surfaces), `remotion/lib/world/look.ts` (daylight, foam, which drawing each kind gets) |
 | Sounds | which and when: `remotion/lib/world/sounds.ts`; how each is made: `src/render/worldSfx.ts`; played in `remotion/Short.tsx` |
 | Schema, rules and timing | `src/script/worldSchema.ts`, `src/script/worldChecks.ts`, `src/render/planWorld.ts` |
+| Stills for the review sheet, and the thumbnail's moment and camera | `remotion/lib/world/review.ts` |
+| Which places are offered | `remotion/lib/world/places.ts` |
+| Script chain (`Turn:`) and caption meanings | `oneTakeWarnings` in `src/script/checks.ts`, `src/script/tags.ts` |
 | Colours, usual times, view angles, sound levels | `world:` in `channels/<id>/style_bible.yaml` |
 
 ### Engineering scenes

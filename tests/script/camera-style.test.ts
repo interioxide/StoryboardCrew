@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { THING_KINDS, WORLD_ACTIONS } from "../../remotion/lib/world/actions.js";
 import { PLACE_KINDS, PLACES, readyPlaces } from "../../remotion/lib/world/places.js";
 import { main as newVideo } from "../../src/cli/new-video.js";
 import { cameraConsistencyErrors } from "../../src/cli/validate.js";
@@ -18,7 +19,13 @@ describe("places for one-take videos", () => {
   });
   it("prints only what is ready, or says there is nothing", () => {
     const say = (places: typeof READY | Record<string, never>) => { const out: string[] = []; expect(worldPlaces({ log: s => out.push(s), places })).toBe(0); return out; };
-    expect(say(READY)).toEqual(["river: crossings and bridges"]);
+    const lines = say(READY).join("\n");
+    expect(lines).toMatch(/^river: crossings and bridges\n/);
+    expect(lines).not.toContain("street");
+    // Taken from the lists the script schema uses, so nothing missing or extra is offered.
+    const list = (label: string) => lines.match(new RegExp(`^${label}: (.*)$`, "m"))![1]!.split(", ");
+    expect(list("things")).toEqual([...THING_KINDS]);
+    expect(list("actions")).toEqual([...WORLD_ACTIONS]);
     expect(say({})).toEqual([expect.stringMatching(/No place is ready/)]);
     expect(readyPlaces(READY)).toHaveLength(1);
   });

@@ -2,6 +2,9 @@ import { test, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadChannel } from "../../src/config/channel.js";
+import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
+import { worldErrors } from "../../src/script/worldChecks.js";
+import { WorldSchema } from "../../src/script/worldSchema.js";
 
 const read = (p: string) => readFileSync(p, "utf8");
 function frontmatter(md: string): Record<string, string> {
@@ -10,7 +13,7 @@ function frontmatter(md: string): Record<string, string> {
   return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
 }
 
-const agents = ["researcher", "scriptwriter", "script-auditor", "art-director", "scene-director", "visual-auditor", "scene-reviewer", "publisher"];
+const agents = ["researcher", "scriptwriter", "script-auditor", "art-director", "scene-director", "world-director", "visual-auditor", "scene-reviewer", "publisher"];
 const SKILL = ".agents/skills/make-video/SKILL.md";
 const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
@@ -19,6 +22,7 @@ const expectedTools: Record<string, string[]> = {
   "script-auditor": ["Read", "Write"],
   "art-director": ["Read", "Write", "Edit"],
   "scene-director": ["Read", "Write", "Edit", "Bash"],
+  "world-director": ["Read", "Write", "Edit", "Bash"],
   "visual-auditor": ["WebSearch", "WebFetch", "Read", "Write"],
   "scene-reviewer": ["Read", "Write"],
   publisher: ["Read", "Write", "Edit"],
@@ -31,13 +35,13 @@ test.each(agents)("%s has name, description, tools frontmatter", a => {
   expect(fm.tools.split(/,\s*/).sort()).toEqual([...expectedTools[a]].sort());
 });
 
-test("only the scriptwriter and scene-director may run shell commands", () => {
-  for (const a of agents.filter(a => a !== "scriptwriter" && a !== "scene-director"))
+test("only the scriptwriter and the two directors may run shell commands", () => {
+  for (const a of agents.filter(a => !["scriptwriter", "scene-director", "world-director"].includes(a)))
     expect(frontmatter(read(`.claude/agents/${a}.md`)).tools).not.toMatch(/Bash/);
 });
 
 test("roles that change script.json patch it instead of rewriting it", () => {
-  for (const a of ["scene-director", "art-director", "publisher"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/never write (the whole|either) file again/i);
+  for (const a of ["scene-director", "world-director", "art-director", "publisher"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/never write (the whole|either) file again/i);
   const sd = read(".claude/agents/scene-director.md");
   for (const s of ["npm run -s format-script", "npm run -s validate"]) expect(sd).toContain(s);
 });
@@ -426,4 +430,17 @@ test("make-video runs the audio-engineer before validating", () => {
   expect(t.indexOf("6c. Audio check")).toBeGreaterThan(-1);
   expect(t.indexOf("6c. Audio check")).toBeLessThan(t.indexOf("## 7. Validate"));
   expect(read(".claude/commands/make-video.md")).toContain("`audio-engineer`");
+});
+
+test("the world-director's example is a world the schema and the checks accept", () => {
+  const t = read(".claude/agents/world-director.md");
+  const example = JSON.parse(t.match(/```json\n([\s\S]*?)\n```/)![1]!.replace(/<Checks \w+>/g, "3"));
+  const world = WorldSchema.parse(example.world);
+  const scenes = [["s1", "Kapag naglatag ka ng troso sa ilog, may tulay ka na."], ["s2", "Pero dumaan ang mabigat na kariton. Lumundo ang troso, at nabali."]].map(([id, narration]) => ({ id, narration, role: "body" }));
+  expect(worldErrors({ ...example, world, scenes, format: "short-9x16" } as never, DEFAULT_STYLE_BIBLE)).toEqual([]);
+});
+test("one-take videos go to the world-director, and ordinary ones do not", () => {
+  expect(read(SKILL)).toMatch(/step 4w \(world-director\)/);
+  expect(read(".claude/agents/scene-director.md")).toMatch(/one-take-cuts`: stop and report/);
+  expect(read(".claude/agents/scriptwriter.md")).toContain("npm run -s world-places");
 });
