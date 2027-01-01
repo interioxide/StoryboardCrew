@@ -84,6 +84,9 @@ Judge these on: the machine is whole in frame and large; the cut or exploded vie
 ## Model scenes (`scene3d.model`)
 Judge these like engineering scenes, and also FIX: parts that float unconnected or pass through each other, a part too small to see when the line is about it, and a cut or exploded view that hides what the line says.
 
+## The cutaway toilet (`scene3d.toilet`)
+It has no people by design. Judge these on: the water, air and waste do what the line says; the place the line names is in frame and clear of the captions and watermark; arrows are whole and point the right way.
+
 ## Output: `videos/<channel>/<slug>/render/review/review.md`
 
 ```markdown

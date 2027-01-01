@@ -17,6 +17,7 @@ const MAX_SHOTS = 6;
 
 /** Moves round a model on its stage: all keep it framed, with its labels readable. */
 export function stageRule(role: Scene["role"], s3: Scene3d): Rule {
+  if (s3.toilet) return { reason: "the cutaway toilet brings its own camera", candidates: ["static"] };
   const view = (s3.model ?? s3.machine)!;
   if (s3.model?.place) return { reason: "moves in from the map", candidates: ["dolly-in"] };
   if (role === "outro") return { reason: "the video is ending", candidates: ["dolly-out", "orbit-left"] };

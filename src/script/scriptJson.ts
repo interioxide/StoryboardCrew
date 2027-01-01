@@ -3,6 +3,8 @@ import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSectio
 import { PIER_ITEMS, PIER_SPOTS } from "../../remotion/lib/model/pierSection.js";
 import { VOLCANO_EVENTS, VOLCANO_PLACES } from "../../remotion/lib/model/volcanoSection.js";
 import { VOLCANO_MOVES } from "../../remotion/lib/model/volcanoCamera.js";
+import { TOILET_LOOKS } from "../../remotion/lib/toilet/camera.js";
+import { TOILET_STAGES } from "../../remotion/lib/toilet/stages.js";
 import { BURST_PATTERNS, FIREWORK_EVENTS, FIREWORK_MOVES, FIREWORK_PLACES, FIREWORK_SPOTS, STAR_COLOURS } from "../../remotion/lib/model/fireworksSite.js";
 import { CUTAWAY_MOVES } from "../../remotion/lib/model/cutawayCamera.js";
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
@@ -1719,6 +1721,26 @@ export const ModelViewSchema = z.strictObject({
   ...subjectView(z.string().max(64), 1e12),
 });
 
+/** The cutaway toilet (`remotion/three/toilet/`). Each step, shot and mark starts on its word. */
+export const ToiletSchema = z.strictObject({
+  /** The stage the scene opens in: the one the scene before ended in, unless `restart` is set. */
+  from: z.enum(TOILET_STAGES).default("rest"),
+  restart: z.boolean().optional(),
+  steps: z.array(z.strictObject({
+    to: z.enum(TOILET_STAGES), atWord: machineTiming.atWord, atPct: machineTiming.atPct,
+    /** Seconds the change takes; each stage has a usual one. */
+    overS: z.number().min(0.3).max(8).optional(),
+  })).max(6).default([]),
+  /** The first is where the scene opens; the camera glides to each of the others. */
+  shots: z.array(z.strictObject({
+    look: z.enum(TOILET_LOOKS), atWord: machineTiming.atWord, atPct: machineTiming.atPct, overS: z.number().min(0.4).max(8).optional(),
+  })).min(1).max(5),
+  /** Arrows and gas for what cannot be seen. */
+  marks: z.array(z.strictObject({
+    kind: z.enum(["press", "pull", "climb", "air", "gas"]), atWord: machineTiming.atWord, atPct: machineTiming.atPct, untilPct: z.number().min(0).max(1).optional(),
+  })).max(5).default([]),
+});
+
 /** Filled in by the render planner from machine-sheet.json; scripts cannot set it. */
 export type MachineData = {
   dims: EngineDims;
@@ -1848,6 +1870,8 @@ export const Scene3dSchema = z.object({
   machine: MachineSchema.optional(),
   /** An assembled model for engineering explainers; needs model.json and machine-sheet.json beside script.json. */
   model: ModelViewSchema.optional(),
+  /** A flush toilet cut open in its bathroom, filling the frame, its water moving through named stages. No people. */
+  toilet: ToiletSchema.optional(),
   /** Zoom-to-read document beat: a legible in-world document filling the frame above the captions. */
   docReveal: DocRevealSchema.optional(),
   /** Up to 4 world-space 3D callout pointer lines & organelle/anatomy labels. */

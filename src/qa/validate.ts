@@ -203,6 +203,8 @@ export function evaluateQa(inp: QaInputs): QaReport {
       (hookScene.camera && hookScene.camera.move !== "static") ||
       (hookScene.scene3d && hookScene.scene3d.camera !== "static") ||
       hookScene.geoMap ||
+      // Its camera and water are always moving; Never-Still Frame measures that in the finished picture.
+      hookScene.scene3d?.toilet ||
       hookScene.characters.length > 0
     ),
   );

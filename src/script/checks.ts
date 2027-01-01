@@ -21,6 +21,7 @@ import { unknownHighlightCountries } from "./geoCountries.js";
 import { DEFAULT_CAMERA_RULES, DRONE_CAMERAS, FLAT_BROADSIDE_CAMS, groundPoints, MIN_ORBIT_CHAR_GAP, MONUMENTAL_CRAFT, ORBIT_CAMERAS, WIDE_ORBITS } from "./cameraRules.js";
 import { resolveAutoCameras } from "./autoCamera.js";
 import { checkEraAndTime } from "./era.js";
+import { toiletErrors } from "./toiletChecks.js";
 import { worldErrors } from "./worldChecks.js";
 import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
 import { only3dErrors, periodErrors } from "./wardrobeRules.js";
@@ -566,6 +567,7 @@ export function checkScriptJson(
       errs.push(`scenes: script.md Chapter "${b.chapter}" (beat ${b.id}) is not set as "chapter" on the scene that opens it`);
   }
 
+  errs.push(...toiletErrors(d.scenes));
   errs.push(...worldErrors(d, ctx.styleBible ?? DEFAULT_STYLE_BIBLE));
 
   // per-scene
@@ -965,7 +967,7 @@ export function checkScriptJson(
     }
   }
   // The engineering stage has its own fixed lighting, so those scenes carry no mood of their own.
-  const moodScenes = body3d.filter(s => !s.scene3d!.machine && !s.scene3d!.model);
+  const moodScenes = body3d.filter(s => !s.scene3d!.machine && !s.scene3d!.model && !s.scene3d!.toilet);
   if (d.presentation === "cinematic" && moodScenes.length >= 6) {
     const moods = new Set(moodScenes.map(s => s.scene3d!.lighting));
     if (moods.size < 2) {
@@ -1531,6 +1533,7 @@ export function sceneWarnings(
         s.role !== "outro" &&
         s.role !== "shoutout" &&
         s.scene3d.camera === "static" &&
+        !s.scene3d.toilet &&
         !(s.scene3d.shots && s.scene3d.shots.length > 0) &&
         !hasCharMotion &&
         !s.scene3d.lightingWave &&
@@ -1667,15 +1670,15 @@ export function sceneWarnings(
     if (s.role === "hook" && s.scene3d) {
       // Reference hook DNA: frame 0 shows a person mid-act in a medium shot, then cuts to the result.
       const secs = parseTaggedNarration(s.narration).words.length / wps;
-      const hasNonHumanFocus = (isMicroscopicScene(s.scene3d) || isSpaceScene(s.scene3d) || isUnderwaterScene(s.scene3d)) && (s.scene3d.props.length > 0 || s.scene3d.setPieces.length > 0 || (s.scene3d.animals?.length ?? 0) > 0);
+      const hasNonHumanFocus = Boolean(s.scene3d.toilet) || (isMicroscopicScene(s.scene3d) || isSpaceScene(s.scene3d) || isUnderwaterScene(s.scene3d)) && (s.scene3d.props.length > 0 || s.scene3d.setPieces.length > 0 || (s.scene3d.animals?.length ?? 0) > 0);
       if (!(s.characters?.length) && !hasNonHumanFocus) out.push(`scene ${s.id} (hook): no one is on screen; the hook DNA opens on a person already doing the act`);
       if (DRONE_CAMERAS.has(s.scene3d.camera) || s.scene3d.shot === "WIDE")
         out.push(`scene ${s.id} (hook): opens wide or aerial; open on a medium shot of the act and cut wide for its result`);
-      const firstCut = (s.scene3d.shots ?? []).map(sh => sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps).sort((a, b) => a - b)[0] ?? secs;
+      const firstCut = (s.scene3d.toilet?.shots.slice(1) ?? s.scene3d.shots ?? []).map(sh => sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps).sort((a, b) => a - b)[0] ?? secs;
       if (firstCut > HOOK_FIRST_SHOT_MAX_S)
         out.push(`scene ${s.id} (hook): first shot runs ${firstCut.toFixed(1)}s; cut by ${HOOK_FIRST_SHOT_MAX_S}s to the act's result (hook DNA)`);
       // Grab rules: frame 0 is already moving, and someone is mid-act (not posing) on the first word.
-      if (s.scene3d.camera === "static")
+      if (s.scene3d.camera === "static" && !s.scene3d.toilet)
         out.push(`scene ${s.id} (hook): opens on a static camera; open with a fast push on the act (low-angle-push, close-up-push, follow-actor or snap-zoom) so frame 0 already moves`);
       const chars = s.characters ?? [];
       const actsAtStart = (c: CharacterSpec) =>
@@ -1687,8 +1690,9 @@ export function sceneWarnings(
       // Reference pacing: shots average ~3 s; a long shot is fine while the camera moves and characters act.
       const secs = parseTaggedNarration(s.narration).words.length / wps;
       const shotList = [
-        { camera: s.scene3d.camera, opening: true, at: 0 },
-        ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, opening: false, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
+        // The cutaway toilet's camera never stands still: it drifts, and glides from place to place.
+        { camera: s.scene3d.toilet ? "dolly-in" as const : s.scene3d.camera, opening: true, at: 0 },
+        ...(s.scene3d.toilet?.shots.slice(1).map(sh => ({ ...sh, camera: "dolly-in" as const })) ?? s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, opening: false, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
       ].sort((a, b) => a.at - b.at);
       if (s.role !== "outro" && s.role !== "shoutout") {
         shotCount += shotList.length - (s.continuesShot ? 1 : 0);

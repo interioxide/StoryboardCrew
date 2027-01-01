@@ -49,7 +49,7 @@ const CLOSE_SHOTS = new Set(["ECU", "CU", "MS"]);
 const NOT_STANDING = new Set(["carried", "lying", "sleeping", "carry"]);
 
 const isOutdoor = (s3: Scene3d) => !s3.enclosure || s3.enclosure.type === "open";
-const isEngineering = (s3: Scene3d) => Boolean(s3.machine || s3.model);
+const isEngineering = (s3: Scene3d) => Boolean(s3.machine || s3.model || s3.toilet);
 const start = (c: CharacterSpec) => groundPoints(c)[0]!;
 const named = (cast: CharacterSpec[], who: string) => cast.find(c => c.id === who || c.role === who);
 

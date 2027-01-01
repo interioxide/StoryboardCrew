@@ -855,6 +855,39 @@ A machine or structure assembled from parts, on the same studio stage as the eng
 
 Validation fails when parts are unconnected, placed or turned two different ways, or pass through each other, or when a size is typed instead of named.
 
+### The cutaway toilet (`scene3d.toilet`)
+
+One realistic flush toilet sliced open down its middle: tank, flapper, bowl, S-bend, floor and drain. It fills the frame, moves on the spoken words and needs no `model.json` or fact sheet. Set `"enclosure": { "type": "engineering" }` and leave `characters` empty: validation fails if people are listed.
+
+```json
+"toilet": {
+  "from": "siphon",
+  "steps": [{ "to": "lift", "atWord": 1, "overS": 2 }, { "to": "swallow", "atWord": 6 }],
+  "shots": [{ "look": "bend" }, { "look": "leg", "atWord": 6 }],
+  "marks": [{ "kind": "climb", "atWord": 1, "untilPct": 0.5 }]
+}
+```
+
+| Field | What it does |
+|---|---|
+| `from` | the stage the scene opens in. It must be the stage the toilet scene before it ended in |
+| `restart` | `true` when the scene begins again in another stage, such as a second way to pour |
+| `steps` | the stages it goes to, each from its `atWord` (the first word is 0), in time order; `overS` is how long the change takes |
+| `shots` | 1 to 5 places the camera glides to: `whole`, `low`, `tank`, `bowl`, `bend`, `crest`, `leg`, `outlet`, `drain`, `above` |
+| `marks` | arrows and gas: `press` (air pushing on the bowl), `pull` (falling water), `climb` (the way up), `air` (air getting in), `gas` (sewer gas held back by the water) |
+
+| Stages | What is seen |
+|---|---|
+| `closed`, `rest` | a whole toilet, then cut open with still water level with the top of the bend. Going from `closed` slices it open |
+| `flush`, `rise`, `fill` | the flapper lifts and water rushes in; the bowl rises; the bend and down pipe fill |
+| `siphon`, `lift`, `swallow`, `empty` | the full pipe pulls; the waste goes up the bend, over it and down the drain; the bowl runs low |
+| `gulp`, `broken` | air breaks in with a gurgle; the suction has stopped |
+| `refill`, `sealed` | fresh water fills the bowl and blocks the gas |
+| `glass`, `trickle` | a glass of water, then poured slowly: a thin stream runs over and the waste stays |
+| `pail`, `pour`, `pulled` | a pail, then thrown in fast: the bend fills and the waste is pulled over |
+
+`flush`, `gulp`, `refill`, `trickle` and `pour` bring their own sound. The camera never stands still, so leave out `camera` and the scene's own `shots`. As the thumbnail's `heroSceneId`, a scene shows its first shot at the end of its first step.
+
 ### Callouts (`scene3d.callouts`)
 
 Up to 4 pointer lines with a label, fixed to a point in the world: `{ "target": [x, y, z], "label", "sublabel"?, "side"?: "auto"|"left"|"right", "color"?, "atWord"|"atPct"? }`. Labels hold 24 characters, sublabels 32.

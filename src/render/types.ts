@@ -43,7 +43,11 @@ export type StudioSfxName =
   | "quill_scratch"
   | "message_ping"
   | "firework_launch"
-  | "firework_burst";
+  | "firework_burst"
+  | "toilet_flush"
+  | "toilet_gulp"
+  | "water_pour"
+  | "water_trickle";
 
 export type ScenePlan = {
   id: string;

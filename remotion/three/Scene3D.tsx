@@ -32,6 +32,7 @@ import type { StyleBible } from "../../src/config/styleBibleTypes";
 import { EngineScene } from "./engineering/EngineScene";
 import { RealisticEverything } from "./realistic/RealisticEverything";
 import { ModelScene } from "./engineering/ModelScene";
+import { ToiletView } from "./toilet/ToiletView";
 import { blendDof, dofParams, type DofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
 import { waterLevel, worldZonesFor } from "../lib/worldPlacement";
@@ -226,6 +227,7 @@ export type Scene3DProps = {
 export const Scene3D: React.FC<Scene3DProps> = props => {
   if (props.scene3d.machine?.data) return <EngineScene {...props} />;
   if (props.scene3d.model && "data" in props.scene3d.model) return <ModelScene {...props} />;
+  if (props.scene3d.toilet) return <ToiletView {...props} />;
   return <Scene3DWorld {...props} />;
 };
 

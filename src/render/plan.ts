@@ -1,3 +1,4 @@
+import type { ToiletStage } from "../../remotion/lib/toilet/stages.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import { planMachine } from "./planMachine.js";
 import { cameraPath } from "../../remotion/lib/world/path.js";
@@ -357,6 +358,12 @@ function wordFrame(words: SceneAudio["words"], atWord: number | undefined, durat
   return Math.max(0, Math.min(Math.round((w.startMs / 1000) * FORMAT.fps), durationFrames - 1));
 }
 
+/** What is heard when the cutaway toilet goes to a stage. */
+const TOILET_SOUNDS: Partial<Record<ToiletStage, { name: StudioSfxName; seconds: number; volume: number }>> = {
+  flush: { name: "toilet_flush", seconds: 3.4, volume: 1 }, gulp: { name: "toilet_gulp", seconds: 1.3, volume: 1 }, refill: { name: "water_trickle", seconds: 2.6, volume: 1 },
+  trickle: { name: "water_trickle", seconds: 2.6, volume: 0.9 }, pour: { name: "water_pour", seconds: 1.9, volume: 1 },
+};
+
 /** How far through its scene the thumbnail shows an engine. */
 const THUMBNAIL_AT = 0.66;
 
@@ -600,6 +607,11 @@ export function buildPlan(
         .sort((a, b) => a - b).filter((f, k, all) => k === 0 || f - all[k - 1]! >= 4).forEach(frame => sfx.push({ name, frame }));
       heard("firework_launch", sky.show.filter(e => e.item === "lift").map(e => e.atPct));
       heard("firework_burst", [...sky.show.filter(e => e.item === "burst"), ...sky.bursts].map(e => e.atPct));
+    }
+    // Water is heard from the word that sets it moving.
+    for (const step of plan.scene3d?.toilet?.steps ?? []) {
+      const cue = TOILET_SOUNDS[step.to];
+      if (cue) sfx.push({ ...cue, frame: start + Math.round((step.atPct ?? 0) * Math.max(1, durationFrames - 1)) });
     }
     // Document reveal: rustle as the paper lifts, unroll, quill scratch per written line, stamp thud.
     const doc = plan.scene3d?.docReveal;

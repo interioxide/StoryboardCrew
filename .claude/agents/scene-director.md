@@ -254,6 +254,12 @@ For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` 
   - Never use the same `move` in two scenes running. Keep `azimuth` within about ±10, since the move adds its own swing.
   - Set `zoom.part` to what the line names, and check a still early in each `dive`, `plunge` and `reveal`: the named part must be in view when its word is spoken.
 
+## The cutaway toilet (`scene3d.toilet`)
+For any line about how a flush toilet, its S-bend or its water seal works. Read **The cutaway toilet** in `docs/SCRIPT_SYNTAX.md`; don't build a toilet from set pieces.
+- Set `"enclosure": { "type": "engineering" }`, and leave out `characters`, `camera` and the scene's own `shots`.
+- Start each step on the word that names it, open each scene in the stage the last one ended in, and use `restart` only when the story really begins again.
+- End each shot on the place the line names, and glide at most once or twice in a scene. Use one kind of mark at a time.
+
 ## Camera style (`Camera:` in `brief.md`)
 `scenes`, or no line: work as described here, with no `world`. `one-take` or `one-take-cuts`: stop and report; the **world-director** makes those videos.
 
