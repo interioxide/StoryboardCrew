@@ -4,7 +4,7 @@ import { readModelFile } from "../script/modelChecks.js";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CameraStyle } from "../../remotion/lib/world/places.js";
-import { briefCamera, briefChannel, briefFormat, briefFinish, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { briefCamera, briefChannel, briefFormat, briefCharacters, briefFinish, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
@@ -15,11 +15,16 @@ import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { chosenStops, worldWarnings } from "../script/worldChecks.js";
 import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, oneTakeWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings, withStandInMetadata } from "../script/checks.js";
+import { withCarriedState } from "../script/carryOver.js";
+import { peopleWarnings } from "../script/peopleChecks.js";
+import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
+import { scriptForeignWarnings } from "../script/wardrobeRules.js";
 import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type VideoFormat, type VideoLook, type VideoMode } from "../script/scriptJson.js";
 import type { VideoFinish } from "../../remotion/lib/finish.js";
+import type { CharacterStyle } from "../../remotion/lib/people/settings.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -93,6 +98,29 @@ export function finishConsistencyErrors(scriptFinish: string | undefined, script
   return out;
 }
 
+/** script.json's character style must agree with brief.md Characters: (absent in the brief = no claim). 3D people need the realistic look and never wear a photo. */
+export function characterStyleErrors(script: { characterStyle?: unknown; look?: unknown; scenes?: unknown }, briefC?: CharacterStyle): string[] {
+  const style = typeof script.characterStyle === "string" ? script.characterStyle : undefined, out: string[] = [];
+  if (briefC !== undefined && briefC !== style) out.push(style === undefined ? `script.json is missing "characterStyle": "${briefC}" (brief.md names it)` : `script.json characterStyle "${style}" does not match brief.md Characters: ${briefC}`);
+  if (style !== "3d") return out;
+  if (script.look !== "realistic") out.push(`3D characters need the realistic look, but the look is "${typeof script.look === "string" ? script.look : "illustrated"}"; use "characterStyle": "2d" or "look": "realistic"`);
+  for (const sc of Array.isArray(script.scenes) ? script.scenes as { id?: unknown; characters?: { id?: unknown; role?: unknown; gender?: unknown; appearance?: { photoHead?: unknown; facialFeatures?: { species?: unknown } } }[] }[] : [])
+    for (const c of Array.isArray(sc?.characters) ? sc.characters : [])
+      {
+        if (c?.id !== undefined && c.gender === undefined) out.push(`scene ${String(sc.id ?? "?")} character ${String(c.id)}: 3D characters need a gender; add "gender": "female" or "male"`);
+        if (c?.appearance?.photoHead) out.push(`scene ${String(sc.id ?? "?")} character ${String(c.id ?? c.role ?? "?")}: a photo head cannot be used with 3D characters; remove photoHead or use "characterStyle": "2d"`);
+        if (c?.appearance?.facialFeatures?.species === "monkey") out.push(`scene ${String(sc.id ?? "?")} character ${String(c.id ?? c.role ?? "?")}: 3D characters are people, so species "monkey" cannot be drawn; use an animal (scene3d.animals) or "characterStyle": "2d"`);
+      }
+  return out;
+}
+
+/** Fields that only 2D people have, and that 3D ones pass over. */
+export function characterStyleWarnings(script: { characterStyle?: unknown; scenes?: unknown }): string[] {
+  if (script.characterStyle !== "3d") return [];
+  return (Array.isArray(script.scenes) ? script.scenes as { id?: unknown; characters?: { id?: unknown; role?: unknown; inkPath?: unknown }[] }[] : [])
+    .flatMap(sc => (Array.isArray(sc?.characters) ? sc.characters : []).filter(c => c?.inkPath !== undefined).map(c => `scene ${String(sc.id ?? "?")} character ${String(c.id ?? c.role ?? "?")}: inkPath has no effect on 3D characters; it draws 2D arms`));
+}
+
 /** The script must move its camera the way brief.md Camera: says (absent in the brief = no claim). */
 export function cameraConsistencyErrors(world: unknown, briefC: CameraStyle | undefined, maxCuts: number): string[] {
   if (briefC === undefined) return [];
@@ -140,6 +168,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   consistency.push(...lookConsistencyErrors(typeof rawLook === "string" ? rawLook : undefined, briefLook(dir)));
   const rawFinish = (json as { finish?: unknown } | null)?.finish;
   consistency.push(...finishConsistencyErrors(typeof rawFinish === "string" ? rawFinish : undefined, typeof rawLook === "string" ? rawLook : undefined, briefFinish(dir)));
+  consistency.push(...characterStyleErrors((json ?? {}) as Parameters<typeof characterStyleErrors>[0], briefCharacters(dir)));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
   consistency.push(...cameraConsistencyErrors((json as { world?: unknown } | null)?.world, briefCamera(dir), bundle.styleBible.world.max_cuts));
@@ -299,6 +328,12 @@ export function main(argv: string[], deps: ValidateDeps): number {
           for (const w of worldWarnings(script, styleBible)) deps.log(`warn scene: ${w}`);
           for (const s of chosenStops(script, styleBible)) deps.log(s);
         }
+        if (parsedJson.success && parsedJson.data.characterStyle === "3d") {
+          const told = { topic: parsedJson.data.topic, scenes: withCarriedState(resolveAutoCameras(parsedJson.data, styleBible?.camera).script).scenes };
+          for (const w of scriptForeignWarnings(told)) deps.log(`warn clothes: ${w}`);
+          for (const w of peopleWarnings(told, (styleBible ?? DEFAULT_STYLE_BIBLE).people_3d.heritage)) deps.log(`warn characters: ${w}`);
+        }
+        for (const w of characterStyleWarnings(json as Parameters<typeof characterStyleWarnings>[0])) deps.log(`warn characters: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
         for (const w of docRevealWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
         for (const w of infographicWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);

@@ -5,7 +5,7 @@ Canonical instructions for every AI coding agent working in this repo (Claude Co
 ## Purpose & Hard Constraints
 - Faceless animated edutainment Shorts in English (`wizzy-en`) and Tagalog (`kahit-ano-tl`) (YouTube Shorts, Reels, TikTok first; YouTube long-form later) covering general facts and history.
 - **Free & open-source tools only** (Node/TSX, Remotion, Three.js, FFmpeg/ffprobe, Kokoro/Edge TTS, Whisper.cpp, Rhubarb CLI). No paid APIs, subscriptions, or network calls at render time.
-- **Unified visual mode:** Every video renders in **Three.js** (flat articulated 2D characters in stylized 3D environments with camera tracking, lighting, soft shadows, composable `setPieces`, and local CC0 `.glb` props) plus offline **`geoMap`** (`d3-geo`), in both `9:16` and `16:9`.
+- **Unified visual mode:** Every video renders in **Three.js** (illustrated 2D people or, in the realistic look, realistic 3D people, in 3D environments with camera tracking, lighting, soft shadows, composable `setPieces`, and local CC0 `.glb` props) plus offline **`geoMap`** (`d3-geo`), in both `9:16` and `16:9`.
 - **CPU-only friendly:** Keep renders fast; put heavier visual effects behind `render_flags` in `channels/<id>/style_bible.yaml`.
 - **Single source of truth:** Read `channels/<id>/style_bible.yaml` (never hardcode colors, safe zones, timings, caption specs, or audio levels) and `channels/<id>/channel.json` (never hardcode channel names, tagline, outro line, or catchphrases — enforced by tests).
 - **Licensing gate:** Never add an asset without a license entry in `assets/LICENSES.csv` (use `npm run add-asset`).
@@ -20,8 +20,8 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 | researcher | Documentary Researcher (URL-opened facts) | `.claude/agents/researcher.md` |
 | scriptwriter | Short-Form Scriptwriter (`script-writer`, tagged scripts + Kokoro checks) | `.claude/agents/scriptwriter.md` |
 | script-auditor | Independent Script Fact, Abbreviation & Clarity Auditor | `.claude/agents/script-auditor.md` |
-| art-director | Art Director + Character Designer (`style-bible.md`, 3D mood & 2D character sheets) | `.claude/agents/art-director.md` |
-| scene-director | Storyboard & Three.js 3D/2D Choreography Director (`scene3d` + `geoMap`) | `.claude/agents/scene-director.md` |
+| art-director | Art Director + Character Designer (`style-bible.md`, 3D mood & character sheets for 2D or 3D people) | `.claude/agents/art-director.md` |
+| scene-director | Storyboard & Three.js Choreography Director (`scene3d` + `geoMap`) | `.claude/agents/scene-director.md` |
 | world-director | Director of one-take videos: one lasting 3D world, its events and camera stops (`world`) | `.claude/agents/world-director.md` |
 | audio-engineer | TTS Profile, Voice Chain, SFX, Music & Mastering | `.claude/agents/audio-engineer.md` |
 | visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags; new or already-made videos) | `.claude/agents/visual-auditor.md` |

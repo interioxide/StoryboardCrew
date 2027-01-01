@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BITS, type Bit } from "../../remotion/lib/groundDetail.js";
 import { DEFAULT_FINISH_3D, DEFAULT_GRADES, FINISHES, GRADE_MOODS, type Grade, type GradeMood } from "../../remotion/lib/finish.js";
+import { CHARACTER_STYLES, DEFAULT_PEOPLE_3D, HERITAGES } from "../../remotion/lib/people/settings.js";
 
 const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a 6-digit hex color like #1D1D1F");
 const nonPureHex = hex.refine(
@@ -83,6 +84,7 @@ export const WorldStyleSchema = z.object({
     shake: usual(2.5),
     cross: usual(3),
     work: usual(3),
+    react: usual(2.4),
     remove: usual(0.8),
   }).prefault({}),
   views: z.object({
@@ -222,6 +224,16 @@ export const Finish3dSchema = z.object({
   /** One film grade for each lighting mood. */
   grades: z.object(Object.fromEntries(GRADE_MOODS.map(m => [m, gradeOf(DEFAULT_GRADES[m])])) as Record<GradeMood, ReturnType<typeof gradeOf>>).strict().prefault({}),
 });
+
+/** 3D people. Only videos that record `characterStyle: 3d` read it. */
+export const People3dSchema = z.object({
+  /** The region that faces start from when neither the person nor the rest of the cast names one. */
+  heritage: z.enum([...HERITAGES, "varied"]).default(DEFAULT_PEOPLE_3D.heritage),
+  expression_strength: z.number().min(0.3).max(1.5).default(DEFAULT_PEOPLE_3D.expression_strength),
+  max_model_mb: z.number().min(1).max(50).default(DEFAULT_PEOPLE_3D.max_model_mb),
+  /** Most time per frame against the same scene with 2D people. */
+  max_render_ratio: z.number().min(1).max(4).default(DEFAULT_PEOPLE_3D.max_render_ratio),
+}).strict();
 
 export const EngineeringSchema = z.object({
   backdrop: hex.default("#E7EAEF"),
@@ -523,6 +535,8 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     look: z.enum(["illustrated", "realistic"]).default("realistic"),
     /** Finish given to new realistic videos: "cinematic" or "standard". Each video keeps the one it was made with. */
     finish: z.enum(FINISHES).default("cinematic"),
+    /** People in new realistic videos: "2d" or "3d". Each video keeps the one it was made with. */
+    characters: z.enum(CHARACTER_STYLES).default("3d"),
     film_grain_overlay: z.boolean().default(true),
     grain_opacity: z.number().min(0).max(0.15).default(0.035),
     motion_blur_whip: z.boolean().default(true),
@@ -565,6 +579,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   }).default({
     look: "realistic",
     finish: "cinematic",
+    characters: "3d",
     film_grain_overlay: true,
     grain_opacity: 0.035,
     motion_blur_whip: true,
@@ -609,6 +624,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   engineering: EngineeringSchema.prefault({}),
   world: WorldStyleSchema.prefault({}),
   finish_3d: Finish3dSchema.prefault({}),
+  people_3d: People3dSchema.prefault({}),
   formats: z.object({ "landscape-16x9": landscapeOverride.optional() }).optional(),
   accessibility: z.object({
     max_flashes_per_second: z.number().positive(),

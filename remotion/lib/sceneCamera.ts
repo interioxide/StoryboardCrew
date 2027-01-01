@@ -1,3 +1,4 @@
+import { faceOf3d, headMoves, placePeople } from "./people/stage.ts";
 import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { DocRevealSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
@@ -317,7 +318,18 @@ export type SceneCameraInput = {
   carry?: { role: "in" | "out"; progress: number };
   /** Optional catalog model sizing & footprint metadata so collision avoidance sees GLB footprints. */
   modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>;
+  /** The people are 3D: their heads are half as wide as 2D ones, so the camera stands nearer. */
+  people3d?: boolean;
 };
+
+/** How much nearer the camera stands to 3D people than to 2D ones, by shot. */
+const NEARER_3D: Partial<Record<string, number>> = { ECU: 0.55, CU: 0.5, MS: 0.82 };
+/** Moves the camera towards a face without moving the face on screen. */
+function nearer(pose: { pos: Vec3; lookAt: Vec3 }, face: Vec3, k: number): { pos: [number, number, number]; lookAt: [number, number, number] } {
+  const far = Math.hypot(pose.pos[0] - face[0], pose.pos[1] - face[1], pose.pos[2] - face[2]), by = Math.min(1, Math.max(k, 1.3 / far));
+  const to = (p: Vec3): [number, number, number] => [face[0] + (p[0] - face[0]) * by, face[1] + (p[1] - face[1]) * by, face[2] + (p[2] - face[2]) * by];
+  return { pos: to(pose.pos), lookAt: to(pose.lookAt) };
+}
 
 /** Seconds the camera waits on the new place before it settles on someone walking in. */
 const ENTRY_SEC = 1.6;
@@ -474,7 +486,7 @@ export function resolveUnobstructedCameraPose(
 
 /** The finished camera of a scene at one of its frames, with the cast as drawn. Pure: any scene can ask for any other's. */
 export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
-  const { scene3d, characters, durationFrames, fps, width, height, revealAt = 0, sceneId, emphasisFrames = [], cameraStyle, staticMode = false, docCfg, carry, modelCatalog } = input;
+  const { scene3d, characters, durationFrames, fps, width, height, revealAt = 0, sceneId, emphasisFrames = [], cameraStyle, staticMode = false, docCfg, carry, modelCatalog, people3d = false } = input;
   const worldFrame = staticMode ? sceneFrame : slowmoFrame(sceneFrame, durationFrames, scene3d.slowmo);
   const orientation = width > height ? "landscape" : "portrait";
   const scenePct = durationFrames <= 1 ? 0 : Math.min(1, sceneFrame / (durationFrames - 1));
@@ -659,16 +671,21 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
           ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= 12)
           : states;
     // A close-up frames the face, which sits at one end of a carried or lying body.
+    const placed3d = people3d ? placePeople(scene3d, characters, states, sf / Math.max(1, durationFrames)) : undefined, face3d = (st: (typeof states)[number]) => { const i = states.indexOf(st); return placed3d && faceOf3d(placed3d[i]!, st, characters[i]!); };
     const surfY = (st: (typeof states)[number]) => surfaceHeightAt(scene3d.dressing ?? [], st.x, st.z);
     // A wider shot frames a lying or carried body end to end (head and feet), so neither end is cropped.
     const framePts = (st: (typeof states)[number]): [number, number, number][] => {
       const ch = characters[states.indexOf(st)]!;
       const horizontal = st.action === "lying" || st.action === "sleeping" || st.action === "carried";
-      if (!closeShot && !horizontal) return [[st.x, 0, st.z]];
+      const f3 = face3d(st);
+      // Someone who falls or bends far over takes up more room: from the feet to the head.
+      if (!closeShot && !horizontal) { const down = f3 && headMoves(st) ? Math.max(0, Math.min(1, (1.6 - f3[1]) / 1.2)) : 0; return f3 && headMoves(st) ? [[st.x, 0, st.z], [f3[0], 0, f3[2]], [st.x - (f3[0] - st.x) * down, 0, st.z - (f3[2] - st.z) * down]] : [[st.x, 0, st.z]]; }
+      if (f3) { if (closeShot) return [[f3[0], 0, f3[2]]]; const p = placed3d![states.indexOf(st)]!; if (st.action !== "carried") return [[f3[0], 0, f3[2]], [2 * p.x - f3[0], 0, 2 * p.z - f3[2]]]; }
       const h = headPoint(ch, st, surfY(st), bodyHeightScale(bodyProportions(ch.build, ch.id ?? ch.role)));
       if (closeShot) return [[h[0], 0, h[2]]];
       return [[h[0], 0, st.z], [2 * st.x - h[0], 0, st.z]];
     };
+    const topOf = (st: (typeof states)[number]) => { const usual = headHeight(characters[states.indexOf(st)]!, st, surfY(st)), p = placed3d?.[states.indexOf(st)]; return p && headMoves(st) && !p.bike ? p.y + 2.5 * (face3d(st)![1] - p.y) / (1.53 * p.size) : usual; };
     const rawFit = framed.length ? frameSubjects(framed.flatMap(framePts), width / height) : undefined;
     // Keep the camera physically inside cozy car/aircraft/cockpit cabins instead of pulling back wide.
     const fit = rawFit && isVehicleInterior
@@ -687,12 +704,12 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
     // A dive cut mid-scene takes off from where the previous shot's lens ended (one unbroken flight).
     const prevShot = sh.camera === "object-dive" && sh.index > 0 ? previousShot(scene3d, sh.index) : undefined;
     const diveFrom = prevShot && !staticMode ? shotPose(prevShot, Math.max(0, startF - 1)).pose : undefined;
-    const pose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
+    const framedPose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
       orientation,
       targetPos,
       secondaryPos,
       subject: fit?.subject,
-      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st, surfY(st)))) } : {}),
+      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(topOf)) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
       ...((scene3d.enclosure?.type === "room" || scene3d.enclosure?.type === "prison" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: effectiveShot,
@@ -717,6 +734,8 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
           }
         : {}),
     });
+    const near3d = people3d && fit && framed.length <= 2 && !focus && effectiveShot ? NEARER_3D[effectiveShot] : undefined;
+    const pose = near3d ? { ...framedPose, ...nearer(framedPose, [fit!.subject[0], face3d(framed[0]!)![1], fit!.subject[2]], near3d) } : framedPose;
     // Scale-aware monumental vessel/aircraft establishing framing vs hull-safe on-board character framing.
     const explicitVessel = sh.shot === "ESTAB" || sh.frameScale === "vessel";
     const explicitChars = sh.frameScale === "characters" || closeShot || effectiveShot === "MS" || Boolean(sh.followTarget);

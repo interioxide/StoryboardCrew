@@ -23,6 +23,8 @@ import { resolveAutoCameras } from "./autoCamera.js";
 import { checkEraAndTime } from "./era.js";
 import { worldErrors } from "./worldChecks.js";
 import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
+import { only3dErrors, periodErrors } from "./wardrobeRules.js";
+import { turningPage } from "./turningPage.js";
 import { checkHistoricalAttire } from "./attireRules.js";
 import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
 import { bodyHeightScale, bodyProportions, SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
@@ -495,6 +497,13 @@ export function checkScriptJson(
     d.format === "landscape-16x9" ? labelLimits.landscape : labelLimits.portrait));
   errs.push(...modelErrors(d.scenes, ctx.modelFile ?? {}, ctx.machineSheet ?? {}, ctx.researchMd ?? "",
     d.format === "landscape-16x9" ? labelLimits.landscape : labelLimits.portrait));
+  if (d.characterStyle !== "3d") for (const s of d.scenes) errs.push(...only3dErrors({ id: s.id, characters: s.characters ?? [] }));
+  for (const s of d.scenes) for (const c of s.characters ?? []) {
+    if (!c.turnsPage) continue;
+    const who = c.id ?? c.role;
+    if (d.characterStyle !== "3d") errs.push(`scene ${s.id}: ${who}: turnsPage is for 3D people; use handTargets`);
+    else if (!turningPage(s.scene3d, c.turnsPage.piece)) errs.push(`scene ${s.id}: ${who}: turnsPage "${c.turnsPage.piece}" needs a custom set piece of that name whose first part has a \`pivot\` with negative x (the spine) and \`animate.flip\` with axis "z" and turns 0.5`);
+  }
   for (const s of d.scenes) {
     if (s.scene3d?.machine && s.scene3d.model) errs.push(`scene ${s.id}: use \`machine\` or \`model\`, not both`);
   }
@@ -847,7 +856,7 @@ export function checkScriptJson(
         }
       }
       // Research-backed historical attire rules (headwear, upper/lower garments, capes/outerwear, footwear, accessories)
-      errs.push(...checkHistoricalAttire(s.id, activeSceneEra, `${d.topic} ${s.narration}`, physChars));
+      errs.push(...(d.characterStyle === "3d" ? periodErrors({ id: s.id, era: activeSceneEra, text: `${d.topic} ${s.narration}`, characters: physChars }) : checkHistoricalAttire(s.id, activeSceneEra, `${d.topic} ${s.narration}`, physChars)));
       if (s.scene3d.battlefield) {
         const hasBattleElements =
           (s.scene3d.crowd?.length ?? 0) > 0 ||

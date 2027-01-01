@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, computeNeighborClearance, computeSocialContext, bodyProportions, bodyHeightScale, facingHorizontalDir, gazeTarget, isLyingAction, shouldCharacterLipSync, vanishScale } from "../lib/actor3d";
+import { actorKey, computeNeighborClearance, computeSocialContext, bodyProportions, bodyHeightScale, facingHorizontalDir, gazeTarget, isLyingAction, shouldCharacterLipSync, emergedAt, vanishScale } from "../lib/actor3d";
 import { nearestPartner, needsPartner } from "../lib/storyActions";
 import { type Camera3dPose, emphasisPunch, objectDiveTiming } from "../lib/camera3d";
 import { joinedPose, joinProgress, sceneCamera, type CameraStyle, type SceneCameraInput } from "../lib/sceneCamera";
@@ -47,6 +47,14 @@ import { roomHeight } from "../lib/realisticRoom";
 import { hiddenOccludingDressingIndices, hiddenOccludingPropIndices } from "../lib/sightline";
 
 import { Character2D3D } from "./Character2D3D";
+import type { PlannedCharacter } from "../../src/script/carryOver.js";
+import type { Actor3dState } from "../lib/actor3d";
+import { Person3D } from "./people/Person3D";
+import { PeopleCrowd } from "./people/Crowd";
+import { placesWorn } from "../lib/people/wardrobe/missing";
+import type { Region } from "../lib/people/wardrobe/items";
+import { arrowsFromBows, placePeople, saddleTop, tracksOf } from "../lib/people/stage";
+import { archerVolleys } from "../lib/archery";
 import { CalloutOverlay3D } from "./CalloutOverlay3D";
 import { DocReveal3D, docLook, docTint } from "./Document3D";
 import { ContactShadow } from "./ContactShadow";
@@ -89,6 +97,15 @@ const OpacityLayer: React.FC<{ opacity: number; offset?: [number, number, number
   });
   return <group ref={ref} position={offset}>{children}</group>;
 };
+
+/** How the horse under a rider moves. */
+function mountGait(c: PlannedCharacter, i: number, st: Actor3dState, sec: number) {
+  const horseScale = (c.mount?.scale ?? 1) * ANIMAL_PRESETS.horse.defaultScale;
+  const phaseOffset = (i + 1) * 1.37 + (c.id ? c.id.charCodeAt(0) * 0.13 : 0);
+  const isGalloping = st.moveMode === "sprint" || st.action === "cavalry_charge" || st.action === "charge";
+  const gaitBehavior = isGalloping ? "gallop" : st.moveMode === "walk" ? "trot" : "stand";
+  return { horseScale, phaseOffset, isGalloping, gaitBehavior, gait: equineGaitKinematics(gaitBehavior, sec, phaseOffset) } as const;
+}
 
 /** Gradually fades & motion-blurs a character while emerging (multi-tap soft-focus ghost blur while transparent, razor-sharp solid once opacity === 1). */
 const EmergeGroup: React.FC<{ opacity: number; children: React.ReactNode }> = ({ opacity, children }) => {
@@ -193,6 +210,8 @@ export type Scene3DProps = {
   };
   /** 3D surface shading, outline, and contact-shadow flags from style_bible render_flags. */
   renderStyle?: RenderStyleConfig;
+  /** Parts of the world that the story names, for the clothes of 3D crowds. */
+  places?: readonly Region[] | undefined;
   /** Optional catalog sizing metadata (`id -> { targetHeightM, footprint }`) for GLB props. */
   modelCatalog?: Record<string, CatalogEntryInfo>;
   /** Zoom-to-read document settings (style bible document_reveal + the caption band and top UI band). */
@@ -212,18 +231,19 @@ export const Scene3D: React.FC<Scene3DProps> = props => {
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 const Scene3DWorld: React.FC<Scene3DProps> = ({
-  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway, photoHeadMeta,
+  scene3d: authoredScene3d, characters: authoredCharacters, places, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway, photoHeadMeta,
 }) => {
+  const { fps } = useVideoConfig();
   // Physical set layout: apply optional battlefield standoff spacing, then resolve furniture & tabletops.
   const { scene3d, characters } = useMemo(() => {
     const staged = applyBattlefieldStandoff(authoredScene3d, authoredCharacters);
     // Volleys aimed at a fleeing/charging crowd or rider land where that target is at impact time.
     const projectiles = leadProjectileTargets(staged.scene3d.projectiles, staged.scene3d.crowd, staged.characters);
     const led = projectiles ? { ...staged.scene3d, projectiles } : staged.scene3d;
-    return withResolvedDressing(led, staged.characters, modelCatalog);
-  }, [authoredScene3d, authoredCharacters, modelCatalog]);
+    const dressed = withResolvedDressing(led, staged.characters, modelCatalog);
+    return renderStyle.people ? { ...dressed, scene3d: arrowsFromBows(dressed.scene3d, dressed.characters, durationFrames, fps, modelCatalog) } : dressed;
+  }, [authoredScene3d, authoredCharacters, modelCatalog, renderStyle.people, durationFrames, fps]);
   const rawFrame = useCurrentFrame();
-  const { fps } = useVideoConfig();
   const sceneFrame = staticMode ? Math.max(revealAt + 20, 30) : rawFrame;
   // World clock: slows inside a slow-motion window; the camera keeps `sceneFrame` (real time).
   const worldFrame = staticMode ? sceneFrame : slowmoFrame(sceneFrame, durationFrames, scene3d.slowmo);
@@ -242,11 +262,11 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
   const docCfg = docRevealStyle ?? DEFAULT_DOC_CFG;
   // The camera, the cast as drawn, and any document close-up.
   const { active, actorStates, pose: ownPose, target: targetChar, impactJolt, shotPose, shotStartF, shotEndF, shotProgress, doc } = sceneCamera({
-    scene3d, characters, durationFrames, fps, width, height, revealAt, sceneId, emphasisFrames, cameraStyle, staticMode, docCfg, carry, modelCatalog,
+    scene3d, characters, durationFrames, fps, width, height, revealAt, sceneId, emphasisFrames, cameraStyle, staticMode, docCfg, carry, modelCatalog, people3d: Boolean(renderStyle.people),
   }, sceneFrame);
   const { spec: docSpec, timeline: docTl, state: docState, holderIdx: docHolderIdx, hand: docHand, bothHands: docBothHands } = doc;
   const previous: SceneCameraInput | undefined = joinFrom && {
-    ...joinFrom, ...withResolvedDressing(joinFrom.scene3d, joinFrom.characters, modelCatalog), fps, width, height, cameraStyle, docCfg, modelCatalog,
+    ...joinFrom, ...withResolvedDressing(joinFrom.scene3d, joinFrom.characters, modelCatalog), fps, width, height, cameraStyle, docCfg, modelCatalog, people3d: Boolean(renderStyle.people),
   };
   const joinT = previous && !staticMode ? joinProgress(sceneFrame, durationFrames, fps) : 1;
   const pose = previous && joinT < 1 ? joinedPose(previous, ownPose, sceneFrame, durationFrames, fps) : ownPose;
@@ -322,6 +342,10 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
       return nextY !== d.pos[1] ? { ...d, pos: [d.pos[0], nextY, d.pos[2]] as [number, number, number] } : d;
     });
   }, [scene3d.dressing, scene3d.props]);
+
+  // 3D people: the whole way of each through the scene, so that steps can be laid out, and where they are now.
+  const people = Boolean(renderStyle.people), ways = useMemo(() => (people ? tracksOf(scene3d, characters, durationFrames, fps, modelCatalog) : undefined), [people, scene3d, characters, durationFrames, fps, modelCatalog]);
+  const placed = ways && placePeople(scene3d, characters, actorStates, worldFrame / Math.max(1, durationFrames));
 
   const charSightlines = actorStates.flatMap((st, i) => {
     const ch = characters[i];
@@ -479,6 +503,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
               .map(c => c.appearance?.hairStyle?.color ?? c.palette?.hair)
               .filter((v): v is string => typeof v === "string" && v.length > 0),
           ));
+          if (renderStyle.people) return <PeopleCrowd crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} settings={renderStyle.people} era={scene3d.era} places={places ?? placesWorn(characters)} decks={worldZonesFor(scene3d).decks} dressing={snappedDressing} skins={castSkinTones} hairs={castHairColors} />;
           return (
             <Crowd3D
               crowds={scene3d.crowd}
@@ -567,15 +592,8 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
           const floatY = isFloatingWorld ? Math.sin(worldFrame * 0.055 + i * 1.7) * 0.14 : 0;
           // Optional gradual emergence (hidden before startPct, translucent until endPct, solid opaque after)
           const scenePct = worldFrame / Math.max(1, durationFrames);
-          let emergeOpacity = 1;
-          if (c.emerge) {
-            if (scenePct < c.emerge.startPct) return null;
-            if (scenePct < c.emerge.endPct) {
-              const t = (scenePct - c.emerge.startPct) / Math.max(0.001, c.emerge.endPct - c.emerge.startPct);
-              const initOp = c.emerge.initialOpacity ?? 0.3;
-              emergeOpacity = initOp + (1 - initOp) * t;
-            }
-          }
+          const emergeOpacity = emergedAt(c.emerge, scenePct);
+          if (emergeOpacity <= 0) return null;
           const vanish = vanishScale(c.hideAtPct, worldFrame, durationFrames, fps);
           if (vanish <= 0) return null;
           // A gift being passed: the giver names the receiver, and both work from the same path.
@@ -592,7 +610,12 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
             const progress = (worldFrame / Math.max(1, durationFrames) - giverSpec.holding.passAtPct) / giverSpec.holding.passDurationPct;
             handover = { gift: giverSpec.holding, pass: { role, progress: Math.max(0, Math.min(1, progress)), self: person(i), other: person(role === "giver" ? receiverIdx : giverIdx) } };
           }
-          const rawCharNode = (
+          const riderGait = c.mount && mountGait(c, i, actorStates[i]!, worldFrame / fps);
+          const rawCharNode = renderStyle.people && ways && placed ? (
+            <Person3D key={`${c.id ?? c.role}-${c.position}-${i}`} spec={c} state={actorStates[i]!} actorId={actorKey(c, i)} index={i} placed={placed} track={ways[i]!} cast={characters} era={scene3d.era}
+              frame={worldFrame} durationFrames={durationFrames} fps={fps} settings={renderStyle.people} opacity={emergeOpacity} volley={archerVolleys(scene3d, actorStates[i]!.x, actorStates[i]!.z).length > 0}
+              saddle={riderGait && actorStates[i]!.y + saddleTop(riderGait.horseScale, riderGait.gait.bounceY)} />
+          ) : (
             <Character2D3D
               {...(handover ? { handover } : {})}
               actorId={actorKey(c, i)}
@@ -624,24 +647,17 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
               } : {})}
             />
           );
-          const shownNode = c.emerge ? <EmergeGroup opacity={emergeOpacity}>{rawCharNode}</EmergeGroup> : rawCharNode;
+          const shownNode = c.emerge && !people ? <EmergeGroup opacity={emergeOpacity}>{rawCharNode}</EmergeGroup> : rawCharNode;
           // Shrinks toward the feet, so the character sinks into whatever they are standing on.
-          const { x: atX, z: atZ } = actorStates[i];
-          const atY = actorStates[i].y + (c.y ?? 0); // the drawn feet height
+          const { x: atX, z: atZ } = placed?.[i] ?? actorStates[i];
+          const atY = placed?.[i]?.y ?? actorStates[i].y + (c.y ?? 0); // the drawn feet height
           const charNode = vanish < 1 ? (
             <group key={`vanish-${i}`} position={[atX, atY, atZ]} scale={vanish}>
               <group position={[-atX, -atY, -atZ]}>{shownNode}</group>
             </group>
           ) : shownNode;
-          if (c.mount) {
-            const horseScale = (c.mount.scale ?? 1) * ANIMAL_PRESETS.horse.defaultScale;
-            const phaseOffset = (i + 1) * 1.37 + (c.id ? c.id.charCodeAt(0) * 0.13 : 0);
-            const isGalloping =
-              actorStates[i].moveMode === "sprint" ||
-              actorStates[i].action === "cavalry_charge" ||
-              actorStates[i].action === "charge";
-            const gaitBehavior = isGalloping ? "gallop" : actorStates[i].moveMode === "walk" ? "trot" : "stand";
-            const gait = equineGaitKinematics(gaitBehavior, worldFrame / fps, phaseOffset);
+          if (c.mount && riderGait) {
+            const { horseScale, phaseOffset, isGalloping, gaitBehavior, gait } = riderGait;
             const mountFacing: -1 | 1 = facingHorizontalDir(actorStates[i].facing) === -1 ? -1 : 1;
             const mt = mountRiderTransform(horseScale, gait, mountFacing);
             const dustPulse = isGalloping ? Math.max(0, Math.sin((worldFrame / fps) * 10.5 + phaseOffset)) : 0;
@@ -674,7 +690,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
                     }
                   />
                 </group>
-                <group position={[0, mt.riderOffsetY, 0]}>
+                <group position={[0, people ? 0 : mt.riderOffsetY, 0]}>
                   {charNode}
                 </group>
                 {dustPulse > 0.35 && (
@@ -706,7 +722,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
                   <meshBasicMaterial color="#C8B8A2" transparent opacity={(1 - sprintDust) * 0.5} depthWrite={false} />
                 </mesh>
               )}
-              {!isLyingAction(actorStates[i].action) && (
+              {!people && !isLyingAction(actorStates[i].action) && (
                 <ContactShadow width={1.05} depth={0.68} position={[actorStates[i].x, 0.006, actorStates[i].z]} opacity={0.36 * emergeOpacity} />
               )}
             </group>

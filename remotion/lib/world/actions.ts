@@ -6,7 +6,7 @@ export const ARRIVALS = ["drop", "crane-in", "stack", "pour"] as const;
 export const FAILURES = ["bend", "crack", "collapse", "wash-away"] as const;
 export const WORLD_ACTIONS = [
   ...ARRIVALS, "dig", "scour", "fill", "water", "pump-out", ...FAILURES,
-  "slice", "close-slice", "arrow", "gauge", "daylight", "rain", "lift", "wave", "shake", "cross", "work", "remove",
+  "slice", "close-slice", "arrow", "gauge", "daylight", "rain", "lift", "wave", "shake", "cross", "work", "react", "remove",
 ] as const;
 export type WorldAction = (typeof WORLD_ACTIONS)[number];
 
@@ -15,8 +15,12 @@ export type Job = (typeof JOBS)[number];
 /** Jobs done at a spot. */
 export const JOBS_AT: ReadonlySet<Job> = new Set<Job>(["dig", "hammer", "point"]);
 
+/** What a person can feel about something that happens; each has a movement of its own. */
+export const FEELINGS = ["shocked", "scared", "surprised", "worried", "sad", "angry", "curious", "thinking", "happy", "excited"] as const;
+export type Feeling = (typeof FEELINGS)[number];
+
 /** Actions done to a named thing. */
-export const ON_A_THING: ReadonlySet<WorldAction> = new Set<WorldAction>([...ARRIVALS, "pump-out", ...FAILURES, "cross", "work", "remove"]);
+export const ON_A_THING: ReadonlySet<WorldAction> = new Set<WorldAction>([...ARRIVALS, "pump-out", ...FAILURES, "cross", "work", "react", "remove"]);
 /** Actions done at a spot. */
 export const AT_A_SPOT: ReadonlySet<WorldAction> = new Set<WorldAction>(["dig", "scour", "fill", "arrow", "gauge", "lift", "wave"]);
 

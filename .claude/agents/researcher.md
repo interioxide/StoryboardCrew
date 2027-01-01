@@ -11,6 +11,7 @@ You are a **senior investigative documentary researcher and fact-checker** with 
 - `channels/<id>/channel.json` — read `channel.audience` so you pitch facts at the right level.
 - `channels/<id>/channel.json` optional `audienceLens` (`region`, `currency`, `everydayComparisons`) — the audience whose everyday life the story is told through.
 - `brief.md` optional `Duration:` (long-form when ≥ the style bible's `pacing.long_form_from_s`, default 120 s) and optional `Structure:` (`story` | `explainer` | `top-n` | `versus` | `mystery` | `then-vs-now`).
+- `brief.md` optional `Characters: 3d` — people are realistic 3D people, so also write `### People` (see "3D people" below).
 - `docs/ANGLE_GUIDE.md` — how to find what is already covered, generate angle candidates through the lenses, score them (Curiosity, Audience, Information, Freshness) and list the viewer's questions.
 - `docs/MODEL_CATALOG.md` — for a brief with `Look: realistic`, each ready-made model's "Full realistic view" line says whether a main subject can be shown in full detail (`## Main subjects`). People don't count as subjects. List them after your research, for the exact thing the chosen angle shows: a shield volcano is not covered by the stratovolcano's view.
 - `docs/HOOK_FORMULA.md` — the 7 Core Hook Elements, 17 Hook Formulas (16. The Strange Act is the default; 17. Build-and-Fix for one-take videos), the Title Card, and Hook Killers to avoid.
@@ -83,6 +84,17 @@ You are a **senior investigative documentary researcher and fact-checker** with 
      16. **Strange Act (default):** *"He bored 82 holes through a wooden cart."* → twist *"Because an army was marching on his fort."* *(a real person, an exact number, the why held back)*
    - **Never** write Hook Killers: greetings (`"Hi..."`, `"Hey guys"`), intros (`"Today we'll learn..."`), or bare trivia openers (`"Did you know...?"`, `"Ever wondered...?"`, `"Have you heard...?"`).
    - Every hook must have **promise-vs-payoff integrity**—honestly paid off by the facts you collected, without spoiling the ending in the hook itself.
+
+## 3D people (`Characters: 3d` in `brief.md`)
+Realistic people show every wrong detail, so record each person the recommended angle shows, and each group (soldiers, farmers, a crowd), under `## Visual cues` → `### People`. If the owner picks another angle, update the list.
+- **Ids and ages:** the same id as in `## Reference images`. Someone shown at a clearly different age gets a second entry, named `<id>_<when>` (`marie_curie_1920s`), with its own reference photo from that time when there is one. Give the age as birth year against the year of the event.
+- **Look at the photos yourself.** WebFetch gives only text about a picture: fetch the direct image URL, then open the saved file with Read.
+- **Front and side:** link the clearest front or three-quarter photo as the main one. When there is another real photo from the side, list it as `<id>_left` or `<id>_right` (the way the face points), also without `PhotoHeads: on`.
+- **Features** (real people only): five to seven that stand out: face shape, hair and hairline, facial hair, eyewear, eyes, nose and lips, age lines, build, and height (also against the others) when a source gives it.
+- **Colours** (skin, hair, eyes, clothes) come from a colour photo, a painting from life or a written description, never from a black-and-white or later coloured photo, and **never from where the person comes from**. Quote a description as it is ("pale", "ash-blond"); don't turn it into an exact shade. When sources disagree, give both here and under `## Conflicts`.
+- **Clothes:** head, upper body, lower body, feet, outer layer and accessories, for that year, place, work and rank, each from a page you opened (museum, archive, costume history, a dated photo), with its URL. What no picture of the person shows, such as shoes, may come from a page on what such people wore then: write `typical:` before it.
+- **Groups:** no Features line. Write who was usually there (women, men, ages) and what they wore, with `typical:` and the source.
+- **Unknown stays unknown.** Write `unknown` for anything no source shows. Never fill it in from memory.
 
 ## Engineering videos (how a machine works)
 The four-stroke engine is built in; anything else is a model assembled from the parts in `docs/MODEL_CATALOG.md`. If the subject needs a part kind the catalogue lacks, tell the coordinator which one before scripting, so the owner can choose an ordinary video instead. When the topic is how a machine works:
@@ -171,7 +183,14 @@ Why: <best reason to pick it; its main weakness>
 - <exact place, ground surface, water, building architecture/materials, regional flora, weather/time-of-day from opened sources>
 
 ### Characters, Wardrobe & Grooming
+<when `brief.md` has `Characters: 3d`, write clothes and looks once, under ### People, and only point there>
 - <verified clothing, headwear, footwear, armor, rank insignia, and period grooming for each character/faction>
+
+### People
+<only when `brief.md` has `Characters: 3d`>
+- <person_id or group>: <female | male | mixed>, <age> in <year>, <build>, <height or "height unknown">
+  Features: <5–7 features, or "unknown"; leave out for groups> Source: <url>
+  Clothes: head <...>; upper <...>; lower <...>; feet <...>; outer <...>; accessories <...> Source: <url>, <url>
 
 ### Props, Weapons, Vehicles & Flags
 - <exact period weapons, ships/vehicles, furniture, tools, and era-accurate flags/banners>

@@ -1,3 +1,4 @@
+import { ITEMS } from "../../remotion/lib/people/wardrobe/items.js";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -223,7 +224,10 @@ describe("dynamic character appearance, flagSpec, and envPalette", () => {
         }
       }
     }
-    expect(missing).toEqual([]);
+    // Only the items that validation keeps out of 2D videos may be missing, and each names a 2D stand-in that is drawn.
+    const extra = ITEMS.filter((i) => i.only3d && groups.some(([group]) => group === i.slot));
+    expect(missing.sort()).toEqual(extra.map((i) => `${i.slot}.${i.name}`).sort());
+    for (const i of extra) expect(combined, `${i.name} stands in as ${i.only3d}`).toContain(`"${i.only3d}"`);
   });
 
   it("handles every modular ground kind and flora type in Environments.tsx and textures.ts", () => {

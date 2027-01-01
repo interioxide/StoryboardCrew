@@ -3,7 +3,7 @@
  * left with a flat cartoon surface. People stay illustrated, and materials that already draw themselves are left alone.
  */
 import { useLayoutEffect } from "react";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { dressMaterial } from "./dress";
 
@@ -19,5 +19,7 @@ const dress = (o: THREE.Object3D, clean: boolean, rich: boolean) => {
 export const RealisticEverything: React.FC<{ clean?: boolean; rich?: boolean }> = ({ clean = false, rich = false }) => {
   const scene = useThree(s => s.scene);
   useLayoutEffect(() => dress(scene, clean, rich));
+  // Things that arrive late, such as a crowd once its people are loaded, are dressed before they are first drawn.
+  useFrame(() => dress(scene, clean, rich));
   return null;
 };

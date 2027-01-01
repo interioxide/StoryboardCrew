@@ -7,6 +7,7 @@
     "doc": "docs"
   },
   "scripts": {
+    "item-table": "tsx src/cli/item-table.ts",
     "test": "vitest run",
     "validate": "tsx src/cli/validate.ts",
     "format-script": "tsx src/cli/format-script.ts",
@@ -34,6 +35,7 @@
     "style-toc": "tsx src/cli/style-toc.ts",
     "fetch-models": "tsx src/cli/fetch-models.ts",
     "fetch-map-data": "tsx src/cli/fetch-map-data.ts",
+    "build-people": "tsx src/cli/build-people.ts",
     "sync-agents": "tsx src/cli/sync-agents.ts",
     "openspec": "OPENSPEC_TELEMETRY=0 openspec"
   },

@@ -5,6 +5,7 @@
  */
 import { HIT_AT, isArrival } from "./actions.ts";
 import { isPerson, poseOf, startJob, walk } from "./people.ts";
+import { pausesOf, startReaction } from "./react.ts";
 import type { LandPlace } from "./land.ts";
 import { groundAt, PILE, smooth, usualWater } from "./terrain.ts";
 import { bodyOf, surfaceAt, waveNow } from "./waves.ts";
@@ -125,7 +126,7 @@ function fallen(plan: WorldPlan, s: WorldState, t: ThingState, piece: Piece, i: 
 }
 
 function start(t: ThingPlan): ThingState {
-  return { id: t.id, kind: t.kind, size: t.size, at: t.from ?? t.at, built: 1, scale: t.standing ? 1 : 0, bend: 0, crack: 0, travelled: 0, facing: 0, hanging: false, ...(t.wear ? { wear: t.wear } : {}) };
+  return { id: t.id, kind: t.kind, size: t.size, at: t.from ?? t.at, built: 1, scale: t.standing ? 1 : 0, bend: 0, crack: 0, travelled: 0, facing: 0, hanging: false, ...(t.wear ? { wear: t.wear } : {}), ...(t.person ? { person: t.person } : {}) };
 }
 
 function arrive(t: ThingState, home: P3, e: PlannedEvent, p: number): void {
@@ -285,7 +286,8 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
       if (e.over) t!.rides = e.over;
       break;
     }
-    case "work": startJob(t!, e, (frame - e.from) / plan.fps, plan.fps); break;
+    case "work": startJob(t!, e, (frame - e.from) / plan.fps, plan.fps, pausesOf(plan.events, e, plan.fps)); break;
+    case "react": startReaction(t!, e, (frame - e.from) / plan.fps, plan.fps, noticed(plan, e), plan.events.some(o => o.do === "work" && o.thing === e.thing && o.from <= e.from && e.from < o.to)); break;
     case "remove": refill(s, t!.id, k); t!.scale *= 1 - k; break;
     case "slice": s.slice = mix(s.slice, 1, k); break;
     case "close-slice": s.slice = mix(s.slice, 0, k); break;
@@ -328,6 +330,17 @@ function puffs(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number): void
   s.puffs.push({ kind: wet ? "splash" : "dust", at: [t.at[0], wet ? level : Math.max(t.at[1], groundAt(plan.place, s.pits, t.at[0], t.at[2])), t.at[2]], size: Math.min(6, Math.max(...t.size) / 2), p: (p - HIT_AT) / (1 - HIT_AT) });
 }
 
+const spots = new WeakMap<PlannedEvent, P3>();
+/** Where the thing a `react` is about was when it began, so that feet are not set by something that moves on. */
+function noticed(plan: WorldPlan, e: PlannedEvent): P3 {
+  let at = spots.get(e);
+  if (!at) {
+    const t = e.toward ? worldAt(plan, e.from - 1).things.find(x => x.id === e.toward) ?? plan.things.find(x => x.id === e.toward)! : undefined;
+    spots.set(e, (at = t ? [t.at[0], t.at[1] + t.size[1] / 2, t.at[2]] : e.at!));
+  }
+  return at;
+}
+
 /** The world on one frame of the video. */
 export function worldAt(plan: WorldPlan, frame: number): WorldState {
   const s: WorldState = {
@@ -346,6 +359,11 @@ export function worldAt(plan: WorldPlan, frame: number): WorldState {
   for (const t of s.things)
     if (t.rides) t.at = [t.at[0], footing(plan, s, t.rides, t.at[0], t.at[2], false, isPerson(t)), t.at[2]];
   for (const t of s.things) if (t.kind === "boat" && !t.pieces && !t.hanging) float(plan, s, t);
+  // They go on looking at it while it moves.
+  for (const t of s.things) if (t.reacts) {
+    const about = plan.events.filter(e => e.do === "react" && e.thing === t.id && e.from <= frame).sort((a, b) => a.from - b.from);
+    t.reacts = t.reacts.map((r, i) => { const x = s.things.find(o => o.id === about[i]?.toward), p = x?.pieces; return !x ? r : { ...r, at: p?.length ? [0, 1, 2].map(k => p.reduce((sum, q) => sum + q.at[k]!, 0) / p.length) as unknown as P3 : [x.at[0], x.at[1] + x.size[1] / 2, x.at[2]] }; });
+  }
   for (const t of s.things) if (isPerson(t) && !t.pieces) t.posed = poseOf(t, (x, z) => tread(plan, s, t.rides ?? [], x, z));
   for (const t of s.things) if (t.scale <= 0 && t.travelled > 0) s.left[t.id] = t.at;
   s.things = s.things.filter(t => t.scale > 0);

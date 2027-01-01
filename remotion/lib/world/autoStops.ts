@@ -32,6 +32,7 @@ function wanted(e: PlannedEvent): Wanted[] {
     case "slice": return [stop(e.from, "slice", "site", "shows below the ground")];
     case "close-slice": return [stop(e.to, "result", "site", "back outside")];
     case "daylight": return [];
+    case "react": return [stop(e.from, "detail", e.thing!, `${e.thing} reacts`)];
     case "rain":
     case "water": return [stop(e.from, "act", "river", "the river changes"), stop(e.to, "result", "river", "what the river has become")];
     case "arrow":

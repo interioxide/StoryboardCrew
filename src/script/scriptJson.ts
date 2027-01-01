@@ -1,3 +1,4 @@
+import { CHEEKS, FACE_SHAPES, HERITAGES, JAWS, LIPS } from "../../remotion/lib/people/settings.js";
 import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import { PIER_ITEMS, PIER_SPOTS } from "../../remotion/lib/model/pierSection.js";
 import { VOLCANO_EVENTS, VOLCANO_PLACES } from "../../remotion/lib/model/volcanoSection.js";
@@ -9,6 +10,7 @@ import type { Model } from "./modelFile.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import type { EngineeringMaterial } from "../../remotion/lib/engineering/parts.js";
 import { FINISHES } from "../../remotion/lib/finish.js";
+import { CHARACTER_STYLES } from "../../remotion/lib/people/settings.js";
 import { z } from "zod";
 import { closestObjectNames, HOUSE_STYLES, SET_PIECE_OBJECTS, SET_PIECE_OBJECT_NAMES, type SetPieceObjectName } from "./setPieceObjects.js";
 import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
@@ -171,6 +173,7 @@ export const CharacterAccessorySchema = z.object({
     "necklace", "pendant", "rosary", "medallion", "earrings", "scarf",
     "brooch", "badge", "epaulettes", "wristband", "gloves", "belt-pouch", "satchel",
     "face-mask", "blindfold",
+    "stethoscope", "tool-belt", "backpack", "handbag",
   ]),
   color: hexColor.optional(),
   accentColor: hexColor.optional(),
@@ -267,6 +270,8 @@ export const CharacterAppearanceSchema = z.object({
       "long-layered", "half-up", "pixie", "side-braid",
       "pompadour", "side-part", "buzz", "afro",
       "side-swept", "curtains",
+      /** Pinned up softly, with curls that come loose, as around 1900. 2D people wear a plain bun. */
+      "loose-bun",
     ]),
     color: hexColor.optional(),
     length: z.number().min(0.5).max(1.8).optional(),
@@ -277,6 +282,8 @@ export const CharacterAppearanceSchema = z.object({
       "crown", "tiara", "mitre", "hood", "tricorne", "top-hat", "beret", "cap",
       "helmet", "chinese-general-helmet", "wide-brim", "gat", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
       "headscarf", "hijab", "santa-hat",
+      /** From here on for 3D people only, here and in the slots below (`remotion/lib/people/wardrobe/items.ts`). */
+      "hard-hat", "police-cap", "surgical-cap",
     ]),
     color: hexColor.optional(),
     trimColor: hexColor.optional(),
@@ -289,11 +296,20 @@ export const CharacterAppearanceSchema = z.object({
     facialHair: z.enum(["none", "mustache", "drooping-mustache", "beard", "goatee", "full-beard", "long-beard", "stubble"]).optional(),
     facialHairColor: hexColor.optional(),
     eyeShape: z.enum(["round", "almond", "hooded", "wide"]).optional(),
+    /** Iris colour of 3D people; left out, it suits their heritage. */
+    eyeColor: hexColor.optional(),
     noseShape: z.enum(["straight", "button", "aquiline", "broad"]).optional(),
     eyelashes: z.boolean().optional(),
     lipColor: hexColor.optional(),
     brows: z.enum(["normal", "thick", "arched", "stern"]).optional(),
     ageLines: z.enum(["none", "light", "deep"]).optional(),
+    /** The next five shape 3D people only. Skin tone is set apart and never follows from `heritage`. */
+    faceShape: z.enum(FACE_SHAPES).optional(),
+    jaw: z.enum(JAWS).optional(),
+    lips: z.enum(LIPS).optional(),
+    cheeks: z.enum(CHEEKS).optional(),
+    /** The region whose faces this one starts from; unset = suits the other people and the channel. */
+    heritage: z.enum(HERITAGES).optional(),
     eyewear: z.enum(["none", "round", "square", "monocle", "sunglasses", "cyber-visor"]).optional(),
   }).optional(),
   upperClothing: z.object({
@@ -301,6 +317,7 @@ export const CharacterAppearanceSchema = z.object({
       "tunic", "cuirass", "chinese-general-armor", "samurai-do", "kimono", "hanfu", "doublet", "robe", "baro", "coat",
       "shirt", "vest", "toga", "uniform-jacket", "hoodie", "blazer", "spacesuit", "exo-suit",
       "blouse", "dress", "filipiniana",
+      "t-shirt", "polo-shirt", "scrubs", "lab-coat",
     ]),
     color: hexColor,
     secondaryColor: hexColor.optional(),
@@ -314,7 +331,7 @@ export const CharacterAppearanceSchema = z.object({
   lowerClothing: z.object({
     style: z.enum([
       "trousers", "breeches", "hakama", "bahag", "robe-skirt", "sarong", "skirt", "shorts",
-      "armor-tassets", "leggings", "exo-greaves",
+      "armor-tassets", "leggings", "exo-greaves", "jeans",
     ]),
     color: hexColor,
     trimColor: hexColor.optional(),
@@ -325,7 +342,7 @@ export const CharacterAppearanceSchema = z.object({
     trimColor: hexColor.optional(),
   }).optional(),
   outerwear: z.object({
-    style: z.enum(["none", "cape", "sash", "shoulder-mantle", "bandolier", "apron", "pauldron"]),
+    style: z.enum(["none", "cape", "sash", "shoulder-mantle", "bandolier", "apron", "pauldron", "safety-vest"]),
     color: hexColor,
     trimColor: hexColor.optional(),
   }).optional(),
@@ -341,6 +358,7 @@ export const CharacterAppearanceSchema = z.object({
       "violin", "drum", "lute", "guitar", "flute", "trumpet", "tambourine",
       /** A glass Coca-Cola bottle with the real wordmark on its label. */
       "cola-bottle",
+      "bolo", "sickle", "hammer", "wrench", "clipboard",
     ]),
     color: hexColor.optional(),
     accentColor: hexColor.optional(),
@@ -403,6 +421,8 @@ export const CharacterSpecSchema = z.object({
   id: z.string().min(1).max(32).optional(),
   role: z.enum(["founder", "executive", "worker", "scientist", "soldier", "leader", "citizen", "narrator"]),
   label: z.string().max(28).optional(),
+  /** Shapes the body and face of a 3D person. 2D people do not use it. */
+  gender: z.enum(["female", "male"]).optional(),
   expression: ActorExpressionSchema.default("neutral"),
   action: ActorActionSchema.default("standing"),
   /** Optional composable gesture overlay layered onto standing, seated, or walking postures. */
@@ -441,6 +461,10 @@ export const CharacterSpecSchema = z.object({
   faction: z.enum(["ally", "enemy"]).optional(),
   /** Carry on as this character (same `id`) ended the previous scene: acting, clothes and held items, plus place and movement between 3D scenes. */
   continues: z.boolean().optional(),
+  /** People with the same name here are dressed alike on purpose (a guard, a school, a crew). Only checked, never drawn. */
+  uniform: z.string().min(1).max(40).optional(),
+  /** Why this person looks different from here on ("ten years later", "dressed for the wedding"). Only checked, never drawn. */
+  newLook: z.string().min(3).max(120).optional(),
   /** false = don't react by themselves when another character punches, hugs or greets them. */
   react: z.boolean().optional(),
   /** Optional 3D movement waypoints across the scene. */
@@ -484,6 +508,14 @@ export const CharacterSpecSchema = z.object({
   motionSegments: z.array(MotionSegmentSchema).max(8).optional(),
   /** Optional timed hand reaches solved with 2-bone IK, up to 6. */
   handTargets: z.array(HandTargetSchema).max(6).optional(),
+  /** 3D people: this hand turns that page, finger and thumb on its edge until it lies down. Beats `handTargets` for that arm meanwhile. */
+  turnsPage: z.object({
+    arm: z.enum(["left", "right"]).default("right"),
+    /** Name of the custom set piece whose first part is the page: a thin box that flips half a turn round `z`, with its `pivot` on the spine. */
+    piece: z.string().min(1),
+    /** Worked out by the plan from that set piece; never written in a script. */
+    page: z.object({ hinge: z.tuple([z.number(), z.number(), z.number()]), width: z.number(), depth: z.number(), rotY: z.number(), atPct: z.number(), durationPct: z.number() }).optional(),
+  }).optional(),
   /** Optional arm stroke style: one continuous curved ink line instead of a jointed elbow. */
   inkPath: InkPathSchema.optional(),
   /** Legacy field (character lip-sync is disabled project-wide). */
@@ -1196,6 +1228,7 @@ export const Vfx3dSchema = z.object({
 });
 
 export const CROWD_BEHAVIORS = ["watch", "cheer", "dance", "protest", "march", "sit", "stroll", "panic", "battle", "archery"] as const;
+export const CROWD_PEOPLE = ["mixed", "women", "men"] as const;
 export const CROWD_PROPS = ["none", "auto", "signs", "flags", "phones", "umbrellas", "torches"] as const;
 
 export const CROWD_CLOTHING_STYLES = [
@@ -1291,6 +1324,8 @@ export const CrowdSchema = z.object({
   cols: z.number().int().min(1).max(14).optional(),
   /** Gap between figures in world units (default 0.85). */
   spacing: z.number().min(0.5).max(2).optional(),
+  /** In 3D, who is in the crowd; armies are men and other crowds mixed when left out. */
+  people: z.enum(CROWD_PEOPLE).optional(),
   /** Clothing colors cycled across the crowd. */
   colors: z.array(hexColor).min(1).max(8).optional(),
   /** Crowd behavior preset ("watch" | "cheer" | "dance" | "protest" | "march" | "sit" | "stroll" | "panic"). */
@@ -2108,6 +2143,8 @@ export const ScriptJsonSchema = z.object({
   look: z.enum(LOOKS).optional(),
   /** Realistic look only: "cinematic" adds reflections, soft glow, beams of light, ground detail and a film grade. Recorded when the video is created. Missing = standard. */
   finish: z.enum(FINISHES).optional(),
+  /** Realistic look only: "3d" draws people as solid 3D figures. Recorded when the video is created. Missing = 2d. */
+  characterStyle: z.enum(CHARACTER_STYLES).optional(),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),
@@ -2129,7 +2166,7 @@ export const ScriptJsonSchema = z.object({
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
   /** One lasting 3D world behind every scene; the scenes then have no scene3d or geoMap. */
-  world: WorldSchema.optional(),
+  world: z.lazy(() => WorldSchema).optional(),
   scenes: z.array(SceneSchema).min(1),
   metadata: z.object({
     title: z.string().min(1),

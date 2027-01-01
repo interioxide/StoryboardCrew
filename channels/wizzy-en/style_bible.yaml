@@ -1,4 +1,4 @@
-# Single Source of Truth — 2D Art Direction, Motion, Captions & Audio Standards
+# Single Source of Truth — Art Direction, Motion, Captions & Audio Standards
 # Code and agents MUST read from this file instead of hardcoding colors, timings, or audio levels.
 
 canvas:
@@ -134,6 +134,7 @@ audio:
 render_flags: # CPU-only safety toggles
   look: realistic # look given to new videos: "realistic" or "illustrated"; each video keeps the one it was made with
   finish: cinematic # finish given to new realistic videos: "cinematic" (glow, beams, mirrors, ground detail, film grade; settings in `finish_3d`) or "standard"; each video keeps the one it was made with
+  characters: 3d # people in new realistic videos: "3d" or "2d" (3D settings in `people_3d`); each video keeps the one it was made with
   film_grain_overlay: true
   grain_opacity: 0.035 # 3-5% subtle paper/film grain
   motion_blur_whip: true
@@ -286,6 +287,7 @@ world: # living worlds: one 3D place for the whole video (script.json "world")
     shake: 2.5
     cross: 3
     work: 3
+    react: 2.4
     remove: 0.8
   views: # degrees round and above; room = space around the subject; most_m and least_m limit half the width shown
     act: { azimuth: 20, elevation: 12, room: 1.25, most_m: 5, least_m: 2.4 }

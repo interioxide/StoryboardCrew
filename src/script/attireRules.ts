@@ -1,3 +1,4 @@
+import { placesIn } from "../../remotion/lib/people/wardrobe/places.js";
 import type { ScriptJson } from "./scriptJson.js";
 
 const PRE_MODERN_ERAS = new Set(["ancient", "medieval", "renaissance", "early-modern"]);
@@ -42,20 +43,8 @@ export function checkHistoricalAttire(
   const errs: string[] = [];
   if (!era || !PRE_MODERN_ERAS.has(era)) return errs;
 
-  const isKorea = /\b(joseon|goryeo|korea|korean|yi sun|hanyang)\b/i.test(contextText);
-  const isChina = /\b(china|chinese|han dynasty|three kingdoms|tang|song dynasty|ming|qing|beijing|chang'an)\b/i.test(contextText);
-  const isJapan = /\b(japan|japanese|samurai|shogun|sengoku|edo|kyoto|osaka|tokugawa)\b/i.test(contextText);
-  const isMongol = /\b(mongol|mongolia|genghis|kublai|yuan dynasty|steppe)\b/i.test(contextText);
-  const isPreColonialPh = /\b(philippines|filipino|tagalog|visaya|lapulapu|tondo|mactan|rajah)\b/i.test(contextText);
-  const isSeAsia = /\b(khmer|angkor|majapahit|java|javanese|ayutthaya|siam|siamese|dai viet|vietnam|vietnamese|champa)\b/i.test(contextText);
-  const isSouthAsia = /\b(india|indian|mughal|maurya|gupta|delhi sultanate|maratha|rajput|akbar|ashoka)\b/i.test(contextText);
-  const isMiddleEast = /\b(ottoman|caliphate|baghdad|constantinople|istanbul|persia|persian|safavid|abbasid|umayyad|arab|arabia|mamluk|saladin|sultan)\b/i.test(contextText);
-  const isAncientMed = /\b(ancient egypt|egyptian|pharaoh|cleopatra|ancient greece|greek|sparta|athens|alexander|ancient rome|roman|caesar|augustus|gladiator|carthage)\b/i.test(contextText);
-  const isEurope = /\b(europe|european|viking|norse|medieval|renaissance|england|english|tudor|france|french|spain|spanish|portugal|portuguese|italy|italian|venice|florence|germany|german|papal|holy roman|byzantine|knight|crusade)\b/i.test(contextText);
-  const isAfrica = /\b(mali empire|mansa musa|songhai|timbuktu|zulu|shaka|ethiopia|aksum|benin kingdom|kongo|ashanti|nubia|kush)\b/i.test(contextText);
-  const isAmericas = /\b(aztec|tenochtitlan|maya|mayan|inca|incan|tawantinsuyu|cusco|machu picchu|montezuma|mesoamerica)\b/i.test(contextText);
-  const isOceania = /\b(polynesia|polynesian|hawaii|hawaiian|samoa|samoan|tonga|tongan|maori|aotearoa|tahiti)\b/i.test(contextText);
 
+  const at = new Set(placesIn(contextText)), [isKorea, isChina, isJapan, isMongol, isPreColonialPh, isSeAsia, isSouthAsia, isMiddleEast, isAncientMed, isEurope, isAfrica, isAmericas, isOceania] = (["korea", "china", "japan", "mongolia", "philippines", "southeast-asia", "south-asia", "middle-east", "mediterranean", "europe", "africa", "americas", "oceania"] as const).map(p => at.has(p)) as [boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean];
   const hasEastAsia = isKorea || isChina || isJapan || isMongol;
   const hasSeAsia = isPreColonialPh || isSeAsia;
 

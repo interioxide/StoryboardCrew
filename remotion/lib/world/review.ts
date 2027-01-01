@@ -20,7 +20,7 @@ export function reviewShots(plan: WorldPlan): ReviewShot[] {
       { frame: Math.round(e.from + (e.to - e.from) * BREAKING_AT), scene: e.scene, shows: `${e.do} ${e.thing} (starting)` },
       { frame: atWorst(e), scene: e.scene, shows: `${e.do} ${e.thing}` },
     ]),
-    ...plan.events.filter(e => e.do === "work").map(e => ({ frame: Math.round((e.from + e.to) / 2), scene: e.scene, shows: `${e.thing} at work` })),
+    ...plan.events.filter(e => e.do === "work" || e.do === "react").map(e => ({ frame: Math.round((e.from + e.to) / 2), scene: e.scene, shows: e.do === "react" ? `${e.thing} reacts: ${e.expression}` : `${e.thing} at work` })),
   ].map(s => ({ ...s, frame: Math.min(end, Math.max(0, s.frame)) })).sort((a, b) => a.frame - b.frame);
   const out: ReviewShot[] = [];
   for (const s of shots) {

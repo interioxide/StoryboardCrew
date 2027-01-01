@@ -123,3 +123,38 @@ test("every sentence needs something happening", () => {
   expect(warn(say("five six. Seven eight nine ten eleven."))).toMatch(/scene s2: nothing in the world changes during "Seven eight nine ten eleven\."/);
   expect(warn(say("five six. Seven eight nine ten eleven."))).not.toMatch(/during "five six/);
 });
+
+/** A world with 3D people: ana, at work, reacts to the log. */
+const reacting = (change: (react: any, j: any) => void = () => {}, before: any[] = []) => (j: any) => {
+  j.characterStyle = "3d"; j.look = "realistic";
+  j.scenes[1].narration = Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ");
+  const react = { scene: "s2", atWord: 2, do: "react", thing: "ana", toward: "truck", expression: "shocked", seconds: 1.5 };
+  ana(before)(j);
+  change(react, j);
+  j.world.events.push(react);
+};
+test("3D people may react, standing or at work", () => {
+  expect(check(reacting())).toBe("");
+  expect(check(reacting(() => {}, [{ scene: "s2", atWord: 0, do: "work", job: "dig", at: [-19, 0, 5], seconds: 6 }]))).toBe("");
+});
+test.each([
+  ["a thing that is not there", (r: any) => { r.toward = "bridge"; }, [], /no "bridge" to react to/],
+  ["themselves", (r: any) => { r.toward = "ana"; }, [], /cannot react to themselves/],
+  ["a truck that reacts", (r: any) => { r.thing = "truck"; r.toward = "log"; }, [], /only a person can react/],
+  ["2D people", (_: any, j: any) => { j.characterStyle = "2d"; }, [], /only 3D characters can react/],
+  ["too short", (r: any) => { r.seconds = 0.5; }, [], /at least 1.2 s/],
+  ["someone walking", () => {}, [{ scene: "s2", atWord: 0, do: "cross", end: [-15, 0, 5], seconds: 5 }], /walking then/],
+  ["someone already reacting", () => {}, [{ scene: "s2", atWord: 1, do: "react", toward: "truck", expression: "sad", seconds: 3 }], /already reacting/],
+  ["a job that ends with it", () => {}, [{ scene: "s2", atWord: 0, do: "work", job: "dig", at: [-19, 0, 5], seconds: 2.4 }], /must go on for at least/],
+])("reacting: %s", (_, change, before, said) => expect(check(reacting(change as any, before))).toMatch(said));
+test("gender and looks need 3D characters", () => {
+  const set = (style: string | undefined) => check(j => { if (style) j.characterStyle = style; j.look = "realistic"; ana([])(j); j.world.things.at(-1).gender = "female"; });
+  expect(set("3d")).toBe("");
+  expect(set(undefined)).toMatch(/3d/i);
+});
+test("the documented world with 3D people validates", () => {
+  const doc = [...readFileSync("docs/SCRIPT_SYNTAX.md", "utf8").matchAll(/```json\n([\s\S]*?)```/g)].map(m => m[1]!).find(t => t.includes('"react"'))!, j = base(), { characterStyle, world } = JSON.parse(doc);
+  Object.assign(j, { characterStyle, look: "realistic", world: { ...world, place: j.world.place, stops: [] }, scenes: [scene("s1", Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ")), j.scenes[1]] });
+  expect(worldErrors(parseScript(j), DEFAULT_STYLE_BIBLE)).toEqual([]);
+});
+test.each(["world-crew", "world-react", "living-world-crew"])("fixture %s validates", name => expect(worldErrors(parseScript(JSON.parse(readFileSync(`tests/fixtures/${name}/script.json`, "utf8"))), DEFAULT_STYLE_BIBLE)).toEqual([]));

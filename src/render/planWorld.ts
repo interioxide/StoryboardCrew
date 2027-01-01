@@ -24,6 +24,7 @@ export function planWorld(world: WorldSpec, scenes: readonly WorldScene[], style
   });
   const written = world.stops.map(({ atWord, side, ...s }, i): PlannedStop =>
     ({ ...s, frame: frameOf(s.scene, atWord), side: side ? (side === "left" ? -1 : 1) : i % 2 ? -1 : 1 }));
-  const plan: Omit<WorldPlan, "stops"> = { place: world.place, things: world.things, events, fps, durationFrames, style, draft: world.draft ?? false };
+  const things = world.things.map(({ gender: _g, age: _a, build: _b, appearance: _p, ...t }) => t);
+  const plan: Omit<WorldPlan, "stops"> = { place: world.place, things, events, fps, durationFrames, style, draft: world.draft ?? false };
   return { ...plan, stops: autoStops(plan, written) };
 }

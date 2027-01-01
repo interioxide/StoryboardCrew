@@ -27,6 +27,10 @@ import { sfxForCameraMove } from "./sfx.js";
 import { injectAutoObjectZoom } from "./autoObjectZoom.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
+import { turningPage } from "../script/turningPage.js";
+import { dressCast, storyPlaces } from "../people/dressCast.js";
+import { crewOf, storyYear } from "../people/crew.js";
+import { yearToEra } from "../script/era.js";
 import { captionPageWords, paginate } from "./captions.js";
 import { creditFor, showsData } from "./sources.js";
 import { NarrationTooLongError } from "./errors.js";
@@ -210,6 +214,15 @@ export function writeHeldDocument<T extends Scene3dSpec | undefined>(scene3d: T,
   const item = holder?.appearance?.weaponOrProp;
   if (!holder || (holder.prop !== "document" && holder.prop !== "scroll") || (item && item.style !== "none")) return scene3d;
   return { ...scene3d, docReveal: { ...doc, lines: doc.lines.map(({ atPct: _at, atWord: _word, ...l }) => l) } };
+}
+
+/** Tells each hand that turns a page where that page is and when it turns. */
+export function findTurningPages(characters: CharacterSpec[], scene3d: Scene3dSpec | undefined): CharacterSpec[] {
+  if (!characters.some(c => c.turnsPage)) return characters;
+  return characters.map(c => {
+    const { page: _, ...turns } = c.turnsPage ?? { page: undefined }, page = c.turnsPage && turningPage(scene3d, c.turnsPage.piece);
+    return c.turnsPage ? { ...c, turnsPage: { ...(turns as { arm: "left" | "right"; piece: string }), ...(page ? { page } : {}) } } : c;
+  });
 }
 
 /** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
@@ -427,13 +440,15 @@ export function buildPlan(
     if (!planned.machine) return planned;
     return { ...planned, machine: planMachine(planned.machine, machine.sheet, words, durationFrames, FORMAT.fps, machine.imperial, machine.notes) };
   });
-  const cast = carryOverCharacters(script.scenes.map((s, i) => {
+  const told = carryOverCharacters(script.scenes.map((s, i) => {
     const { audioSeconds, words } = sceneAudio[i]!;
     const durationFrames = frames(audioSeconds + tails[i]!);
     const characters = resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), words, durationFrames, FORMAT.fps);
     return { characters, durationSec: durationFrames / FORMAT.fps, scene3d: scenes3d[i], transition: s.transition };
   }), { ...frameFor(script.format), ...(styleBible ? { cameraStyle: cameraStyleOf(styleBible) } : {}) })
     .map((characters, i) => giveDocumentToHolder(characters, script.scenes[i]!.scene3d?.docReveal));
+  const eras = script.scenes.map(s => ({ era: s.scene3d?.era, narration: s.narration })), places = script.characterStyle === "3d" ? storyPlaces(told, eras, script.topic) : undefined;
+  const cast = places ? dressCast(told, eras, script.topic, styleBible?.people_3d.heritage ?? "varied", places) : told;
 
   const scenes: ScenePlan[] = script.scenes.map((s, i) => {
     const a = sceneAudio[i]!;
@@ -490,7 +505,8 @@ export function buildPlan(
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(hasGeoMapTiming ? { geoMapTiming } : {}),
       ...(scenes3d[i] ? { scene3d: writeHeldDocument(scenes3d[i], cast[i]!) } : {}),
-      characters: cast[i]!,
+      ...(places?.[i]?.length && scenes3d[i]?.crowd?.length ? { places: places[i]! } : {}),
+      characters: findTurningPages(cast[i]!, scenes3d[i]),
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 && !script.world ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
@@ -601,6 +617,8 @@ export function buildPlan(
       for (const c of tl.crossOuts) if (c) sfx.push({ name: "quill_scratch", frame: at(c.startF) });
       if (tl.stampF !== undefined) sfx.push({ name: "stamp_thud", frame: at(tl.stampF) });
     }
+    // A page that a hand turns rustles as it lifts.
+    for (const c of plan.characters) if (c.turnsPage?.page && s.sfx !== false) sfx.push({ name: "paper_rustle", frame: start + Math.round(c.turnsPage.page.atPct * (durationFrames - 1)) });
     // GeoMap automatic offline SFX (fly-in glide, pin pops, route draw, zone ping) unless `geoMap.sfx === false`.
     if (s.geoMap && !s.scene3d && s.geoMap.sfx !== false && geoMapTiming) {
       const hasFrom = Boolean(s.geoMap.from);
@@ -679,7 +697,9 @@ export function buildPlan(
     }
   }
 
-  const world = script.world && planWorld(script.world, scenes, (styleBible ?? DEFAULT_STYLE_BIBLE).world, FORMAT.fps);
+  const timed = script.world && planWorld(script.world, scenes, (styleBible ?? DEFAULT_STYLE_BIBLE).world, FORMAT.fps);
+  const crew = timed && script.characterStyle === "3d" && script.look === "realistic" ? crewOf(script.world!, { topic: script.topic, narration: script.scenes.map(s => s.narration).join(" ") }, timed.style.worker.colours) : undefined;
+  const world = timed && (crew ? { ...timed, era: yearToEra(storyYear(script.world!, script.topic)), things: timed.things.map(t => (t.kind === "person" ? { ...t, person: crew.get(t.id)! } : t)) } : timed);
   const eye = world && cameraPath(world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE));
   if (world && eye) {
     const quiet = new Set(script.scenes.filter(s => s.sfx === false).map(s => s.id));
@@ -697,7 +717,7 @@ export function buildPlan(
     ?? scenes.find(s => s.role === "body" && s.scene3d)
     ?? scenes.find(s => s.scene3d);
   const heroScene3d = hero3d?.scene3d
-    ? { scene3d: thumbnailEngine(hero3d.scene3d, hero3d.durationFrames / FORMAT.fps), characters: hero3d.characters, bgColor: hero3d.bgColor }
+    ? { scene3d: thumbnailEngine(hero3d.scene3d, hero3d.durationFrames / FORMAT.fps), characters: hero3d.characters, bgColor: hero3d.bgColor, ...(hero3d.places ? { places: hero3d.places } : {}) }
     : undefined;
 
   const lastScene = scenes.at(-1)!;
@@ -731,6 +751,7 @@ export function buildPlan(
     format: script.format,
     ...(script.look ? { look: script.look } : {}),
     ...(script.finish ? { finish: script.finish } : {}),
+    ...(script.characterStyle ? { characterStyle: script.characterStyle } : {}),
     layout: layoutFor(script.format, styleBible),
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),

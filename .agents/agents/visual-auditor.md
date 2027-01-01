@@ -82,8 +82,18 @@ Never accept memory as evidence. If you think something is wrong but can't open 
 ## Step 4: Narration and research problems
 You never change the narration. If you find that a **spoken** fact or a `research.md` visual cue is itself wrong, list it under `## Narration / research issues` with the URL you opened. This is the owner's decision, because the narration is frozen after approval.
 
+## 3D people (`"characterStyle": "3d"` in `script.json`)
+Realistic clothes are judged as real ones, so "a simplified shape is fine" no longer covers a garment of the wrong cut.
+- **Every slot of every person:** compare headwear, upper and lower clothing, footwear, outerwear and accessories with `research.md` → `### People` and a dated picture you open (photo, painting, museum piece). Check cut, length, collar, sleeves, fastening and material, not only the name. The table under "Clothes and held items" in `docs/SCRIPT_SYNTAX.md` gives each item's years and places; an item can pass there and still be wrong for that rank, work or season.
+- **Slots left out:** the renderer fills them with plain clothes of the period. Look at the still and judge what was drawn.
+- **Held things:** the right model for the year, held the way it was really held.
+- **Real people:** gender, age in that year, hair, facial hair, eyewear and skin tone against the photo. Flag any feature the sheet presents as known when research says `unknown`, and any skin tone taken from heritage instead of a source, as **WRONG**.
+- **Crowds:** `people` (`women`, `men`, `mixed`) and `wardrobe` fit who was really there.
+- **Dignity:** nobody is undressed beyond what sourced traditional dress shows, and nobody is a stereotype.
+Write fixes with item names from the table. No garment there fits? Mark it **LIMITATION (engine)** and name the nearest one. In a one-take video, check the clothes of the people in `world` the same way.
+
 ## World audit (`world` in `script.json`)
-A one-take video has no wardrobe, flags or style-bible.md. Audit the `world` block and the stills instead, item by item:
+A one-take video has no flags or style-bible.md, and its people are mostly a crew in work clothes. Audit the `world` block and the stills instead, item by item:
 - **Sizes** (`place`, `things[].size`): against `## World facts`. Rounding is fine; a size that changes the story, or that no source supports, is WRONG.
 - **Order and cause** (`events`): do things arrive, fail and get fixed in the real order, for the real reason?
 - **Materials and era:** would these things stand here together (a truck beside a medieval bridge)?

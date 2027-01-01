@@ -22,6 +22,9 @@ const smoothstep01 = (v: number) => {
   return x * x * (3 - 2 * x);
 };
 
+/** How far a flipping part has turned, in radians, `raw` (0..1) of the way through: a fast launch and a gentle landing. */
+export const flipAngle = (raw: number, turns: number): number => (1 - Math.pow(1 - raw, 2)) * turns * Math.PI * 2;
+
 /** Evaluates story-timed part animation (color/emissive heat shift, sliding delta, tremor vibration). */
 export function evaluateSetPiecePartAnimate(
   part: Pick<SetPiecePartSpec, "color" | "emissive" | "animate">,
@@ -87,9 +90,8 @@ export function evaluateSetPiecePartAnimate(
     const dur = an.flip.durationPct ?? 0.18;
     const raw = Math.max(0, Math.min(1, (pct - start) / Math.max(0.001, dur)));
     if (raw > 0) {
-      // Fast launch, gentle landing; the hop is a parabola so it lands back where it started.
-      const u = 1 - Math.pow(1 - raw, 2);
-      const angle = u * (an.flip.turns ?? 1) * Math.PI * 2;
+      // The hop is a parabola so it lands back where it started.
+      const angle = flipAngle(raw, an.flip.turns ?? 1);
       rot[an.flip.axis === "y" ? 1 : an.flip.axis === "z" ? 2 : 0] = angle;
       dy += 4 * (an.flip.hop ?? 0.6) * raw * (1 - raw);
     }

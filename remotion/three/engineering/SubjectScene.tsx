@@ -11,6 +11,8 @@ import { frameBox, type Vec3 } from "../../lib/engineering/lens";
 import { stageCast } from "../../lib/stageCast";
 import { DEFAULT_STYLE_BIBLE } from "../../lib/styleBible";
 import { Character2D3D } from "../Character2D3D";
+import { Person3D } from "../people/Person3D";
+import { placePeople, tracksOf } from "../../lib/people/stage";
 import type { Scene3DProps } from "../Scene3D";
 import { getSkyGradientTexture, getSurfacePbrSet, getValleyMistTexture } from "../textures";
 import { DEFAULT_RENDER_STYLE, RenderStyleProvider } from "../RenderStyleContext";
@@ -295,6 +297,8 @@ export function SubjectScene<Pose>({
   const axes = STAGE_FRAMES[stageFrame];
 
   const actors = stageCast(scene3d, characters, frame, durationFrames <= 1 ? 0 : frame / (durationFrames - 1), durationFrames, fps);
+  const people = Boolean(renderStyle?.people), ways = useMemo(() => (people ? tracksOf(scene3d, characters, durationFrames, fps) : undefined), [people, scene3d, characters, durationFrames, fps]);
+  const placed = ways && placePeople(scene3d, characters, actors, frame / Math.max(1, durationFrames));
 
   const e = subject.extents;
   const lift = subject.stageStyle === "valley" || subject.stageStyle === "section" ? 0 : (workshop ? 0 : 0.45);
@@ -527,7 +531,9 @@ export function SubjectScene<Pose>({
         {[...cuts.values()].map(c => (
           <CapFace key={c.order} cut={c} />
         ))}
-        {characters.map((c, i) => (
+        {characters.map((c, i) => renderStyle?.people && ways && placed ? (
+          <Person3D key={`${c.id ?? c.role}-${i}`} spec={c} state={actors[i]!} actorId={c.id ?? `${c.role}-${i}`} index={i} placed={placed} track={ways[i]!} cast={characters} era={scene3d.era} frame={frame} durationFrames={durationFrames} fps={fps} settings={renderStyle.people} />
+        ) : (
           <Character2D3D
             key={`${c.id ?? c.role}-${i}`}
             spec={c}

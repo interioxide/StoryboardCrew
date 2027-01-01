@@ -13,7 +13,7 @@ import { runCommand } from "../render/ffmpeg.js";
 
 const FIXTURES = ["reference-scenes", "video-ok", "video-16x9", "bench-set-pieces", "engineering-proof-9x16", "engineering-proof-16x9", "bench-engineering"];
 /** Rendered in the realistic look with the standard finish, which later finishes must leave alone. */
-const REALISTIC = ["realistic-look", "realistic-interiors", "realistic-effects", "realistic-rest", "geo-v-cutaway", "fireworks-view", "geo-r-river", "civil-gravity-dam", "living-world", "world-tsunami", "world-worker"];
+const REALISTIC = ["realistic-look", "realistic-interiors", "realistic-effects", "realistic-rest", "geo-v-cutaway", "fireworks-view", "geo-r-river", "civil-gravity-dam", "living-world", "world-tsunami", "world-worker", "people-2d"];
 const SAVED = ".cache/reference-frames";
 
 async function render(fixture: string, out: string): Promise<void> {
@@ -29,7 +29,7 @@ async function render(fixture: string, out: string): Promise<void> {
     const said: string[] = [];
     const code = await checkScenes(
       [join(dir, "script.json"), "--sheet", "--out", out],
-      { run: runCommand, log: s => said.push(s), err: s => console.error(s) },
+      { run: runCommand, softwareGl: true, log: s => said.push(s), err: s => console.error(s) },
     );
     if (code !== 0) throw new Error(`ref-frames: rendering ${fixture} failed (exit ${code})\n${said.join("\n")}`);
   } finally {

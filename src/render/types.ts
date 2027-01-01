@@ -1,3 +1,4 @@
+import type { Region as WorldRegion } from "../../remotion/lib/people/wardrobe/items.js";
 import type { WorldPlan } from "../../remotion/lib/world/types.js";
 import type { LoopCue, SoundFile } from "../../remotion/lib/world/sounds.js";
 import type { PlannedCharacter } from "../script/carryOver.js";
@@ -80,6 +81,8 @@ export type ScenePlan = {
   geoMapTiming?: PlannedGeoMapTiming;
   /** Optional Three.js 3D environment + 2D articulated characters scene. */
   scene3d?: Scene3dSpec;
+  /** Parts of the world that the story names, for the clothes of a 3D crowd. */
+  places?: WorldRegion[];
   /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D cast). */
   characters: PlannedCharacter[];
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
@@ -145,6 +148,8 @@ export type RenderPlan = {
   look?: "illustrated" | "realistic";
   /** Missing = standard. */
   finish?: "cinematic" | "standard";
+  /** How people are drawn. Missing = 2d. */
+  characterStyle?: "2d" | "3d";
   /** Per-model sizing metadata from assets/models/catalog.json for GLB props referenced in this video. */
   modelCatalog?: Record<string, { targetHeightM: number; footprint?: [number, number] }>;
   scenes: ScenePlan[];
@@ -182,7 +187,7 @@ export type RenderPlan = {
   world?: WorldPlan;
   /** The scene whose big moment the thumbnail shows. */
   worldHeroScene?: string;
-  heroScene3d?: { scene3d: Scene3dSpec; characters: PlannedCharacter[]; bgColor: string };
+  heroScene3d?: { scene3d: Scene3dSpec; characters: PlannedCharacter[]; bgColor: string; places?: WorldRegion[] };
   tightenedPercent: number;
 };
 

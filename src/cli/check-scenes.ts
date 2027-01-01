@@ -1,3 +1,4 @@
+import { stagePeople } from "../people/crowds.js";
 import { readMachineSheet } from "../script/engineeringChecks.js";
 import { readModelFile } from "../script/modelChecks.js";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -23,6 +24,8 @@ export type CheckScenesDeps = {
   log: (s: string) => void;
   err: (s: string) => void;
   /** `shots`: the moments of a living world, drawn in place of the fractions of each scene. */
+  /** Draw in software with a new browser for each still, as the saved reference frames were: slower, but the same on every run. */
+  softwareGl?: boolean;
   renderStills?: (script: ScriptJson, dir: string, stillsDir: string, fractions: number[], shots?: ReviewShot[]) => Promise<string[]>;
 };
 
@@ -48,8 +51,8 @@ function reviewPlan(script: ScriptJson, dir: string): RenderPlan {
 }
 
 /** Default Three.js / GeoMap review still renderer: bundles Remotion once and captures one still per scene per fraction. */
-async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: string, fractions: number[], shots?: ReviewShot[]): Promise<string[]> {
-  const { ensureBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
+async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: string, fractions: number[], shots?: ReviewShot[], softwareGl = false): Promise<string[]> {
+  const { ensureBrowser, openBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
   await ensureBrowser();
   const plan = reviewPlan(script, dir);
   const b = loadVideoChannel(dir);
@@ -106,15 +109,21 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     }
   }
 
+  stagePeople(plan, pubDir);
   const { serveUrl, remove } = await tempBundle({ entryPoint: "remotion/index.ts", publicDir: pubDir });
   const inputProps = plan as unknown as Record<string, unknown>;
+  // One browser for all the stills, drawing the way the render does: a new one for each loads the 3D people again and can time out.
+  const chromiumOptions = { gl: "angle" as const };
+  let browser: Awaited<ReturnType<typeof openBrowser>> | undefined;
   try {
-    const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
+    if (!softwareGl) browser = await openBrowser("chrome", { chromiumOptions });
+    const shared = { serveUrl, inputProps, ...(browser ? { chromiumOptions, puppeteerInstance: browser } : { timeoutInMilliseconds: 180_000 }) };
+    const comp = await selectComposition({ ...shared, id: "Short" });
     const outFiles: string[] = [];
     if (shots) {
       for (const [k, s] of shots.entries()) {
         const outPng = join(stillsDir, `${String(k + 1).padStart(2, "0")}_${s.scene}_${s.frame}.png`);
-        await renderStill({ composition: comp, serveUrl, frame: s.frame, output: outPng, inputProps, scale: 0.5 });
+        await renderStill({ ...shared, composition: comp, frame: s.frame, output: outPng, scale: 0.5 });
         outFiles.push(outPng);
       }
       return outFiles;
@@ -123,12 +132,13 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
       const frames = stillFrames(s, fractions);
       for (let k = 0; k < frames.length; k++) {
         const outPng = join(stillsDir, fractions.length === 1 && fractions[0] === 0.5 ? `${s.id}_mid.png` : `${s.id}_${Math.round(fractions[k]! * 100)}.png`);
-        await renderStill({ composition: comp, serveUrl, frame: frames[k]!, output: outPng, inputProps, scale: 0.5 });
+        await renderStill({ ...shared, composition: comp, frame: frames[k]!, output: outPng, scale: 0.5 });
         outFiles.push(outPng);
       }
     }
     return outFiles;
   } finally {
+    await browser?.close({ silent: true });
     remove();
   }
 }
@@ -202,7 +212,7 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
     // A world's stills are named after their frames, so those of an earlier version would stay beside the new ones.
     mkdirSync(stillsDir, { recursive: true });
     if (shots) for (const f of readdirSync(stillsDir)) if (/^\d{2,}_.+_\d+\.png$/.test(f)) rmSync(join(stillsDir, f));
-    const stills = await (deps.renderStills ?? defaultRenderStills)(script, dir, stillsDir, fractions, shots);
+    const stills = deps.renderStills ? await deps.renderStills(script, dir, stillsDir, fractions, shots) : await defaultRenderStills(script, dir, stillsDir, fractions, shots, deps.softwareGl);
     const wide = script.format === "landscape-16x9";
     const [tw, th] = wide ? [480, 270] : [270, 480];
     const cols = Math.min(shots ? 6 : 4, stills.length);

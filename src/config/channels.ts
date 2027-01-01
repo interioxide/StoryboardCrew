@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
 import { FINISHES, type VideoFinish } from "../../remotion/lib/finish.js";
+import { CHARACTER_STYLES, type CharacterStyle } from "../../remotion/lib/people/settings.js";
 import { CAMERA_STYLES, type CameraStyle } from "../../remotion/lib/world/places.js";
 import { CHANNEL_ID_RE, LOOKS, type VideoFormat, type VideoLook } from "../script/scriptJson.js";
 import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
@@ -109,6 +110,19 @@ export function readBriefFinish(briefMd: string | undefined): VideoFinish | unde
   if (raw === undefined) return undefined;
   if ((FINISHES as readonly string[]).includes(raw)) return raw as VideoFinish;
   throw new ConfigError(`brief.md: Finish: "${raw}" is not a finish (use "Finish: cinematic" or "Finish: standard")`);
+}
+
+/** The brief.md `Characters:` line, absent → undefined (a video made before the choice was recorded, drawn with 2D people). */
+export function readBriefCharacters(briefMd: string | undefined): CharacterStyle | undefined {
+  const raw = briefMd?.match(/^[*_]*Characters\b[*_]*:[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (raw === undefined) return undefined;
+  if ((CHARACTER_STYLES as readonly string[]).includes(raw)) return raw as CharacterStyle;
+  throw new ConfigError(`brief.md: Characters: "${raw}" is not a character style (use "Characters: 3d" or "Characters: 2d")`);
+}
+
+export function briefCharacters(videoDir: string): CharacterStyle | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefCharacters(readFileSync(p, "utf8")) : undefined;
 }
 
 export function briefFinish(videoDir: string): VideoFinish | undefined {

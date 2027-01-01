@@ -1,6 +1,8 @@
+import { placeOf } from "./people/looks.ts";
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { RenderPlan } from "../../src/render/types.js";
 import { DEFAULT_FINISH_3D, type Finish3d } from "./finish.ts";
+import { DEFAULT_PEOPLE_3D, type People3d } from "./people/settings.ts";
 
 /** Browser/Remotion-safe fallback matching the channel's style_bible.yaml (channels/<id>/) (used if a legacy RenderPlan omits styleBible). */
 export const DEFAULT_STYLE_BIBLE: StyleBible = {
@@ -117,6 +119,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
   render_flags: {
     look: "illustrated",
     finish: "standard",
+    characters: "3d",
     film_grain_overlay: true,
     grain_opacity: 0.035,
     motion_blur_whip: true,
@@ -142,6 +145,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     crt_finish: false,
   },
   finish_3d: DEFAULT_FINISH_3D,
+  people_3d: DEFAULT_PEOPLE_3D,
   infographics: {
     series_palette: ["#2A9D8F", "#FF6B4A", "#E9C46A", "#5B8DEF", "#B07CC6"],
     positive: "#2A9D8F",
@@ -245,6 +249,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
       shake: 2.5,
       cross: 3,
       work: 3,
+      react: 2.4,
       remove: 0.8,
     },
     views: {
@@ -354,6 +359,13 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
 /** Convert a style-bible frame count (written at the bible's canvas.fps) to the render fps. */
 export function scaleFrames(frames: number, fps: number, baseFps: number): number {
   return Math.max(1, Math.round((frames * fps) / baseFps));
+}
+
+/** The settings of 3D people, when a video has them. */
+export function peopleOf(plan: Pick<RenderPlan, "look" | "characterStyle" | "styleBible" | "scenes" | "world">): { people?: People3d } {
+  if (plan.characterStyle !== "3d" || plan.look !== "realistic") return {};
+  const own = (plan.styleBible ?? DEFAULT_STYLE_BIBLE).people_3d ?? DEFAULT_PEOPLE_3D;
+  return { people: { ...own, heritage: placeOf([...plan.scenes.flatMap(s => s.characters ?? []), ...(plan.world?.things.flatMap(t => t.person ?? []) ?? [])], own.heritage) } };
 }
 
 /** What the 3D drawing needs for a video's finish: nothing for a standard one. */

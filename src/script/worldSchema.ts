@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { AT_A_SPOT, JOBS, JOBS_AT, ON_A_THING, THING_KINDS, WORLD_ACTIONS, WORLD_VIEWS } from "../../remotion/lib/world/actions.js";
+import { CharacterAppearanceSchema } from "./scriptJson.js";
+import { AT_A_SPOT, FEELINGS, JOBS, JOBS_AT, ON_A_THING, THING_KINDS, WORLD_ACTIONS, WORLD_VIEWS } from "../../remotion/lib/world/actions.js";
 import { AROUND, FORM_KINDS, LAYERS, SURFACES, WATERS } from "../../remotion/lib/world/land.js";
 
 const metres = z.number().finite();
@@ -20,8 +21,13 @@ const WorldThingSchema = z.object({
   from: spot.optional(),
   /** A person's colours, where they differ from the style bible's. */
   wear: z.object({ clothes: hex, band: hex, trousers: hex, skin: hex, hair: hex, hat: hex, boots: hex }).partial().strict().optional(),
+  /** Who a person is, in a video with 3D characters: the same choices as in other videos. What is left out is chosen so that a crew differs. */
+  gender: z.enum(["female", "male"]).optional(),
+  age: z.enum(["young", "middle", "elder"]).optional(),
+  build: z.enum(["slim", "average", "stocky", "child"]).optional(),
+  appearance: z.lazy(() => CharacterAppearanceSchema).optional(),
 }).strict().superRefine((t, ctx) => {
-  if (t.wear && t.kind !== "person") ctx.addIssue({ code: "custom", path: ["wear"], message: `only a person can have \`wear\`, not a ${t.kind}` });
+  if (t.kind !== "person") for (const k of ["wear", "gender", "age", "build", "appearance"] as const) if (t[k] !== undefined) ctx.addIssue({ code: "custom", path: [k], message: `only a person can have \`${k}\`, not a ${t.kind}` });
 });
 
 const WorldEventSchema = z.object({
@@ -47,6 +53,10 @@ const WorldEventSchema = z.object({
   hour: z.number().min(5).max(20).optional(),
   /** What a person does in a `work`. */
   job: z.enum(JOBS).optional(),
+  /** What a `react` is about: a thing, or a spot in `at`. */
+  toward: id.optional(),
+  /** What the person feels; it sets the face and the movement. */
+  expression: z.enum(FEELINGS).optional(),
   /** A thing taken along on a `cross`. */
   carry: id.optional(),
   /** Which body of water a `water` or a `wave` is about; needed where there are several. */
@@ -68,6 +78,7 @@ const WorldEventSchema = z.object({
   if (e.do === "cross" || e.do === "arrow" || e.do === "wave") need(e.end, "end");
   if (e.do === "gauge") need(e.text, "text");
   if (e.do === "work") need(e.job, "job");
+  if (e.do === "react") { need(e.expression, "expression"); if (!e.toward === !e.at) ctx.addIssue({ code: "custom", path: ["toward"], message: '"react" needs `toward` (a thing) or `at` (a spot), and not both' }); }
   if (e.job && JOBS_AT.has(e.job) && !e.at) ctx.addIssue({ code: "custom", path: ["at"], message: `the job "${e.job}" needs \`at\`` });
   if (e.job && e.do !== "work") ctx.addIssue({ code: "custom", path: ["job"], message: "`job` goes with `work`" });
   if (e.carry && e.do !== "cross") ctx.addIssue({ code: "custom", path: ["carry"], message: "`carry` goes with `cross`" });
@@ -76,7 +87,7 @@ const WorldEventSchema = z.object({
   if ((e.do === "rain" || e.do === "shake") && (e.amount ?? 0) > 1) ctx.addIssue({ code: "custom", path: ["amount"], message: `${e.do} goes from 0 to 1` });
   if (e.do === "lift" || e.do === "wave") need(e.height, "height");
   if (e.do === "wave" && (e.height ?? 1) < 0) ctx.addIssue({ code: "custom", path: ["height"], message: 'a wave stands above the water; for a sea that draws back first, use `lead: "trough"`' });
-  for (const [field, of] of [["water", ["water", "wave"]], ["height", ["lift", "wave"]], ["broken", ["lift"]], ["lead", ["wave"]], ["ashore", ["wave"]], ["shallows", ["wave"]]] as const)
+  for (const [field, of] of [["toward", ["react"]], ["expression", ["react"]], ["water", ["water", "wave"]], ["height", ["lift", "wave"]], ["broken", ["lift"]], ["lead", ["wave"]], ["ashore", ["wave"]], ["shallows", ["wave"]]] as const)
     if (e[field] !== undefined && !(of as readonly string[]).includes(e.do)) ctx.addIssue({ code: "custom", path: [field], message: `\`${field}\` goes with ${of.join(" and ")}` });
 });
 
@@ -127,6 +138,8 @@ export const WorldSchema = z.object({
   things: z.array(WorldThingSchema).max(40),
   events: z.array(WorldEventSchema).min(1).max(80),
   stops: z.array(WorldStopSchema).max(40).default([]),
+  /** The year of the story (negative before our era); people dress for it. Without it, a year in the topic counts, else today. */
+  year: z.number().int().min(-3000).max(2200).optional(),
   /** Drawn in plain shapes, to check story and camera; never passes QA. */
   draft: z.boolean().optional(),
 }).strict();

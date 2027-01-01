@@ -24,7 +24,7 @@ export type HairPiece = {
 
 export const SCULPTED_STYLES = [
   "short", "long", "curly", "topknot", "braid", "bob", "slick", "tonsure", "ponytail", "wavy", "spiky", "bun", "pigtails",
-  "long-layered", "half-up", "pixie", "side-braid", "pompadour", "side-part", "buzz", "afro", "side-swept", "curtains",
+  "long-layered", "half-up", "pixie", "side-braid", "pompadour", "side-part", "buzz", "afro", "side-swept", "curtains", "loose-bun",
 ] as const;
 export type SculptedStyle = (typeof SCULPTED_STYLES)[number];
 export const isSculptedStyle = (style: string): style is SculptedStyle => (SCULPTED_STYLES as readonly string[]).includes(style);
@@ -240,6 +240,7 @@ function moreFront(style: Exclude<SculptedStyle, "short" | "long" | "curly">, le
         lights: strands([[[-0.28, 0.12], [0.22, 0.25], -0.06, 0.03]]),
         ties: [band(0.4, 0.13, 0.13, RED, 0.05)],
       };
+    case "loose-bun":
     case "bun": {
       const bun = knot(0, 0.42, 0.22, 0.18);
       return {
@@ -380,6 +381,7 @@ function moreRear(style: Exclude<SculptedStyle, "short" | "long" | "curly">, len
       const tail = tuft([0, -0.1], [0.04, -0.1 - 0.82 * len], 0.34, 0.03);
       return { ...up([0, -0.08]), over: [tail], detail: locks([[[-0.03, -0.14], [-0.06, -0.72 * len], -0.04, 0.045], [[0.04, -0.14], [0.08, -0.66 * len], 0.04, 0.035]]), ties: [band(0, -0.11, 0.18, RED, 0.045)] };
     }
+    case "loose-bun":
     case "bun":
     case "topknot": {
       const high = style === "topknot";
@@ -518,6 +520,7 @@ function moreSide(style: Exclude<SculptedStyle, "short" | "long" | "curly">, len
         detail: locks([[[-0.54, 0.66], [-0.66, 0.7 - 0.7 * len], -0.1, 0.045]]),
         ties: [band(-0.47, 0.69, 0.1, RED, 0.06)],
       };
+    case "loose-bun":
     case "bun": {
       const bun = knot(-0.46, 0.82, 0.2, 0.18);
       return { ...basic, back: [bun.ball], detail: bun.swirl, ties: [band(-0.39, 0.77, 0.07, GOLD, 0.11)] };

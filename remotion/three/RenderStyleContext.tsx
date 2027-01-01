@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from "react";
 import type { Finish3d } from "../lib/finish";
+import type { People3d } from "../lib/people/settings";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 
 export type ShadingMode = "pbr" | "toon";
@@ -13,6 +14,8 @@ export type RenderStyleConfig = {
   look?: Look;
   /** Settings of the cinematic finish. Missing = the standard finish. */
   finish?: Finish3d;
+  /** Settings of 3D people. Missing = people are 2D. */
+  people?: People3d;
   shadingMode: ShadingMode;
   inkOutlines: InkOutlineMode;
   contactShadows: boolean;

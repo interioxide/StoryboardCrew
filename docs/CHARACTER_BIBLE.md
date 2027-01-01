@@ -65,3 +65,50 @@ Characters support 16 facing directions (22.5° steps, listed in `docs/SCRIPT_SY
   - `shocked`: shocked, surprised, mind_blown, scared, terrified
   - Any other expression, or one with no photo: in side and three-quarter view the `left` or `right` photo for that direction (or the opposite one mirrored), otherwise the main photo.
 - **Anatomical face, body, footwear & cinematic cartoon motion:** `remotion/lib/anatomyShapes.ts` and `Character2D3D.tsx` render sculpted per-`eyeShape` contours (`round`, `almond`, `hooded`, `wide`) with iris rings, lower-iris highlights, dual catchlights, upper-lid sclera shadows, tapered lash arcs, and curved blinks; tapered eyebrows with speech-emphasis lift; mood-driven facial cel-shading; sculpted front/continuous-yaw 3/4/side noses (supporting optional `noseShape`: `straight`, `button`, `aquiline`, `broad`) and ears; organic contoured open viseme mouths with tapered closed strokes and 3/4 foreshortening; hairline cast shadows, chin-cast neck shadows, curved torso garment folds, far-limb depth darkening, smooth anatomical limb ribbon taper, sculpted Bézier hands (`front`, `three-quarter`, `side`, `back`), and view-specific `Footwear2D` silhouettes (including foreshortened 5-toe front barefoot, refined side barefoot with arch shadow, and seamless bare-ankle joins). `actor3d.ts` adds continuous 360° `relYaw` interpolation, vertex-matched head silhouette morphing, camera-elevation face parallax, stateless finite-difference wrist follow-through (`wristLagL`/`wristLagR`), curved elbow-lead gesture arcs, turn-dip anticipation (`turnDipY`), and volume-preserving footstep squash-and-stretch.
+
+## 3D people: acting
+
+3D people do every action, gesture, expression and effect that 2D people do, from the same script fields. What differs:
+
+- **Two people:** for actions such as `hug`, `handshake`, `mano_po` or `hand_over` they step within reach of each other and turn to face, whatever their heights. Put them roughly where they should be; the exact distance is worked out.
+- **Seats and beds:** put a chair, sofa or bed in `dressing` and the person at the same place. Their body rests on it at its real height.
+- **Clothes:** long skirts shorten the steps, and signs such as `question_mark` move beside a wide hat instead of behind it.
+- **Not in 3D:** `inkPath` does nothing (validation warns), and `species: "monkey"` is an error. Use an animal, or `Characters: 2d`.
+
+To add an action, see "3D people" in `docs/ARCHITECTURE.md`.
+
+**Crying (`fx: "tears"`):** wet trails and drops run down the cheeks, and the eyes and nose redden. With a neutral expression the face turns sad by itself; any other `expression` you set is kept. Someone with `tears` from the start of a scene is already crying; set it in a `reactions` beat to see the first tear fall.
+
+**Sweating (`fx: "sweat_drop"`):** small beads come out on the brow, nose and upper lip, the skin turns damp, and drops run from the temples. It starts the same way as crying does, and never changes the expression.
+
+## 3D people: clothes
+
+3D people wear the same `appearance` fields as 2D people. What differs:
+
+- **More items:** the table in `docs/SCRIPT_SYNTAX.md` marks the ones that only 3D people can wear or hold, such as jeans, scrubs and a hard hat.
+- **Checked by date and place:** an item from the wrong time stops validation, which suggests others. An item from another region only gives a warning, because cultures do meet in stories.
+- **Told apart:** validation warns about people who are too plain, two who look alike, and a look that changes without a reason (`uniform` and `newLook` in `docs/SCRIPT_SYNTAX.md` explain the meant ones).
+- **Skirts follow the period:** `skirt` and `dress` reach the ankle in scenes before 1900, and end at mid-calf after that. For a long one in a later scene, use `robe-skirt`.
+- **Never undressed:** a slot the script leaves empty gets plain clothes of the story's time and place.
+- **Held things stay held:** someone with one hand full gestures with the other.
+- **Held where they are really held:** fingers close round the handle. A sword is gripped behind its guard, a guitar by its neck with the other hand at the strings, a rifle behind the trigger and under the wood, and a shield by the bar or straps behind it. Guitars, lutes and drums hang from a strap.
+- **Left-handed people** (`"weaponHand": "left"`) hold everything the other way round. A bow is carried in the other hand, because the named hand draws the string.
+
+## 3D people: likeness
+
+3D people (`"characterStyle": "3d"`, the default for new realistic videos) never carry a photo. A real person is recognised by key features, and is never an exact copy.
+
+1. Open a verified photo of the person at the age the scene shows, and list five to seven features that stand out: face shape, hair and hairline, facial hair, eyewear, nose and lips, age lines, skin tone, build.
+2. Write each one with the words in "3D faces and hair" in `docs/SCRIPT_SYNTAX.md`. Take `skinTone` from colour photos or written descriptions, never from the person's region.
+3. Look at the person at phone size. Hair, facial hair, eyewear and clothes carry the likeness there; the shape of the nose or lips only shows in close-ups.
+
+Use the same `id` and settings in every scene. When someone ages, change `age`, `ageLines` and the hair, and keep the rest: the bones stay the same. For a person with no confirmed portrait use `"silhouette": true`.
+
+Example, from a studio photo of 1931:
+
+```json
+{ "id": "mahatma_gandhi", "role": "leader", "gender": "male", "age": "elder", "build": "slim", "appearance": {
+  "hairStyle": { "style": "buzz", "color": "#8F8B86" },
+  "facialFeatures": { "heritage": "south-asian", "faceShape": "oval", "cheeks": "hollow", "noseShape": "broad", "skinTone": "#8A5D40", "facialHair": "mustache", "facialHairColor": "#8F8B86", "ageLines": "deep", "eyewear": "round" }
+} }
+```

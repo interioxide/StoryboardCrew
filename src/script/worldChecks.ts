@@ -3,8 +3,12 @@ import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { ScriptJson } from "./scriptJson.js";
 import { contacts, jobPose, LEAST_S, REACH } from "../../remotion/lib/world/jobs.js";
 import { bendTo, HEIGHT } from "../../remotion/lib/world/limbs.js";
+import { REACT_S, RESUME_S } from "../../remotion/lib/world/react.js";
 import { PICK_S, seenBy, walkSeconds } from "../../remotion/lib/world/people.js";
 import { worldAt } from "../../remotion/lib/world/state.js";
+import { periodErrors } from "./wardrobeRules.js";
+import { storyYear } from "../people/crew.js";
+import { yearToEra } from "./era.js";
 import { landErrors, looksOf, placeErrors } from "./landChecks.js";
 import { FAILURES, ON_A_THING, WORLD_LOOKS, isArrival } from "../../remotion/lib/world/actions.js";
 import type { Lens } from "../../remotion/lib/model/aim.js";
@@ -14,7 +18,7 @@ import type { P3, PlannedEvent, ThingState, WorldPlan } from "../../remotion/lib
 import { fillStops } from "../../remotion/lib/world/autoStops.js";
 import { frameFinder, planWorld, type WorldScene } from "../render/planWorld.js";
 
-type Script = Pick<ScriptJson, "world" | "scenes" | "format" | "ending" | "overlays">;
+type Script = Pick<ScriptJson, "world" | "scenes" | "format" | "ending" | "overlays"> & Partial<Pick<ScriptJson, "characterStyle" | "topic">>;
 
 /** How close to the start of an event a cut has to be, in seconds. */
 const CUT_NEAR_S = 1;
@@ -45,7 +49,16 @@ export function worldLens(bible: StyleBible): Lens {
 
 /** What a person cannot do at this point of the video. */
 function peopleErrors(plan: WorldPlan, e: PlannedEvent, touched: ReadonlySet<string>): string[] {
-  const who = plan.things.find(t => t.id === e.thing);
+  const who = plan.things.find(t => t.id === e.thing), fps = plan.fps;
+  if (who?.kind === "person" && e.do === "react") {
+    const during = (kind: string) => plan.events.find(o => o !== e && o.thing === e.thing && o.do === kind && o.from < e.to && e.from < o.to);
+    if (during("cross")) return [`"${e.thing}" is walking then; people react only while they stand or work, so end the walk before it or start the walk after it`];
+    if (during("react")) return [`"${e.thing}" is already reacting then; start later or shorten the first`];
+    const job = during("work");
+    if (job && job.from > e.from) return [`"${e.thing}" starts a job while reacting; start the job ${((e.to - job.from) / fps).toFixed(1)} s later`];
+    if (job && (job.to - e.to) / fps < RESUME_S) return [`the job of "${e.thing}" must go on for at least ${RESUME_S} s after the reaction, so that no tool vanishes from their hands; make the job ${(RESUME_S - (job.to - e.to) / fps).toFixed(1)} s longer, or end it before`];
+    return [];
+  }
   if (who?.kind !== "person" || (e.do !== "work" && e.do !== "cross")) return [];
   const other = e.do === "work" ? "cross" : "work";
   if (plan.events.some(o => o.thing === e.thing && o.do === other && o.from <= e.from && e.from < o.to))
@@ -124,6 +137,13 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
       errs.push(isArrival(e.do) ? `${label(i)}: people are not ${e.do === "drop" ? "dropped" : "brought"} in; give "${e.thing}" \`standing\` and let them \`cross\`` : `${label(i)}: people are never hurt; walk "${e.thing}" away first`);
     if (e.do === "work" && kind && kind !== "person") errs.push(`${label(i)}: only a person can work, not a ${kind}`);
     if (e.do === "work" && (e.seconds ?? bible.world.seconds.work) < LEAST_S) errs.push(`${label(i)}: a job needs at least ${LEAST_S} s to be seen`);
+    if (e.do === "react") {
+      if (kind && kind !== "person") errs.push(`${label(i)}: only a person can react, not a ${kind}`);
+      if (e.toward !== undefined && !ids.includes(e.toward)) errs.push(`${label(i)}: there is no "${e.toward}" to react to; ${known}`);
+      if (e.toward !== undefined && e.toward === e.thing) errs.push(`${label(i)}: "${e.thing}" cannot react to themselves; name another thing or a spot`);
+      if (d.characterStyle !== "3d") errs.push(`${label(i)}: only 3D characters can react; use "characterStyle": "3d" or remove it`);
+      if ((e.seconds ?? bible.world.seconds.react) < REACT_S) errs.push(`${label(i)}: a reaction needs at least ${REACT_S} s to be seen`);
+    }
     if (!e.carry) return;
     const load = w.things.find(t => t.id === e.carry);
     if (kind && kind !== "person") errs.push(`${label(i)}: only a person can carry something, not a ${kind}`);
@@ -132,6 +152,13 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
     else if (load.kind === "person") errs.push(`${label(i)}: people cannot be carried`);
     else if (w.events.some((o, k) => k !== i && o.carry === e.carry)) errs.push(`${label(i)}: "${e.carry}" is carried twice; a thing can be carried once`);
   });
+  for (const t of w.things) {
+    const own = (["gender", "age", "build", "appearance"] as const).filter(k => t[k] !== undefined);
+    if (own.length && d.characterStyle !== "3d") errs.push(`world: "${t.id}" has ${own.map(k => `\`${k}\``).join(", ")}, which only 3D characters use; set "characterStyle": "3d" or use \`wear\``);
+    if (t.appearance?.photoHead) errs.push(`world: "${t.id}": a photo head cannot be used with 3D characters; remove photoHead`);
+    if (t.appearance?.facialFeatures?.species === "monkey") errs.push(`world: "${t.id}": 3D characters are people, so species "monkey" cannot be drawn`);
+  }
+  if (d.characterStyle === "3d") errs.push(...periodErrors({ id: "world", era: yearToEra(storyYear(w, d.topic ?? "")), text: `${d.topic ?? ""} ${d.scenes.map(s => s.narration).join(" ")}`, characters: w.things.flatMap(t => (t.appearance ? [{ id: t.id, role: "worker" as const, appearance: t.appearance }] : [])) as never }));
   for (const t of w.things) if (t.from && !w.events.some(e => e.carry === t.id)) errs.push(`world: "${t.id}" has \`from\` but nobody carries it`);
   w.stops.forEach((s, i) => {
     when(`world stop ${i + 1}`, s);
@@ -166,6 +193,7 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
       riders.delete(e.thing!);
       return;
     }
+    if (e.toward !== undefined) { const about = status.get(e.toward); if (about === "not arrived" || (about === "gone" && !plan.events.some(o => o.thing === e.toward && o.to >= e.from && o.from <= e.from))) errs.push(`${label(i)}: "${e.toward}" ${about === "gone" ? "is gone by then" : "has not arrived yet"}, so there is nothing to react to`); }
     if (ON_A_THING.has(e.do) && (now === "not arrived" || now === "gone")) errs.push(`${label(i)}: "${e.thing}" ${now === "gone" ? "is gone by then" : "has not arrived yet"}`);
     for (const x of [e.thing, ...(e.over ?? [])])
       if (x !== undefined && early(x, e.from)) errs.push(`${label(i)}: "${x}" is still arriving; start later or shorten its arrival`);

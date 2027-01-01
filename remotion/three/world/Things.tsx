@@ -10,6 +10,7 @@ import { RealBoat, RealHousePiece } from "./real/Homes";
 import { RealBroken, RealStanding } from "./real/Solid";
 import { Bench, Cart, Crane, Truck } from "./real/Vehicles";
 import { Worker, type Wear } from "./Worker";
+import { CrewContext, CrewMember } from "../people/CrewMember";
 
 type Paint = { colours: WorldStyle["colours"]; worker: Wear; clip: THREE.Plane[] };
 type BoxProps = { at: P3; size: P3; colour: string; clip: THREE.Plane[]; turn?: P3 | undefined; stuff?: Stuff };
@@ -52,7 +53,7 @@ const Wheel: React.FC<{ at: P3; r: number; roll: number } & Omit<Paint, "worker"
 const REAL = { cart: Cart, truck: Truck, bench: Bench, crane: Crane };
 
 const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }) => {
-  const finish = useFinish();
+  const finish = useFinish(), crew = React.useContext(CrewContext);
   const how = FINISHED[t.kind];
   if (finish && how === "boat") return <RealBoat size={t.size} finish={finish.colours} clip={clip} />;
   if (finish && how !== "worker" && how !== "solid" && how !== "house" && how !== "boat") {
@@ -78,7 +79,8 @@ const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }
         {[-0.36, -0.2, 0.36].flatMap(x => [-w / 2, w / 2].map(z => <Wheel key={`${x}${z}`} at={[l * x, r, z]} r={r} roll={t.travelled} {...c} />))}
       </>;
     }
-    case "person": return <Worker height={h} posed={t.posed ?? { pose: STANDING, pointing: 0 }} tools={colours} wear={{ ...worker, ...t.wear }} clip={clip} />;
+    case "person": if (crew && finish && t.person) return <CrewMember t={t} crew={crew} clip={clip} />;
+      return <Worker height={h} posed={t.posed ?? { pose: STANDING, pointing: 0 }} tools={colours} wear={{ ...worker, ...t.wear }} clip={clip} />;
     case "boat": return <>
       {/* A flat bottom, a wider top, and a bow that narrows. */}
       <Box at={[-l * 0.08, h * 0.22, 0]} size={[l * 0.72, h * 0.44, w * 0.7]} colour={colours.vehicle} clip={clip} />

@@ -9,7 +9,7 @@ import { Scene3D } from "./three/Scene3D";
 import { WorldView } from "./three/world/WorldView";
 import { heroShot } from "./lib/world/review";
 import { worldClear } from "./lib/world/views";
-import { DEFAULT_STYLE_BIBLE, finishOf } from "./lib/styleBible";
+import { DEFAULT_STYLE_BIBLE, finishOf, peopleOf } from "./lib/styleBible";
 import { DEFAULT_RENDER_STYLE } from "./three/RenderStyleContext";
 import { fitFontSize } from "./lib/fit";
 import {
@@ -23,8 +23,8 @@ const THUMB_ACCENT = "#FFE84D";
 /** Where a world's subject sits, as parts of the height: below the headline, above the buttons. */
 const THUMB_CLEAR = { top: 0.3, bottom: 0.78 };
 
-/** A cinematic video's cover is drawn as the video is; others keep the drawing covers have always had. */
-const cinematicThumb = (plan: RenderPlan) => { const own = finishOf(plan); return own.finish ? { renderStyle: { ...DEFAULT_RENDER_STYLE, look: "realistic" as const, ...own } } : {}; };
+/** The cover of a video that is cinematic or has 3D people is drawn as the video is; others keep the drawing covers have always had. */
+const cinematicThumb = (plan: RenderPlan) => { const own = { ...finishOf(plan), ...peopleOf(plan) }; return own.finish || own.people ? { renderStyle: { ...DEFAULT_RENDER_STYLE, look: "realistic" as const, ...own } } : {}; };
 
 /** Bold 1–3 line thumbnail headline with 3D extruded ink contour, multi-word accent pop & two-tier typography hierarchy. */
 const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string; maxWidth: number; isWide: boolean }> = ({
@@ -142,11 +142,12 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
     <AbsoluteFill>
       <AbsoluteFill style={{ filter: "contrast(1.09) saturate(1.18) brightness(1.03)" }}>
         {plan.world ? (
-          <WorldView {...heroShot(plan.world, plan.worldHeroScene)} width={width} height={height} clear={{ ...worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE), ...THUMB_CLEAR }} {...finishOf(plan)} />
+          <WorldView {...heroShot(plan.world, plan.worldHeroScene)} width={width} height={height} clear={{ ...worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE), ...THUMB_CLEAR }} {...finishOf(plan)} {...peopleOf(plan)} />
         ) : hero3d && thumbScene3d ? (
           <Scene3D
             scene3d={thumbScene3d}
             characters={hero3d.characters}
+            places={hero3d.places}
             globalFrame={30}
             revealAt={3}
             durationFrames={90}

@@ -9,7 +9,7 @@ const Z = 0.06;
 const glyphCache = new Map<string, THREE.CanvasTexture>();
 
 /** Bold cartoon glyph ("?" or "!") with a thick ink outline, cached per glyph and colour. */
-function glyphTexture(glyph: string, color: string): THREE.CanvasTexture {
+export function glyphTexture(glyph: string, color: string): THREE.CanvasTexture {
   const key = `${glyph}:${color}`;
   const hit = glyphCache.get(key);
   if (hit) return hit;
@@ -166,7 +166,7 @@ export function softFaceOverlayTexture(color: string, mode: "cheeks" | "brow" | 
 }
 
 /** Crisp comic-book shock/surprise burst rays with tapered spikes, bright yellow-gold gradient, bold ink outline & white glint. */
-function shockLinesTexture(): THREE.CanvasTexture {
+export function shockLinesTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("shock_lines");
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -278,7 +278,7 @@ function sweatDropTexture(): THREE.CanvasTexture {
 }
 
 /** Iconic comic/anime 4-corner curved anger symbol (💢) with crisp dark ink outline and crimson pop. */
-function angerSymbolTexture(): THREE.CanvasTexture {
+export function angerSymbolTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("anger_vein");
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -316,7 +316,7 @@ function angerSymbolTexture(): THREE.CanvasTexture {
 }
 
 /** Crisp cartoon 4-point sparkle star with bold ink outline, warm gold gradient & white glint. */
-function sparkleTexture(): THREE.CanvasTexture {
+export function sparkleTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("sparkle");
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -358,7 +358,7 @@ function sparkleTexture(): THREE.CanvasTexture {
 }
 
 /** Realistic illustrated cartoon lightbulb with glowing glass bulb, filament, metallic screw base, and light rays. */
-function lightbulbTexture(): THREE.CanvasTexture {
+export function lightbulbTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("lightbulb");
   if (hit) return hit;
   const c = document.createElement("canvas");

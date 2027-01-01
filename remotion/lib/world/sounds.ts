@@ -4,6 +4,7 @@
  */
 import { HIT_AT, type ThingKind } from "./actions.ts";
 import { contacts } from "./jobs.ts";
+import { jobClock, jobTime, pausesOf } from "./react.ts";
 import { PICK_S, REACH_S } from "./people.ts";
 import { worldAt } from "./state.ts";
 import { groundAt, smooth } from "./terrain.ts";
@@ -150,7 +151,7 @@ function made(plan: WorldPlan, e: PlannedEvent): Raw[] {
     }
     case "work": {
       const at = (t: number) => Math.round(e.from + t * plan.fps);
-      const hits = contacts(e.job!, seconds);
+      const pauses = pausesOf(plan.events, e, plan.fps), hits = contacts(e.job!, jobClock(seconds, pauses)).map(t => jobTime(t, pauses, seconds));
       if (e.job === "dig") return hits.flatMap(t => [one("shovel", at(t)), one("soil-drop", at(t + 0.7), { gain: 0.8 })]);
       if (e.job !== "hammer") return [];
       const struck = worldAt(plan, e.from).things.filter(t => MADE_OF[t.kind] && [0, 2].every(i => Math.abs(spot[i]! - t.at[i]!) < t.size[i]! / 2 + 0.15)).sort((a, b) => from(a.at, spot) - from(b.at, spot))[0];

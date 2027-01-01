@@ -5,6 +5,7 @@ import { slugify, uniqueSlug } from "../video/slug.js";
 import { assertChannelExists, defaultChannelId, loadChannelBundle, readBriefVoice, VIDEOS_DIR } from "../config/channels.js";
 import { LOOKS, type VideoLook } from "../script/scriptJson.js";
 import { FINISHES, type VideoFinish } from "../../remotion/lib/finish.js";
+import { CHARACTER_STYLES, type CharacterStyle } from "../../remotion/lib/people/settings.js";
 import { CAMERA_STYLES, PLACES, readyPlaces, type CameraStyle, type PlaceInfo } from "../../remotion/lib/world/places.js";
 import { STRUCTURES, type Structure } from "../script/checks.js";
 
@@ -22,6 +23,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let look: VideoLook | undefined;
   let finish: VideoFinish | undefined;
   let camera: CameraStyle | undefined;
+  let characters: CharacterStyle | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -75,6 +77,13 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       finish = v as VideoFinish;
+    } else if (a === "--characters" || a.startsWith("--characters=")) {
+      const v = (a === "--characters" ? argv[++i] : a.slice(13))?.toLowerCase();
+      if (!v || !(CHARACTER_STYLES as readonly string[]).includes(v)) {
+        deps.err(`Usage: npm run new-video -- "<topic>" [--characters ${CHARACTER_STYLES.join("|")}]`);
+        return 1;
+      }
+      characters = v as CharacterStyle;
     } else if (a === "--structure" || a.startsWith("--structure=")) {
       const v = (a === "--structure" ? argv[++i] : a.slice(12))?.toLowerCase();
       if (!v || !(STRUCTURES as readonly string[]).includes(v)) {
@@ -136,6 +145,11 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     look ??= flags.look;
     if (finish === "cinematic" && look !== "realistic") { deps.err("--finish cinematic needs the realistic look; leave it out or use --look realistic"); return 1; }
     finish ??= flags.finish;
+    const oneTake = camera !== undefined && camera !== "scenes", heads = photoHeads && mode !== "fiction";
+    if (characters === "3d" && look !== "realistic") { deps.err("--characters 3d needs the realistic look; use --look realistic or --characters 2d"); return 1; }
+    if (characters === "2d" && oneTake) { deps.err(`--characters 2d: one-take videos have 3D people; leave it out or use --camera scenes`); return 1; }
+    if (heads && (characters === "3d" || (oneTake && look === "realistic"))) { deps.err("--photo-heads: photo heads need 2D characters and separate scenes, and cannot be used with 3D ones; leave out one of the two"); return 1; }
+    characters ??= look !== "realistic" ? "2d" : oneTake ? "3d" : heads ? "2d" : flags.characters;
   } catch (e) {
     deps.err((e as Error).message);
     return 1;
@@ -152,6 +166,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     (format === "16:9" ? "Format: 16:9\n" : "") +
     `Look: ${look}\n` +
     (look === "realistic" ? `Finish: ${finish}\n` : "") +
+    `Characters: ${characters}\n` +
     (camera !== undefined ? `Camera: ${camera}\n` : "") +
     (structure !== undefined ? `Structure: ${structure}\n` : "") +
     (photoHeads && mode !== "fiction" ? "PhotoHeads: on\n" : "");

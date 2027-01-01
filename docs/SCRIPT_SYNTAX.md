@@ -37,8 +37,14 @@ Available tags (18 presets):
 ## Format & Duration (`brief.md` / `script.json`)
 - **9:16 Vertical (default):** omit `Format:` in `brief.md` (`"format": "short-9x16"` in `script.json`), hook measured `1.0–3.0 s`.
 - **16:9 Landscape:** `Format: 16:9` in `brief.md` (`"format": "landscape-16x9"` in `script.json`), hook up to `5.0 s` (from style bible `formats.landscape-16x9.hook_max_seconds`), `targetDurationSeconds` required, and always ends with `## Outro`.
-- **Look:** `Look: realistic` or `Look: illustrated` in `brief.md` (`"look": "realistic"` in `script.json`; the two must match). `npm run new-video` writes it from the channel's `render_flags.look`, or from `--look <name>`. It is kept with the video, so changing the channel later never changes a finished video; a video that names no look is illustrated. In the realistic look the same words in `scene3d` (`ground`, `backdrop`, `weather`, `water`, `lighting`, `vfx`, `props`, `setPieces`) draw natural land, sky, water, smoke, fire and materials without outlines. People, crowds, maps, infographics, captions and the outro keep their design.
+- **Look:** `Look: realistic` or `Look: illustrated` in `brief.md` (`"look": "realistic"` in `script.json`; the two must match). `npm run new-video` writes it from the channel's `render_flags.look`, or from `--look <name>`. It is kept with the video, so changing the channel later never changes a finished video; a video that names no look is illustrated. In the realistic look the same words in `scene3d` (`ground`, `backdrop`, `weather`, `water`, `lighting`, `vfx`, `props`, `setPieces`) draw natural land, sky, water, smoke, fire and materials without outlines. Maps, infographics, captions and the outro keep their design, and so do 2D people and crowds.
 - **Finish:** `Finish: cinematic` or `Finish: standard` in `brief.md` (`"finish": "cinematic"` in `script.json`; the two must match). It needs the realistic look. `npm run new-video` writes it for realistic videos from the channel's `render_flags.finish`, or from `--finish <name>`. A video that names no finish is standard and keeps its drawing. The cinematic finish needs no other words in the script; its strengths and the film grade of each lighting mood are in `finish_3d` in the style bible.
+- **Characters (3D is the default for new realistic videos):** `Characters: 2d` or `Characters: 3d` in `brief.md` (`"characterStyle": "3d"` in `script.json`; the two must match). 3D people need the realistic look and never take a `photoHead`. `npm run new-video` writes the line: `3d` for one-take videos, `2d` for the illustrated look and with `--photo-heads`, otherwise the channel's `render_flags.characters`, or what `--characters` names. A video that names none has 2D people. In a 3D video every character with an `id` needs `"gender": "female"` or `"male"`, which shapes the body and face; validation names the ones without. 2D people ignore it. Faces and hair: see "3D faces and hair" below. Example:
+
+  ```json
+  { "look": "realistic", "characterStyle": "3d", "scenes": [{ "characters": [{ "id": "ana", "role": "citizen", "gender": "female" }] }] }
+  ```
+
 - **Camera:** `Camera: one-take` (a `world` with no cuts), `one-take-cuts` (a `world` with 1 to `world.max_cuts` cuts) or `scenes` (no `world`) in `brief.md`, from `npm run new-video -- --camera <style>`. Validation fails when the script does something else; a brief without the line is not checked.
 - **Long-form (either format):** `Duration:` at or above the style bible's `pacing.long_form_from_s` (default `120s`). The body is split into chapters of `pacing.rehook_every_s` (default 45–60 s); the beat that opens a chapter carries a `Chapter: <title>` line (not spoken, like `Sources:`) and opens with a re-hook. `npm run validate` prints `warn long-form:` when chapters are missing or one runs too long.
 - **Overlays:** set per video with `Overlays: captions-only|full` in `brief.md` (`"overlays"` in `script.json`); channels have no setting. The default, `captions-only`, draws only the captions (plus the top-right channel watermark) and the infographic cards over the picture: no title card, bullets or on-screen items (see Cinematic infographics below). `"hideWatermark": true` drops the watermark too.
@@ -226,8 +232,9 @@ Walking, sprinting and hopping legs are solved with 2-bone inverse kinematics: t
 
 - `motionSegments` (up to 8): `{ "arm": "right"|"left"|"both", "pose": "rest"|"reach"|"offer"|"receive"|"retract", "start", "end", "ease"?, "phaseStart"?, "phaseEnd"? }`. `start`/`end` are scene fractions with `end > start`. The arm eases from wherever it was to the key pose (each pose is for that arm, raised outward), holds between segments and after the last. `phaseStart`/`phaseEnd` (0..1) play only part of a move. Eases: `smooth` (default), `linear`, `inCubic`, `outCubic`, `inOutCubic`, `outBack`, `outElastic`.
 - `handTargets` (up to 6): `{ "arm", "atPct"|"atWord", "point": [x, y], "space"?: "partner"|"rig", "durationPct"?, "ease"? }`. `point` is the hand's position from that shoulder in rig units (the arm is 0.72 long), y up. `"partner"` (default) measures x toward the side the character acts toward; `"rig"` uses the character's own right (+). The hand eases on over 0.08 of the scene, holds `durationPct` (default 0.2), then eases back. `atWord` lands 4 frames before the word, like `reactions`.
+- `turnsPage` (3D people): `{ "arm"?: "right"|"left", "piece": "<set piece name>" }`. The hand turns that page: fingers under it and thumb on top at the free edge, over the top, then flat fingers lay it down, with a paper rustle as it lifts. The set piece is the page alone: its first part is a thin box with `pivot` on the spine (negative x) and `"animate": { "flip": { "axis": "z", "turns": 0.5, "hop": 0, "atPct", "durationPct" } }`. Place and timing come from there, so never copy them into `handTargets`; a `handTargets` entry may still say where that hand is before and after. Turn the piece so that the page starts on that hand's side.
 - Arms stay inside anatomical joint limits (a soft clamp), and an elbow never rides above the shoulder while the hand hangs below it.
-- `inkPath`: `{ "mode": "continuous", "sag"?: 0..0.25 }` draws each arm as one curved ink stroke that sags by `sag` (clamped to a quarter of the arm) instead of bending at the elbow; `{ "mode": "two-bone" }` keeps the elbow. Without it, open `reach`/`offer`/`receive` segments ease into a gentle curve automatically.
+- `inkPath`: `{ "mode": "continuous", "sag"?: 0..0.25 }` draws each arm as one curved ink stroke that sags by `sag` (clamped to a quarter of the arm) instead of bending at the elbow; `{ "mode": "two-bone" }` keeps the elbow. Without it, open `reach`/`offer`/`receive` segments ease into a gentle curve automatically. 2D people only; validation warns when a 3D video uses it.
 - `npm run validate` plays these moves frame by frame and warns when a joint jumps more than half its bone length in one frame (a reaction's built-in cartoon pop may reach 0.6). Fix it with a longer segment or a gentler ease.
 
 ### Carrying a character into the next scene (`continues`)
@@ -291,6 +298,203 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 **Facing:** `facing` (16-way, 22.5° steps: `front`, `front-front-right`, `front-right`, `right-front-right`, `right`, `right-back-right`, `back-right`, `back-back-right`, `back`, `back-back-left`, `back-left`, `left-back-left`, `left`, `left-front-left`, `front-left`, `front-front-left`) on a character, a reaction, or a choreography waypoint, plus optional `facingMode: "world" | "screen"` on a character (default `"world"`). In `"world"` mode, 3D scenes resolve character orientation continuously across all 360° relative to the active 3D camera (morphing head silhouettes, smooth limb depth, receding-feature scale-out, and camera-pitch face parallax); set `facingMode: "screen"` to lock facing to the 2D billboard plane. Optional `appearance.facialFeatures.noseShape` (`"straight" | "button" | "aquiline" | "broad"`) customizes the front/3/4 nose contour. A walking character automatically faces its 16-way `(dx, dz)` travel direction unless `facing` is set. See `docs/CHARACTER_BIBLE.md`.
 
 **Silhouettes:** set `appearance.silhouette: true` to draw a whole character as one flat ink shape, hiding face and clothing detail (for example a person with no confirmed portrait).
+
+**3D faces and hair (`"characterStyle": "3d"`):** the same `hairStyle` and `facialFeatures` words work for 2D and 3D people. Six more in `facialFeatures` are for 3D people only:
+
+| Field | Values | What it does |
+|---|---|---|
+| `faceShape` | `oval`, `round`, `square`, `long`, `heart`, `diamond` | outline of the head |
+| `jaw` | `soft`, `strong`, `narrow` | jaw and chin |
+| `lips` | `thin`, `medium`, `full` | how full the lips are |
+| `cheeks` | `hollow`, `full`, `high` | cheeks and cheekbones |
+| `heritage` | `southeast-asian`, `east-asian`, `south-asian`, `european`, `middle-eastern`, `african`, `american`, `pacific` | the region whose faces this one starts from |
+| `eyeColor` | `#RRGGBB` | iris colour; left out, it suits the heritage |
+
+`hairStyle.style: "loose-bun"` is hair pinned up softly with short curls that come loose, as around 1900; 2D people wear a plain bun for it.
+
+Anything left out is chosen from the character's `id`, so the same person has the same face in every scene and people without settings differ from each other. Without a `heritage` a person suits the region most of the script's cast names, then the channel's `people_3d.heritage`. Always give a real person's `skinTone`: a region never decides it over the script. `hairStyle.length` makes hair shorter or longer, and hair lies flat under headwear by itself. Example:
+
+```json
+{ "id": "lola_ising", "role": "citizen", "gender": "female", "age": "elder", "build": "slim", "appearance": {
+  "hairStyle": { "style": "bun", "color": "#8F8B86" },
+  "facialFeatures": { "heritage": "southeast-asian", "faceShape": "heart", "cheeks": "high", "lips": "thin", "skinTone": "#A9744F", "ageLines": "deep", "eyewear": "round" }
+} }
+```
+
+**Clothes and held items:** the table lists every name, when it was in use and where it belongs.
+
+- In videos with 3D characters, `npm run validate` **rejects** an item that was not in use in the scene's `scene3d.era` and suggests ones that fit. It **warns** about an item from a part of the world that the topic and narration don't name; when two cultures meet, name both in the text. Each scene is checked against its own era.
+- Items marked "no" under 2D only exist for 3D characters. In a 2D video they are rejected; the name in brackets is the nearest 2D item.
+- A 3D character with no clothes, or only some, gets what was worn in that era and place. Write clothes for anyone who matters to the story.
+- **Warnings about people:** `npm run validate` checks everyone with an `id` in a 3D video and prints `warn characters:` for
+  - someone too plain: no hair or headwear, no upper or lower clothing, no footwear, or nothing that shows who they are;
+  - two people in one scene who look alike: same gender, age, hair, headwear and main clothing colours. Give people who are dressed alike on purpose the same `"uniform": "palace guard"`;
+  - someone who looks different from their last scene. Repeat the same look, use `continues`, or give the reason where it changes: `"newLook": "ten years later"`. Later scenes are compared with the new look.
+
+  `uniform` and `newLook` are only checked, never drawn. Background people without an `id`, dark outlines and the people of a one-take `world` are not checked.
+- Held things are drawn at real size (`scale` 0.5 to 1.8 changes it). Long guns, laptops and most instruments take both hands, so an `offhand` item beside them isn't drawn.
+
+<!-- items:start -->
+| Field | Item | What it is | In use | Where | 2D |
+|---|---|---|---|---|---|
+| `headwear.style` | `morion` | crested steel helmet of Spanish soldiers | 1540 to 1660 | europe, philippines, americas | yes |
+| `headwear.style` | `kabuto` | samurai helmet with a neck guard and crest | 1000 to 1870 | japan | yes |
+| `headwear.style` | `salakot` | wide domed hat of split cane | from 1500 | philippines | yes |
+| `headwear.style` | `conical-hat` | pointed straw hat | from 300 BC | china, japan, korea, southeast-asia, philippines, mongolia | yes |
+| `headwear.style` | `jingasa` | lacquered war hat of foot soldiers | 1450 to 1870 | japan | yes |
+| `headwear.style` | `headband` | strip of cloth tied round the brow | any time | anywhere | yes |
+| `headwear.style` | `putong` | cloth wound round the head, its end hanging | from 900 | philippines | yes |
+| `headwear.style` | `turban` | long cloth wound over a cap | from 500 BC | middle-east, south-asia, africa, southeast-asia | yes |
+| `headwear.style` | `crown` | ruler's gold crown with points and stones | any time | anywhere | yes |
+| `headwear.style` | `tiara` | light jewelled band worn at the front of the hair | any time | anywhere | yes |
+| `headwear.style` | `mitre` | tall pointed hat of a bishop | from 1050 | europe, philippines, americas | yes |
+| `headwear.style` | `hood` | cloth hood with a shoulder cape | any time | anywhere | yes |
+| `headwear.style` | `tricorne` | felt hat with its brim turned up on three sides | 1690 to 1830 | europe, americas, philippines | yes |
+| `headwear.style` | `top-hat` | tall silk hat | from 1795 | europe, americas, philippines | yes |
+| `headwear.style` | `beret` | soft round flat cap | from 1400 | europe, americas | yes |
+| `headwear.style` | `cap` | cap with a stiff peak | from 1860 | anywhere | yes |
+| `headwear.style` | `helmet` | plain round helmet | from 900 BC | anywhere | yes |
+| `headwear.style` | `chinese-general-helmet` | plumed helmet with neck flaps | 200 BC to 1911 | china | yes |
+| `headwear.style` | `wide-brim` | felt hat with a wide flat brim | from 1400 | europe, americas, philippines | yes |
+| `headwear.style` | `gat` | black horsehair hat tied under the chin | 1300 to 1920 | korea | yes |
+| `headwear.style` | `feathered-hat` | wide felt hat with a plume | 1450 to 1900 | europe, americas, philippines | yes |
+| `headwear.style` | `laurel-wreath` | wreath of laurel leaves | 800 BC to 500 | mediterranean | yes |
+| `headwear.style` | `visor-helmet` | closed helmet with a see-through visor | from 1955 | anywhere | yes |
+| `headwear.style` | `cyber-visor` | glowing band over the eyes | from 2030 | anywhere | yes |
+| `headwear.style` | `headscarf` | scarf tied over the hair | any time | anywhere | yes |
+| `headwear.style` | `hijab` | scarf round the head, neck and shoulders | from 620 | middle-east, south-asia, southeast-asia, africa, philippines | yes |
+| `headwear.style` | `santa-hat` | red cap with white fur and a ball | from 1865 | anywhere | yes |
+| `headwear.style` | `hard-hat` | builder's safety helmet | from 1919 | anywhere | no (`cap`) |
+| `headwear.style` | `police-cap` | flat-topped peaked cap with a badge | from 1900 | anywhere | no (`cap`) |
+| `headwear.style` | `surgical-cap` | cloth cap of an operating room | from 1900 | anywhere | no (`cap`) |
+| `upperClothing.style` | `tunic` | belted tunic to the thighs | any time | anywhere | yes |
+| `upperClothing.style` | `cuirass` | steel or bronze breastplate | 700 BC to 1918 | mediterranean, europe, middle-east, south-asia, philippines, americas | yes |
+| `upperClothing.style` | `chinese-general-armor` | armour of small plates with a chest mirror | 200 BC to 1911 | china | yes |
+| `upperClothing.style` | `samurai-do` | laced samurai armour | 1000 to 1870 | japan | yes |
+| `upperClothing.style` | `kimono` | crossed robe with a wide sash | from 794 | japan | yes |
+| `upperClothing.style` | `hanfu` | crossed robe with wide sleeves | from 500 BC | china, southeast-asia, korea | yes |
+| `upperClothing.style` | `doublet` | padded buttoned jacket | 1340 to 1670 | europe, philippines, americas | yes |
+| `upperClothing.style` | `robe` | long open-sleeved robe | any time | anywhere | yes |
+| `upperClothing.style` | `baro` | loose collarless shirt | from 1550 | philippines | yes |
+| `upperClothing.style` | `coat` | long coat with lapels | from 1650 | anywhere | yes |
+| `upperClothing.style` | `shirt` | buttoned shirt with a collar | from 1500 | anywhere | yes |
+| `upperClothing.style` | `vest` | sleeveless vest over a shirt | from 1660 | anywhere | yes |
+| `upperClothing.style` | `toga` | large wool cloth draped over a tunic | 700 BC to 500 | mediterranean | yes |
+| `upperClothing.style` | `uniform-jacket` | buttoned military jacket | from 1650 | anywhere | yes |
+| `upperClothing.style` | `hoodie` | sweatshirt with a hood and front pocket | from 1975 | anywhere | yes |
+| `upperClothing.style` | `blazer` | tailored jacket over a shirt | from 1860 | anywhere | yes |
+| `upperClothing.style` | `spacesuit` | pressure suit with a neck ring and chest pack | from 1961 | anywhere | yes |
+| `upperClothing.style` | `exo-suit` | powered frame over a dark suit | from 2030 | anywhere | yes |
+| `upperClothing.style` | `blouse` | light blouse | from 1860 | anywhere | yes |
+| `upperClothing.style` | `dress` | one-piece dress | any time | anywhere | yes |
+| `upperClothing.style` | `filipiniana` | sheer blouse with bell sleeves and a folded shawl | from 1820 | philippines | yes |
+| `upperClothing.style` | `t-shirt` | short-sleeved cotton shirt without a collar | from 1913 | anywhere | no (`shirt`) |
+| `upperClothing.style` | `polo-shirt` | short-sleeved knitted shirt with a collar | from 1926 | anywhere | no (`shirt`) |
+| `upperClothing.style` | `scrubs` | loose V-necked hospital top | from 1950 | anywhere | no (`shirt`) |
+| `upperClothing.style` | `lab-coat` | long white coat over a shirt | from 1890 | anywhere | no (`coat`) |
+| `lowerClothing.style` | `trousers` | straight trousers | from 1000 BC | anywhere | yes |
+| `lowerClothing.style` | `breeches` | full trousers gathered at the knee | 1500 to 1850 | europe, americas, philippines | yes |
+| `lowerClothing.style` | `hakama` | wide pleated trousers | from 700 | japan | yes |
+| `lowerClothing.style` | `bahag` | woven loincloth with hanging ends | any time | philippines, southeast-asia, americas, africa, oceania | yes |
+| `lowerClothing.style` | `robe-skirt` | long lower part of a robe | any time | anywhere | yes |
+| `lowerClothing.style` | `sarong` | cloth wrapped round the waist | any time | southeast-asia, philippines, south-asia, oceania, africa, mediterranean | yes |
+| `lowerClothing.style` | `skirt` | skirt from the waist | any time | anywhere | yes |
+| `lowerClothing.style` | `shorts` | short trousers | from 1900 | anywhere | yes |
+| `lowerClothing.style` | `armor-tassets` | plates that hang over the thighs | 700 BC to 1870 | anywhere | yes |
+| `lowerClothing.style` | `leggings` | close-fitting leg covers | from 1960 | anywhere | yes |
+| `lowerClothing.style` | `exo-greaves` | powered leg frame | from 2030 | anywhere | yes |
+| `lowerClothing.style` | `jeans` | denim trousers with seams and pockets | from 1873 | anywhere | no (`trousers`) |
+| `footwear.style` | `boots` | leather boots to the calf | from 1000 BC | anywhere | yes |
+| `footwear.style` | `sandals` | open sandals with straps | any time | anywhere | yes |
+| `footwear.style` | `shoes` | low leather shoes | any time | anywhere | yes |
+| `footwear.style` | `waraji` | straw-rope sandals | 700 to 1930 | japan | yes |
+| `footwear.style` | `barefoot` | no footwear | any time | anywhere | yes |
+| `footwear.style` | `greaves` | metal shin guards over sandals or shoes | 700 BC to 1650 | anywhere | yes |
+| `footwear.style` | `sneakers` | laced shoes with a rubber sole | from 1917 | anywhere | yes |
+| `footwear.style` | `combat-boots` | high laced boots with a thick sole | from 1917 | anywhere | yes |
+| `outerwear.style` | `cape` | cloak from the shoulders | any time | anywhere | yes |
+| `outerwear.style` | `sash` | cloth band across the chest | any time | anywhere | yes |
+| `outerwear.style` | `shoulder-mantle` | short cape over the shoulders | any time | anywhere | yes |
+| `outerwear.style` | `bandolier` | cartridge belt across the chest | from 1550 | anywhere | yes |
+| `outerwear.style` | `apron` | apron tied at the waist | from 1200 | anywhere | yes |
+| `outerwear.style` | `pauldron` | plate shoulder guards | 1300 to 1870 | europe, japan, china, korea, middle-east, philippines, americas | yes |
+| `outerwear.style` | `safety-vest` | bright vest with reflecting bands | from 1964 | anywhere | no (`sash`) |
+| `accessories[].style` | `necklace` | string of beads | any time | anywhere | yes |
+| `accessories[].style` | `pendant` | single jewel on a chain | any time | anywhere | yes |
+| `accessories[].style` | `rosary` | prayer beads with a cross | from 1200 | europe, philippines, americas, africa | yes |
+| `accessories[].style` | `medallion` | large disc on a chain or ribbon | from 500 BC | anywhere | yes |
+| `accessories[].style` | `earrings` | earrings | any time | anywhere | yes |
+| `accessories[].style` | `scarf` | scarf round the neck | from 200 BC | anywhere | yes |
+| `accessories[].style` | `brooch` | ornamental pin | from 1500 BC | anywhere | yes |
+| `accessories[].style` | `badge` | badge on the chest | from 1100 | anywhere | yes |
+| `accessories[].style` | `epaulettes` | fringed shoulder ornaments | from 1750 | anywhere | yes |
+| `accessories[].style` | `wristband` | band round the wrist | any time | anywhere | yes |
+| `accessories[].style` | `gloves` | gloves | from 1000 BC | anywhere | yes |
+| `accessories[].style` | `belt-pouch` | pouch on the belt | any time | anywhere | yes |
+| `accessories[].style` | `satchel` | shoulder bag | from 100 BC | anywhere | yes |
+| `accessories[].style` | `face-mask` | cloth mask over nose and mouth | from 1897 | anywhere | yes |
+| `accessories[].style` | `blindfold` | cloth over the eyes | any time | anywhere | yes |
+| `accessories[].style` | `stethoscope` | doctor's stethoscope round the neck | from 1851 | anywhere | no (`necklace`) |
+| `accessories[].style` | `tool-belt` | belt with pouches and tools | from 1900 | anywhere | no (`belt-pouch`) |
+| `accessories[].style` | `backpack` | pack on the back with two straps | from 1880 | anywhere | no (`satchel`) |
+| `accessories[].style` | `handbag` | small bag on the forearm | from 1850 | anywhere | no (`satchel`) |
+| `facialFeatures.eyewear` | `round` | round wire glasses | from 1290 | anywhere | yes |
+| `facialFeatures.eyewear` | `square` | square glasses | from 1930 | anywhere | yes |
+| `facialFeatures.eyewear` | `monocle` | single lens | from 1790 | anywhere | yes |
+| `facialFeatures.eyewear` | `sunglasses` | dark glasses | from 1929 | anywhere | yes |
+| `facialFeatures.eyewear` | `cyber-visor` | glowing band over the eyes | from 2030 | anywhere | yes |
+| `weaponOrProp.style` | `katana` | curved Japanese sword | from 1185 | japan | yes |
+| `weaponOrProp.style` | `rapier` | slim sword with a guard of bars | 1500 to 1750 | europe, americas, philippines | yes |
+| `weaponOrProp.style` | `kampilan` | long single-edged sword with a forked hilt | from 1400 | philippines, southeast-asia | yes |
+| `weaponOrProp.style` | `kris` | dagger with a wavy blade | from 1300 | southeast-asia, philippines | yes |
+| `weaponOrProp.style` | `pike` | very long spear | 400 BC to 1720 | europe, mediterranean, china, philippines | yes |
+| `weaponOrProp.style` | `spear` | spear | any time | anywhere | yes |
+| `weaponOrProp.style` | `matchlock` | gun fired by a slow match | 1450 to 1870 | europe, japan, china, korea, middle-east, south-asia, philippines, southeast-asia | yes |
+| `weaponOrProp.style` | `musket` | long gun fired by a flint | 1620 to 1890 | anywhere | yes |
+| `weaponOrProp.style` | `bow` | bow | any time | anywhere | yes |
+| `weaponOrProp.style` | `baton` | short staff of command | from 500 BC | anywhere | yes |
+| `weaponOrProp.style` | `staff` | walking staff | any time | anywhere | yes |
+| `weaponOrProp.style` | `halberd` | axe and spike on a pole | from 1300 | europe, china, philippines | yes |
+| `weaponOrProp.style` | `dagger` | dagger | any time | anywhere | yes |
+| `weaponOrProp.style` | `scroll` | rolled paper | any time | anywhere | yes |
+| `weaponOrProp.style` | `book` | bound book | from 100 | anywhere | yes |
+| `weaponOrProp.style` | `crozier` | bishop's staff with a curled head | from 500 | europe, philippines, americas | yes |
+| `weaponOrProp.style` | `scepter` | ruler's short staff | any time | anywhere | yes |
+| `weaponOrProp.style` | `lantern` | lantern on a ring | from 200 BC | anywhere | yes |
+| `weaponOrProp.style` | `astrolabe` | brass instrument for the stars | 300 to 1800 | middle-east, europe, mediterranean, south-asia | yes |
+| `weaponOrProp.style` | `quill` | feather pen | from 600 | europe, americas, philippines, middle-east | yes |
+| `weaponOrProp.style` | `briefcase` | leather briefcase | from 1850 | anywhere | yes |
+| `weaponOrProp.style` | `document` | sheet of paper | from 100 | anywhere | yes |
+| `weaponOrProp.style` | `gavel` | judge's hammer | from 1700 | anywhere | yes |
+| `weaponOrProp.style` | `smartphone` | smartphone | from 2007 | anywhere | yes |
+| `weaponOrProp.style` | `laptop` | laptop | from 1990 | anywhere | yes |
+| `weaponOrProp.style` | `tablet` | tablet | from 2010 | anywhere | yes |
+| `weaponOrProp.style` | `laser-tool` | glowing cutting tool | from 2030 | anywhere | yes |
+| `weaponOrProp.style` | `hologram-pad` | pad with a floating picture | from 2030 | anywhere | yes |
+| `weaponOrProp.style` | `violin` | violin and bow | from 1550 | anywhere | yes |
+| `weaponOrProp.style` | `drum` | hand drum | any time | anywhere | yes |
+| `weaponOrProp.style` | `lute` | round-backed lute | from 500 BC | europe, middle-east, china, mediterranean | yes |
+| `weaponOrProp.style` | `guitar` | six-string guitar | from 1790 | anywhere | yes |
+| `weaponOrProp.style` | `flute` | flute | any time | anywhere | yes |
+| `weaponOrProp.style` | `trumpet` | trumpet | from 1500 BC | anywhere | yes |
+| `weaponOrProp.style` | `tambourine` | tambourine | any time | anywhere | yes |
+| `weaponOrProp.style` | `cola-bottle` | glass Coca-Cola bottle | from 1916 | anywhere | yes |
+| `weaponOrProp.style` | `bolo` | broad Philippine work knife | from 1500 | philippines | no (`kampilan`) |
+| `weaponOrProp.style` | `sickle` | curved harvest knife | any time | anywhere | no (`dagger`) |
+| `weaponOrProp.style` | `hammer` | claw hammer | from 1500 | anywhere | no (`gavel`) |
+| `weaponOrProp.style` | `wrench` | spanner | from 1850 | anywhere | no (`baton`) |
+| `weaponOrProp.style` | `clipboard` | clipboard with a form | from 1908 | anywhere | no (`document`) |
+| `offhand.style` | `round-shield` | round shield with a boss | 1000 BC to 1750 | anywhere | yes |
+| `offhand.style` | `kalasag` | tall wooden Philippine shield | 900 to 1920 | philippines | yes |
+| `offhand.style` | `kite-shield` | long pointed shield | 1000 to 1350 | europe, middle-east | yes |
+| `offhand.style` | `buckler` | small metal shield | 1100 to 1650 | europe | yes |
+| `offhand.style` | `lantern` | lantern on a ring | from 200 BC | anywhere | yes |
+| `offhand.style` | `scroll` | rolled paper | any time | anywhere | yes |
+| `offhand.style` | `torch` | burning torch | any time | anywhere | yes |
+| `offhand.style` | `scabbard` | sheath of a sword | any time | anywhere | yes |
+| `offhand.style` | `tablet` | tablet | from 2010 | anywhere | yes |
+| `offhand.style` | `holo-shield` | shield of light | from 2030 | anywhere | yes |
+<!-- items:end -->
 
 **Photo-head cutouts (opt-in):** on documentary videos created with `--photo-heads` (`PhotoHeads: on` in `brief.md`), set `appearance.photoHead` to attach a cropped real-life face-and-hair PNG cutout to a real person's head bone: `{ "src": "heads/<id>.png", "scale"?: 0.5..1.8, "offsetX"?: -0.4..0.4, "offsetY"?: -0.4..0.4, "flipX"?: boolean, "outline"?: boolean, "anchorY"?: 0..0.5 }`. Remote URLs and non-PNG files are rejected by `npm run validate`; files under `assets/images/` require a license row in `assets/LICENSES.csv`. Keep `hairStyle` and `facialFeatures.skinTone` set so back views fall back cleanly. Reaction symbols (`exclamation`, `question_mark`, `lightbulb`, etc.) always render as the top overlay above both the photo head and headwear.
 
@@ -803,7 +1007,7 @@ Up to 4 `{ "atWord", "who": "extras"|"all", "action"?, "expression"?, "fx"?, "lo
 
 ### Projectiles (`scene3d.projectiles`)
 
-Arrow volleys and ordnance: `{ id?, kind: "arrow" | "bolt" | "bullet" | "cannonball" | "spear", from: [x, y, z], to: [x, y, z], arcHeight?, atWord? | atPct?, durationPct?, count? (1-24), spread?, color?, trailColor?, impactVfx?, landOn?, leadTarget? }`.
+Arrow volleys and ordnance: `{ id?, kind: "arrow" | "bolt" | "bullet" | "cannonball" | "spear", from: [x, y, z], to: [x, y, z], arcHeight?, atWord? | atPct?, durationPct?, count? (1-24), spread?, color?, trailColor?, impactVfx?, landOn?, leadTarget? }`. With 3D people, a single arrow or bolt shot by a standing archer leaves level from their bow, whatever `from` says; give it an `arcHeight` to keep your own path.
 
 - Arrows, bolts and spears (`impactVfx` `"stick"`, the default for them) fly tip-first and **plant in the ground** near `to`, nose down at their fall angle with the head buried, so none are left hanging in the air. Set `landOn: "aim"` only when the shot should stop at the exact `to` height (a wall, door, shield or post).
 - **Moving targets are led:** when `to` is on a crowd block with `moveTo`, or a character with `moveTo` or `choreography`, the volley lands where that target is at impact time, not where it stood when the scene began. Aim `to` at the enemy's starting position. `leadTarget: false` turns this off.
@@ -841,15 +1045,22 @@ Three cameras suit fleets and armies: `raking-bow` (low, from the front corner),
 
 ### Crowds (`scene3d.crowd`)
 
-Up to 6 blocks of background people, drawn with the same 2D articulated characters as the cast:
+Up to 6 blocks of background people, drawn in the same style as the cast: 2D, or 3D in a script with `"characterStyle": "3d"`:
 
-`{ "pos": [x, z], "rows"?, "cols"?, "spacing"?: 0.95, "y"?, "rotY"?, "colors"?, "behavior"?, "wardrobe"?, "faction"?, "moveTo"?, "cheerAtWord"? }`
+`{ "pos": [x, z], "rows"?, "cols"?, "spacing"?: 0.95, "y"?, "rotY"?, "colors"?, "behavior"?, "people"?, "props"?, "wardrobe"?, "lookAt"?, "faction"?, "moveTo"?, "cheerAtWord"? }`
 
-- **Size:** each block draws at most 18 people, however many `rows` × `cols` you ask for, to keep renders fast. Use more blocks for a bigger crowd.
+```json
+"crowd": [
+  { "pos": [0, -2], "rows": 3, "cols": 6, "behavior": "protest", "people": "women", "props": "signs" },
+  { "pos": [0, -7], "rows": 4, "cols": 5, "behavior": "march", "wardrobe": { "clothing": "armor-roman", "gear": "spear", "shield": "scutum" } }
+]
+```
+
+- **Size:** `rows` × `cols`. In 2D each block draws at most 18 people. In 3D everyone is drawn, up to 240 in all the blocks of a scene together; over that, the biggest blocks lose people first.
 - **`behavior`:** `watch` (default), `cheer`, `dance`, `protest`, `march`, `sit`, `stroll`, `panic`, `battle` or `archery`.
 - **Movement:** `moveTo` (`[x, z]`) walks the block to a new place, and any crowd cheers from `cheerAtWord`.
 - **On a ship:** people stand on the deck by themselves. Validation fails if any of them would hang over the water.
-- **`wardrobe`** (all optional; left out, clothes follow the era). These values change the picture:
+- **`wardrobe`** (all optional; left out, clothes follow the era). These values change the picture in 2D:
 
   | Field | Values |
   |---|---|
@@ -861,7 +1072,18 @@ Up to 6 blocks of background people, drawn with the same 2D articulated characte
   | `skinTones`, `hairColors` | 1–6 hex colors shared across the crowd; by default they match the cast |
   | `trimColor` | hex color |
 
-**Accepted but not drawn yet:** the script format also allows `lookAt`, `props` (signs, flags, phones, umbrellas, torches), `wardrobe.shield`, `wardrobe.accessories`, and more `headwear` and `gear` values (such as `turban`, `hood`, `rifle`, `torch`). They pass validation but change nothing on screen. To show one of these, use a named character.
+**Not drawn in 2D:** the script format also allows `people`, `lookAt`, `props` (`signs`, `flags`, `phones`, `umbrellas`, `torches`), `wardrobe.shield`, `wardrobe.accessories`, and more `headwear` and `gear` values (such as `turban`, `hood`, `rifle`, `torch`). They pass validation but change nothing on screen in a 2D video. To show one of these there, use a named character.
+
+**In 3D every one of these is drawn.** Crowds are simpler versions of the same 3D people, with the same clothes, grips and steps:
+
+- **`people`:** `mixed`, `women` or `men`. Left out, armies are men and other crowds are mixed, with some elders and a few children.
+- **Clothes:** follow the era and the places that the story names, as for the cast. `colors` are the colors of their tops; an army in `uniform` or armor wears the first one.
+- **Nobody is like the person beside them:** they differ in face, clothes, color, height and timing.
+- **`props`:** about half of the crowd carries the thing. `wardrobe.gear` gives it to everyone.
+- **`wardrobe.shield`:** `round`, `kite`, `scutum` or `buckler` in the left hand, in `shieldColor`; `none` for none. It is left out with a bow, gun or halberd, which need both hands.
+- **`wardrobe.accessories`:** `pauldrons`, `shoulder-pad`, `belt-plaque`, `sash`, `quiver`, `backpack`, `glasses`; `lantern` and `scabbard` go in the left hand when no shield is there.
+- **`lookAt`:** `[x, z]` that they look at. Left out, they look ahead and now and then to the side.
+- **`sit`:** people sit on a chair, bench or stool that stands at their place; where there is none, a plain wooden bench is drawn.
 
 ### Living worlds (`world`)
 
@@ -896,6 +1118,7 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 | `bend`, `crack`, `collapse`, `wash-away` | Ways to fail; `bend` with `amount` 0 straightens. Only `log`, `beam`, `deck` and `girder` bend or crack | `thing`, `amount` (metres of sag) |
 | `cross` | Walks or rolls to `end`, standing on `over` | `thing`, `end`, `over` (an id, or a list laid end to end), `carry` |
 | `work` | A person does a job: `dig` (shovel), `hammer`, `point`, `look-up` or `wipe` (their forehead). It changes only the person; a hole still needs its own `dig` action on the same word | `thing`, `job`, `at` (for dig, hammer and point) |
+| `react` | A person turns to something and shows a feeling, then goes back to what they were doing. Only with `"characterStyle": "3d"` | `thing`, `expression`, and `toward` (an id) or `at` (a spot) |
 | `dig`, `scour`, `fill` | Make or close a hole; none goes into rock | `at`, `radius`, `depth` |
 | `water` | River height from its usual level, and speed (1 = usual); what is left out stays as it was | `level`, `speed` |
 | `pump-out` | Empties a `wall-box`; the river stays | `thing` |
@@ -907,6 +1130,28 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 | `shake` | An earthquake, strong at first and dying away; `amount` 0 to 1 | `amount` |
 
 - **People** (`"kind": "person"`) are 3D workers. `size` needs their height (the middle number); `wear` may set `clothes`, `band`, `trousers`, `skin`, `hair`, `hat` and `boots`. They start `standing`, walk with `cross`, and are never dropped in, hurt or washed away. Stand them 0.85–1.1 m from a spot to dig and 0.5–0.9 m from one to hammer, 0.45–1.35 m high. Validation warns above the style bible's `worker.walk_m_per_s_max`.
+- **3D people:** with `"characterStyle": "3d"` and the realistic look, they are the same 3D people as in other videos. Each person may set `gender` (`female`, `male`), `age` (`young`, `middle`, `elder`), `build` (`slim`, `average`, `stocky`, `child`) and `appearance`, with the same choices as other characters (no `photoHead`). What is left out is mixed across the crew: women and men, with different faces, builds and hair. The same script always gives the same people.
+- **Their clothes:** anyone without clothes in `appearance` is dressed for work in the story's year: plain working clothes of the time, a hard hat from 1919, a safety vest from 1964. `wear` still sets the colours. For another trade, give `appearance` an outfit. `year` in `world` sets the year people dress for; without it, the earliest year in `topic` counts, else today.
+- **Reacting:** `expression` is `shocked`, `scared`, `surprised`, `worried`, `sad`, `angry`, `curious`, `thinking`, `happy` or `excited`. A reaction takes at least 1.2 s and can't overlap a walk or another reaction. During a job the job waits, tool in hand, then goes on, so let the job end at least 0.8 s after the reaction. People never speak or look at the camera.
+
+```json
+{
+  "characterStyle": "3d",
+  "world": {
+    "year": 1995,
+    "things": [
+      { "id": "deck", "kind": "deck", "size": [18, 0.6, 4], "at": [0, 0, 0], "standing": true },
+      { "id": "ben", "kind": "person", "size": [0.6, 1.72, 0.6], "at": [-14, 0, 3.4], "standing": true, "gender": "male", "age": "middle", "build": "stocky" }
+    ],
+    "events": [
+      { "scene": "s1", "atWord": 0, "do": "work", "thing": "ben", "job": "dig", "at": [-15, 0, 3.4], "seconds": 7 },
+      { "scene": "s1", "atWord": 6, "do": "collapse", "thing": "deck" },
+      { "scene": "s1", "atWord": 7, "do": "react", "thing": "ben", "toward": "deck", "expression": "shocked" }
+    ]
+  }
+}
+```
+
 - **Carrying:** a thing with `standing` and `from` lies at `from` until a `cross` with `carry` takes it to its `at`. Both must be 0.4–0.7 m straight ahead of where the walk starts and ends. Long things go across the way they walk (up to 2.4 m); picking up and setting down take 0.85 s each.
 
 ```json

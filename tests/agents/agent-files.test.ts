@@ -444,3 +444,19 @@ test("one-take videos go to the world-director, and ordinary ones do not", () =>
   expect(read(".claude/agents/scene-director.md")).toMatch(/one-take-cuts`: stop and report/);
   expect(read(".claude/agents/scriptwriter.md")).toContain("npm run -s world-places");
 });
+
+test("make-video knows the Characters question, where it belongs, and that it is asked", () => {
+  const t = read(SKILL), at = (s: string) => { const i = t.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
+  expect(at("**Camera** (header `Camera`")).toBeLessThan(at("**Characters** (header `Characters`"));
+  expect(at("**Characters** (header `Characters`")).toBeLessThan(at("**Photo heads** (header `Photo heads`"));
+  expect(at("`(Recommended) 3D characters`")).toBeLessThan(at("`2D characters`"));
+  at("Should the characters be 2D or 3D?"); at("[--characters 2d|3d] [--photo-heads]"); at("never leave the one-take's `3d` there unsettled");
+  // The question recommends 3D, so 3D is every channel's default.
+  for (const c of readdirSync("channels", { withFileTypes: true }).filter(d => d.isDirectory())) expect(/^  characters: (\w+)/m.exec(read(`channels/${c.name}/style_bible.yaml`))?.[1] === "3d", c.name).toBe(true);
+  expect(t).not.toContain("SWITCHED OFF");
+});
+
+test("the roles know 3D people", () => {
+  for (const [a, words] of Object.entries({ researcher: ["### People", "never from where the person comes from"], "art-director": ["likeness table", "uniform", "newLook", "gender"], "scene-director": ["\"gender\"", "newLook", "uniform", "warn characters:"], "visual-auditor": ["Every slot of every person"], "scene-reviewer": ["Likeness", "Poke-through", "Plain or alike"] }))
+    for (const w of words) expect(read(`.claude/agents/${a}.md`), a).toContain(w);
+});

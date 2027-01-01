@@ -29,6 +29,8 @@ import { RealBursts } from "./real/Bursts";
 import { RealRain } from "./real/Rain";
 import { RealRiver } from "./real/River";
 import { Sky } from "./real/Sky";
+import { CrewContext } from "../people/CrewMember";
+import type { People3d } from "../../lib/people/settings";
 import { Things } from "./Things";
 
 const Rig: React.FC<{ seen: Seen; fov: number; far: number }> = ({ seen, fov, far }) => {
@@ -110,7 +112,7 @@ const Arrow: React.FC<{ from: P3; to: P3; show: number; colour: string }> = ({ f
   </group>;
 };
 
-export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number; height: number; clear: Lens["clear"]; /** The cinematic finish; missing = standard. A draft never has it. */ finish?: Finish3d | undefined }> = ({ plan, frame, width, height, clear, finish: chosen }) => {
+export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number; height: number; clear: Lens["clear"]; /** The cinematic finish; missing = standard. A draft never has it. */ finish?: Finish3d | undefined; /** Settings of 3D people; missing = the older workers. */ people?: People3d | undefined }> = ({ plan, frame, width, height, clear, finish: chosen, people }) => {
   const { style } = plan;
   const { colours } = style;
   const finish = plan.draft ? undefined : chosen;
@@ -163,7 +165,9 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
           {!plan.draft && <group userData={UNMIRRORED}><Grass place={place} pits={state.pits} finish={style.finish} eye={seen.pos} edge={edge} t={frame / plan.fps} /></group>}
           {finish && bits.length > 0 && <group userData={UNMIRRORED}><GroundDetail bits={bits} colours={finish.ground_colours} wet={state.rain} stands={detailNow(place, state, seen.pos, edge)} /></group>}
           {!plan.draft && <RealBursts bursts={state.puffs} finish={style.finish} seconds={1.1} />}
-          <Things things={state.things} colours={colours} worker={style.worker.colours} clip={clip} />
+          <CrewContext.Provider value={people && !plan.draft ? { settings: people, frame, fps: plan.fps, age: plan.era } : null}>
+            <Things things={state.things} colours={colours} worker={style.worker.colours} clip={clip} />
+          </CrewContext.Provider>
         </FinishContext.Provider>
         {plan.draft && <Puffs state={state} colours={colours} />}
         {state.rain > 0 && !plan.draft && <RealRain amount={state.rain} eye={seen.pos} look={seen.lookAt} t={frame / plan.fps} />}

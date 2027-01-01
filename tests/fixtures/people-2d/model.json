@@ -1,0 +1,151 @@
+{
+ "version": 1,
+ "models": {
+  "grid": {
+   "parts": [
+    {
+     "id": "plate",
+     "kind": "plate",
+     "size": {
+      "width": "w",
+      "height": "h",
+      "thickness": "t"
+     },
+     "fixed": true
+    },
+    {
+     "id": "shaft",
+     "kind": "shaft",
+     "size": {
+      "diameter": "sd",
+      "length": "sl"
+     }
+    },
+    {
+     "id": "row0",
+     "kind": "bolt",
+     "size": {
+      "diameter": "pd",
+      "length": "pl"
+     },
+     "options": {
+      "axis": "z"
+     },
+     "repeat": 100
+    },
+    {
+     "id": "row1",
+     "kind": "bolt",
+     "size": {
+      "diameter": "pd",
+      "length": "pl"
+     },
+     "options": {
+      "axis": "z"
+     },
+     "repeat": 100
+    },
+    {
+     "id": "row2",
+     "kind": "bolt",
+     "size": {
+      "diameter": "pd",
+      "length": "pl"
+     },
+     "options": {
+      "axis": "z"
+     },
+     "repeat": 100
+    },
+    {
+     "id": "row3",
+     "kind": "bolt",
+     "size": {
+      "diameter": "pd",
+      "length": "pl"
+     },
+     "options": {
+      "axis": "z"
+     },
+     "repeat": 100
+    },
+    {
+     "id": "row4",
+     "kind": "bolt",
+     "size": {
+      "diameter": "pd",
+      "length": "pl"
+     },
+     "options": {
+      "axis": "z"
+     },
+     "repeat": 100
+    },
+    {
+     "id": "post",
+     "kind": "block",
+     "size": {
+      "length": "sd",
+      "height": "sd",
+      "width": "sl"
+     }
+    }
+   ],
+   "connect": [
+    {
+     "kind": "fixed",
+     "from": "plate.face",
+     "to": "post.back"
+    },
+    {
+     "kind": "bearing",
+     "from": "post.face",
+     "to": "shaft.middle"
+    },
+    {
+     "kind": "fixed",
+     "from": "plate.face",
+     "to": "row0.tip",
+     "offset": "pitch",
+     "rise": "r0"
+    },
+    {
+     "kind": "fixed",
+     "from": "plate.face",
+     "to": "row1.tip",
+     "offset": "pitch",
+     "rise": "r1"
+    },
+    {
+     "kind": "fixed",
+     "from": "plate.face",
+     "to": "row2.tip",
+     "offset": "pitch",
+     "rise": "r2"
+    },
+    {
+     "kind": "fixed",
+     "from": "plate.face",
+     "to": "row3.tip",
+     "offset": "pitch",
+     "rise": "r3"
+    },
+    {
+     "kind": "fixed",
+     "from": "plate.face",
+     "to": "row4.tip",
+     "offset": "pitch",
+     "rise": "r4"
+    }
+   ],
+   "drives": [
+    {
+     "id": "m",
+     "part": "shaft",
+     "action": "turn",
+     "value": "speed"
+    }
+   ]
+  }
+ }
+}

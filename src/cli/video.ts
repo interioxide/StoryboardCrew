@@ -1,3 +1,4 @@
+import { stagePeople } from "../people/crowds.js";
 import { readMachineSheet } from "../script/engineeringChecks.js";
 import { readModelFile } from "../script/modelChecks.js";
 import { spawn } from "node:child_process";
@@ -272,6 +273,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     }
     // Overlays are per video only; a per-video ending overrides the channel's (channel.json ending).
     const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, models: readModelFile(dir).file, imperial: channel.units.imperial, notes: channel.engineeringNotes });
+    stagePeople(plan, pub);
     if (plan.world) for (const [name, file] of Object.entries(await ensureWorldSfx(deps.run, soundFiles([...plan.sfx, ...(plan.loops ?? [])])))) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
     // Checked again here, as real speech moves the camera's stops.
     if (plan.world) for (const h of pathHits(plan.world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE))) deps.log(`warning: with this voice the camera passes through "${h.thing}" after the stop on "${h.stop.look}" (scene ${h.stop.scene})`);

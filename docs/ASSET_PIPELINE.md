@@ -51,6 +51,16 @@ To list models for a video, add a section to its `style-bible.md`:
 ```
 Run it before the scenes are built. A miss is not an error: the scene uses built-in shapes instead. It never runs while rendering.
 
+## The Human Model for 3D Characters
+Every 3D character is mixed from one file, `assets/models/people/people.bin` (4 MB, CC0-1.0, logged in `assets/LICENSES.csv`). It is already in the repo, so rendering needs no download. `npm run build-people` rebuilds it from the MakeHuman community's base mesh:
+
+- It downloads only the files listed in `config/people-model.json`, from one fixed commit, and stops if any file is missing, has changed, isn't on the list or isn't marked CC0. Its answer is always the same file, byte for byte.
+- `-- --from <folder>` reads the files from a folder instead of downloading. `-- --lock` records new checksums after you change the list.
+- MakeHuman's own program code is AGPL and is never used, and community packs under CC-BY are not accepted.
+- Clothes, hair and accessories are made in code, in `remotion/lib/people/`.
+
+A render with 3D characters stops before it starts if the file is missing or damaged, and names this command.
+
 ## Map Regions Data
 `geoMap.regions` reads `assets/maps/admin1-10m.json`, which is already in the repo. `npm run fetch-map-data` downloads Natural Earth's state and province borders and rebuilds it; you only need it to refresh the data. `geoMap.showLakes` reads `assets/maps/lakes-10m.json`, rebuilt by the same command (`-- --lakes` rebuilds only that file). Renders never download anything.
 

@@ -646,6 +646,8 @@ export type Actor3dState = {
   stridePhase: number;
   /** 0..1 how far into its stride a walk / sprint / hop is: eases in from standing and out to a stop (default 1). */
   gait?: number;
+  /** Part of `y` that is the bounce of a drawn body, which 3D people make with their legs. */
+  bob?: number;
   facing: CharacterProfileView;
   expression: ActorExpression;
   /** Expression before the latest expression reaction (eases into `expression`). */
@@ -1579,11 +1581,13 @@ function evaluateActor3dCore(
   }
   // Starting or stopping: the bounce grows and settles with the stride.
   if (gait < 1 && !jumpAirborne && (moveMode === "walk" || moveMode === "sprint" || moveMode === "hop")) y *= gait;
+  const bob = moveMode === "hop" || moveMode === "fall" ? 0 : y;
   y += choreoY;
 
   return {
     x, y, z, moveMode, stridePhase,
     ...(gait < 1 ? { gait } : {}),
+    ...(bob ? { bob } : {}),
     ...(jumpPhase > 0 ? { jumpPhase } : {}),
     ...(jumpCrouch > 0 ? { jumpCrouch } : {}),
     facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, gesture, prevGesture, gestureT, gestureElapsedSec, headBlend, bodyBlend, expressionHeadBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount),
@@ -5497,6 +5501,14 @@ export function seatedSideLegs(
     nearLeg,
     farLeg,
   };
+}
+
+/** How solid a character with `emerge` is: 0 until it starts, then from `initialOpacity` to 1. */
+export function emergedAt(emerge: { startPct: number; endPct: number; initialOpacity?: number } | undefined, pct: number): number {
+  if (!emerge || pct >= emerge.endPct) return 1;
+  if (pct < emerge.startPct) return 0;
+  const first = Math.max(0.001, emerge.initialOpacity ?? 0.3);
+  return first + ((1 - first) * (pct - emerge.startPct)) / Math.max(0.001, emerge.endPct - emerge.startPct);
 }
 
 /** How long a character with `hideAtPct` takes to shrink out of sight. */

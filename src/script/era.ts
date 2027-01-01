@@ -509,7 +509,8 @@ export function checkEraAndTime(source: ScriptJson): string[] {
         if (minCharProp && rank < ERA_RANK[minCharProp]) {
           errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" prop "${ch.prop}" is anachronistic for "${activeEra}" era`);
         }
-        if (ch.appearance) {
+        // What 3D people wear and hold goes by the years of each item (`periodErrors`), not by these older, coarser lists.
+        if (ch.appearance && script.characterStyle !== "3d") {
           const ap = ch.appearance;
           if (ap.headwear?.style) {
             const minHw = APPEARANCE_HEADWEAR_MIN_ERA[ap.headwear.style];
