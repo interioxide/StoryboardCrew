@@ -7,10 +7,10 @@ The owner decides how a video's camera moves, helped by a recommendation judged 
 ## Requirements
 
 ### Requirement: The owner chooses the camera style
-For a new video, `/make-video` SHALL ask how the camera should move, after the story structure is known, offering One-take, One-take with a few cuts and Separate scenes in plain words.
+For a new video, `/make-video` SHALL ask how the camera should move, after the story structure is known, offering One-take, One-take with a few cuts and Separate scenes in plain words. It SHALL NOT make a one-take video unless the owner picked one.
 
 #### Scenario: All styles possible
-- **WHEN** the story's place is ready and the video is vertical
+- **WHEN** the story's place is ready, in a 9:16 or a 16:9 video
 - **THEN** the owner sees the three options and picks one
 
 #### Scenario: Choice given in the command
@@ -48,15 +48,23 @@ When the angle the owner picks after research would change the recommendation, o
 - **THEN** the owner is told and asked how to go on before the script is written
 
 ### Requirement: Impossible options are not offered
-One-take styles SHALL be offered only for vertical videos whose place is ready. If only Separate scenes is left, the question SHALL be skipped and the owner told why in one line.
+One-take styles SHALL be offered for every story, in 9:16 and 16:9. When the story needs ground, water or things to change in a way that no ready place can show, the owner SHALL be told before the script is written.
+
+#### Scenario: Indoor story
+- **WHEN** the story takes place in rooms and on streets, with people talking
+- **THEN** the owner gets the three options, and a one-take goes through those places in one shot
+
+#### Scenario: Landscape video
+- **WHEN** the video is 16:9
+- **THEN** the owner gets the same three options as for a vertical video, and the video stays 16:9
 
 #### Scenario: Place not ready
-- **WHEN** the story needs the inside of a body and no such place is ready
-- **THEN** the video uses separate scenes and the owner is told that this place is not built yet
+- **WHEN** a one-take's story needs a place to be dug up, flooded or cut open, and no such place is ready
+- **THEN** the owner is told and asked how to go on before the script is written
 
 #### Scenario: Asked for in the command
-- **WHEN** `--camera one-take` is passed with `--format 16:9`, or while no place is ready
-- **THEN** the command fails, says why and creates nothing
+- **WHEN** `--camera one-take` is passed, with either screen shape and for any story
+- **THEN** the video is created with that choice
 
 ### Requirement: The choice is recorded and checked
 The choice SHALL be saved in the video's brief. Validation SHALL fail when the script does not match it, and SHALL make no claim when the brief records none.

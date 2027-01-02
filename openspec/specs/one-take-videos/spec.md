@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: A one-take script is a chain of causes
-For a video whose camera choice is a one-take style, the script SHALL open on a simple act and continue as a chain in which each problem comes from the last fix or from a real condition. Each turn SHALL be marked in the script without being spoken.
+For a one-take whose place itself changes, the script SHALL open on a simple act and continue as a chain in which each problem comes from the last fix or from a real condition. Each turn SHALL be marked in the script without being spoken.
 
 #### Scenario: Marked turns
 - **WHEN** a beat is marked as a problem or a fix
@@ -22,11 +22,11 @@ For a video whose camera choice is a one-take style, the script SHALL open on a 
 - **THEN** the chain is made of what changed and what that caused
 
 #### Scenario: Ordinary video
-- **WHEN** the camera choice is separate scenes, or there is none
+- **WHEN** the camera choice is separate scenes, there is none, or the one-take goes through ordinary places
 - **THEN** none of these rules or warnings apply
 
 ### Requirement: Only what can be shown is written
-The script SHALL use only places, things and actions the world can draw. The list given to the writer SHALL come from the same source validation uses.
+The script of a one-take whose place changes SHALL use only places, things and actions the world can draw. The list given to the writer SHALL come from the same source validation uses.
 
 #### Scenario: Something is missing
 - **WHEN** the chosen story cannot be told without a thing that does not exist
@@ -80,16 +80,16 @@ A world video's thumbnail SHALL show the moment chosen in its upload data, or th
 - **THEN** the thumbnail shows the collapse close up
 
 ### Requirement: A ready place is offered
-`/make-video` SHALL offer the one-take styles for stories that fit a place that is ready: the river, or any outdoor land and water that can be described.
+`/make-video` SHALL film a one-take in one changing place when the story needs its place to change and a ready place can show it: the river, or any outdoor land and water that can be described. Any other one-take SHALL go through ordinary places.
 
 #### Scenario: Bridge topic
-- **WHEN** the owner gives a topic about a river bridge for a vertical video
+- **WHEN** the owner gives a topic about a river bridge, in 9:16 or 16:9
 - **THEN** the camera question is asked with all three options
 
 #### Scenario: Topic on a coast
-- **WHEN** the owner gives a topic about a tsunami for a vertical video
+- **WHEN** the owner gives a topic about a tsunami, in 9:16 or 16:9
 - **THEN** the camera question is asked with all three options
 
 #### Scenario: Resumed one-take
-- **WHEN** a one-take video is resumed after its script is approved
+- **WHEN** a one-take whose place changes is resumed after its script is approved
 - **THEN** it continues with the world, not with sets and characters
