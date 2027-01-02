@@ -100,3 +100,14 @@ test.each(DIRS)("%s: the camera never lunges, in any frame of the whole shot", d
   });
   expect(lunges).toEqual([]);
 }, 60_000);
+
+test("a photo head stays the same where a one-take continues or passes into another place", () => {
+  const photoHead = { src: "heads/ben.png" };
+  const plan = planOf(load(raw => {
+    raw.characterStyle = "2d";
+    // s4 continues s3 and leaves the clothes out, so the head has to carry over; s5 is another place.
+    for (const s of raw.scenes) for (const c of s.characters ?? []) if (c.id === "ben") { if (s.continuesShot) delete c.appearance; else c.appearance.photoHead = photoHead; }
+  }));
+  const bens = plan.scenes.flatMap(s => s.characters.filter(c => c.id === "ben").map(c => [s.id, c.appearance?.photoHead?.src]));
+  expect(bens).toEqual(["s3", "s4", "s5", "s6", "s7"].map(id => [id, photoHead.src]));
+});

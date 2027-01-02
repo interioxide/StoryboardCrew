@@ -281,8 +281,9 @@ For any line about how a flush toilet, its S-bend or its water seal works. Read 
 5. **Aim the last shot before a passage** at where the camera leaves, and open the next scene on what its line is about.
 6. **Never cut inside a scene:** no `"smooth": false`, `crash-zoom`, `snap-zoom`, `zoom-out-shock` or `impact-shake` in `shots`.
 7. **Keep it alive.** With no cuts, people and camera carry the pace: every scene has someone doing something, and the camera never settles for more than a second or two, above all in the last scene. Someone who needs another thing in their hand gets it at a join, while they are out of the picture.
-8. Maps, cards, machines, models and the cutaway toilet can't be joined. Show the line with people and things instead; only in `one-take-cuts` may one stand alone between two cuts.
-9. **Look at every join:** run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet --frames 0.05,0.5,0.95` and read the sheet. The way out must be in view before the camera takes it, and no one may stand in it.
+8. **2D people (`Characters: 2d`, or no such line):** never let the camera circle a person, and give everyone in view while it swings (above all in the scene a `past` passage leads into) `"facingMode": "screen"`, or they snap from a back view to a side view. With `PhotoHeads: on` keep each person facing the way their photo looks, unless they have a `_left` or `_right` photo.
+9. Maps, cards, machines, models and the cutaway toilet can't be joined. Show the line with people and things instead; only in `one-take-cuts` may one stand alone between two cuts.
+10. **Look at every join:** run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet --frames 0.05,0.5,0.95` and read the sheet. The way out must be in view before the camera takes it, and no one may stand in it.
 
 ## Realistic look (`Look: realistic` in `brief.md`)
 - Copy it to `script.json` as `"look": "realistic"`; validation fails when they differ. Copy `Finish:` the same way, as `"finish"`, and `Characters:` as `"characterStyle"`; leave out either when `brief.md` has none.

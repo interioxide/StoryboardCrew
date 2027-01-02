@@ -455,12 +455,33 @@ test("every story gets the three camera options, and the screen shape stays", ()
 test("make-video knows the Characters question, where it belongs, and that it is asked", () => {
   const t = read(SKILL), at = (s: string) => { const i = t.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
   expect(at("**Camera** (header `Camera`")).toBeLessThan(at("**Characters** (header `Characters`"));
-  expect(at("**Characters** (header `Characters`")).toBeLessThan(at("**Photo heads** (header `Photo heads`"));
-  expect(at("`(Recommended) 3D characters`")).toBeLessThan(at("`2D characters`"));
-  at("Should the characters be 2D or 3D?"); at("[--characters 2d|3d] [--photo-heads]"); at("never leave the one-take's `3d` there unsettled");
+  // The camera comes first after the channel, then the people, then everything else.
+  const order = ["Which channel is this video for?", "How should the camera move?", "Is this video about real events", "Which voice should narrate", "What should the people look like?", "How should the story be laid out?", "How long should the video be?", "How should the narrator tell it?"].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(at("`(Recommended) 3D characters` —")).toBeLessThan(at("`2D characters` —"));
+  expect(at("`2D characters` —")).toBeLessThan(at("`2D with cutout photo heads` —"));
+  at("[--characters 2d|3d] [--photo-heads]"); at("cutouts are `--characters 2d --photo-heads`");
+  expect(t).not.toMatch(/header `Photo heads`|Real photo heads|Should the characters be 2D or 3D/);
+  for (const f of [".claude/commands/make-video.md", ".agents/workflows/make-video.md"]) {
+    const c = read(f), q = ["Which channel", "How should the camera move?", "What should the people look like?"].map(s => c.indexOf(s));
+    expect(q[0], f).toBeGreaterThan(-1);
+    expect(q, f).toEqual([...q].sort((a, b) => a - b));
+  }
+  expect(read(".claude/commands/make-video.md")).toContain("[--characters 2d|3d|cutout]");
   // The question recommends 3D, so 3D is every channel's default.
   for (const c of readdirSync("channels", { withFileTypes: true }).filter(d => d.isDirectory())) expect(/^  characters: (\w+)/m.exec(read(`channels/${c.name}/style_bible.yaml`))?.[1] === "3d", c.name).toBe(true);
   expect(t).not.toContain("SWITCHED OFF");
+});
+
+test("make-video asks about the people for one-takes too, and keeps the pick when the camera changes", () => {
+  const t = read(SKILL);
+  expect(t).toContain("before you ask **Characters**");
+  expect(t).toContain("This video will use separate scenes instead of a one-take.");
+  expect(t).toMatch(/If the owner picks one, the camera is `scenes`.*next ask what the one-take had skipped \(\*\*Target duration\*\*/);
+  expect(t).toContain("works only with 3D people. Which do you prefer?");
+  expect(t).toMatch(/tell the owner in one line and skip \*\*Target duration\*\*/);
+  expect(t.match(/`Characters:` and `PhotoHeads:` stay as the owner chose them/g)).toHaveLength(2);
+  for (const a of ["scene-director", "scene-reviewer"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/2D people.*facingMode/);
 });
 
 test("the roles know 3D people", () => {

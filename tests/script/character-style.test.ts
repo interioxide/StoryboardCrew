@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { main as newVideo } from "../../src/cli/new-video.js";
-import { characterStyleErrors } from "../../src/cli/validate.js";
+import { changingPlaceErrors, characterStyleErrors } from "../../src/cli/validate.js";
 import { loadChannelBundle, readBriefCharacters } from "../../src/config/channels.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
 import { StyleBibleSchema } from "../../src/config/styleBibleTypes.js";
@@ -76,7 +76,34 @@ describe("new-video --characters", () => {
     expect(heads.style).toBe("2d");
     expect(heads.brief).toContain("PhotoHeads: on");
     expect(make("Luna", "--photo-heads", "--characters", "3d")).toMatchObject({ code: 1, brief: undefined, err: expect.stringContaining("photo heads") });
-    expect(make("Mabini", "--photo-heads", "--camera", "one-take")).toMatchObject({ code: 1, brief: undefined });
+  });
+  it("takes 2D people in a one-take, with or without photo heads", () => {
+    for (const camera of ["one-take", "one-take-cuts"]) {
+      const flat = make(`Flat ${camera}`.replace(/ /g, "-"), "--camera", camera, "--characters", "2d");
+      expect(flat).toMatchObject({ code: 0, style: "2d" });
+      expect(flat.brief).toContain(`Camera: ${camera}`);
+      expect(flat.brief).not.toContain("PhotoHeads");
+      for (const more of [[], ["--characters", "2d"]]) {
+        const heads = make(`Heads-${camera}-${more.length}`, "--camera", camera, "--photo-heads", ...more);
+        expect(heads).toMatchObject({ code: 0, style: "2d" });
+        expect(heads.brief).toContain("PhotoHeads: on");
+      }
+      expect(make(`Solid-${camera}`, "--camera", camera, "--photo-heads", "--characters", "3d")).toMatchObject({ code: 1, brief: undefined });
+    }
+  });
+});
+
+describe("a place that changes", () => {
+  const brief = (...lines: string[]) => ["# Brief", "", ...lines].join("\n");
+  it("has no 2D people in the realistic look, and no photo heads in any look", () => {
+    expect(changingPlaceErrors(brief("Look: realistic", "Characters: 2d", "Shot: world")).join()).toMatch(/Characters: 2d.*Characters: 3d/);
+    expect(changingPlaceErrors(brief("Look: realistic", "Characters: 2d", "Shot: world", "PhotoHeads: on"))).toHaveLength(2);
+    expect(changingPlaceErrors(brief("Look: illustrated", "Characters: 2d", "Shot: world", "PhotoHeads: on"))).toEqual([expect.stringContaining("PhotoHeads: on")]);
+  });
+  it("leaves every other brief alone", () => {
+    for (const lines of [["Look: realistic", "Characters: 3d", "Shot: world"], ["Look: realistic", "Shot: world"], ["Look: illustrated", "Characters: 2d", "Shot: world"], ["Look: realistic", "Characters: 2d", "PhotoHeads: on", "Shot: places"], ["Look: realistic", "Characters: 2d", "Camera: one-take"]])
+      expect(changingPlaceErrors(brief(...lines)), lines.join()).toEqual([]);
+    expect(changingPlaceErrors(undefined)).toEqual([]);
   });
 });
 

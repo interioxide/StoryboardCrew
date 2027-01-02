@@ -150,9 +150,8 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     finish ??= flags.finish;
     const oneTake = camera !== undefined && camera !== "scenes", heads = photoHeads && mode !== "fiction";
     if (characters === "3d" && look !== "realistic") { deps.err("--characters 3d needs the realistic look; use --look realistic or --characters 2d"); return 1; }
-    if (characters === "2d" && oneTake) { deps.err(`--characters 2d: one-take videos have 3D people; leave it out or use --camera scenes`); return 1; }
-    if (heads && (characters === "3d" || (oneTake && look === "realistic"))) { deps.err("--photo-heads: photo heads need 2D characters and separate scenes, and cannot be used with 3D ones; leave out one of the two"); return 1; }
-    characters ??= look !== "realistic" ? "2d" : oneTake ? "3d" : heads ? "2d" : flags.characters;
+    if (heads && characters === "3d") { deps.err("--photo-heads: photo heads need 2D characters, and cannot be used with 3D ones; leave out one of the two"); return 1; }
+    characters ??= look !== "realistic" || heads ? "2d" : oneTake ? "3d" : flags.characters;
   } catch (e) {
     deps.err((e as Error).message);
     return 1;

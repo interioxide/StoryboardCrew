@@ -4,7 +4,7 @@ import { readModelFile } from "../script/modelChecks.js";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CameraStyle } from "../../remotion/lib/world/places.js";
-import { briefShot, briefCamera, briefChannel, briefFormat, briefCharacters, briefFinish, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { readBriefCharacters, readBriefLook, readBriefShot, briefShot, briefCamera, briefChannel, briefFormat, briefCharacters, briefFinish, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
@@ -14,7 +14,7 @@ import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
 import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { chosenStops, worldWarnings } from "../script/worldChecks.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, oneTakeWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings, withStandInMetadata } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefPhotoHeads, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, oneTakeWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings, withStandInMetadata } from "../script/checks.js";
 import { withCarriedState } from "../script/carryOver.js";
 import { peopleWarnings } from "../script/peopleChecks.js";
 import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
@@ -114,6 +114,15 @@ export function characterStyleErrors(script: { characterStyle?: unknown; look?: 
   return out;
 }
 
+/** A place that changes (brief.md `Shot: world`) has no 2D people and no photo heads. Only lines the brief really has count. */
+export function changingPlaceErrors(briefMd: string | undefined): string[] {
+  if (!briefMd || !/^[*_]*Shot\b/im.test(briefMd) || readBriefShot(briefMd) !== "world") return [];
+  const out: string[] = [], fix = "or use Camera: scenes without the Shot: line";
+  if (readBriefLook(briefMd) === "realistic" && readBriefCharacters(briefMd) === "2d") out.push(`brief.md says Shot: world and Characters: 2d, but a place that changes has only 3D people; use Characters: 3d, ${fix}`);
+  if (parseBriefPhotoHeads(briefMd)) out.push(`brief.md says Shot: world and PhotoHeads: on, but a place that changes cannot show photo heads; remove PhotoHeads: on, ${fix}`);
+  return out;
+}
+
 /** Fields that only 2D people have, and that 3D ones pass over. */
 export function characterStyleWarnings(script: { characterStyle?: unknown; scenes?: unknown }): string[] {
   if (script.characterStyle !== "3d") return [];
@@ -170,6 +179,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const rawFinish = (json as { finish?: unknown } | null)?.finish;
   consistency.push(...finishConsistencyErrors(typeof rawFinish === "string" ? rawFinish : undefined, typeof rawLook === "string" ? rawLook : undefined, briefFinish(dir)));
   consistency.push(...characterStyleErrors((json ?? {}) as Parameters<typeof characterStyleErrors>[0], briefCharacters(dir)));
+  consistency.push(...changingPlaceErrors(existsSync(join(dir, "brief.md")) ? readFileSync(join(dir, "brief.md"), "utf8") : undefined));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
   consistency.push(...cameraConsistencyErrors((json as { world?: unknown } | null)?.world, briefCamera(dir), bundle.styleBible.world.max_cuts, (json as { oneTake?: unknown } | null)?.oneTake));

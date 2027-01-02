@@ -61,6 +61,7 @@ The nine questions still apply. The sheet has three tiles per scene: arriving, m
 2. **The way in:** the first tile of the next scene already shows what its line is about, not a wall or the back of a head.
 3. **The same people:** between tiles on both sides of a `continuesShot` nothing appears, vanishes or changes; across a `passage` people keep their face and clothes unless time has passed.
 4. **Alive:** the three tiles of a scene differ. The last scene ends on a picture worth holding.
+5. **2D people:** no one flips from a back view to a side or front view because the camera moved (fix: `facingMode: "screen"`), and a photo head looks the way its body faces.
 A tile caught during a passage may show both places or a dark or white picture; that is meant. Fixes go to the scene-director and name the scene, the field (`passage.at`, `shots`, a character's `pos`) and the change.
 
 ## One-take videos (`world` in `script.json`)
