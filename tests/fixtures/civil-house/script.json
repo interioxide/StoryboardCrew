@@ -1,0 +1,192 @@
+{
+ "version": 1,
+ "slug": "civil-house",
+ "topic": "civil-house",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A house is built in layers, one over another.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "civil-house",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A house is built in layers, one over another.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "house",
+     "azimuth": 32,
+     "labels": [
+      {
+       "part": "roof",
+       "text": "Roof",
+       "atPct": 0.02
+      },
+      {
+       "part": "cladding",
+       "text": "Cladding",
+       "atPct": 0.02
+      },
+      {
+       "part": "floor",
+       "text": "Floor",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Under the cladding sits the sheathing, then insulation between timber studs.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "house",
+     "azimuth": 22,
+     "peel": [
+      {
+       "parts": [
+        "roof",
+        "cladding"
+       ],
+       "atPct": 0.05
+      },
+      {
+       "parts": [
+        "sheathing"
+       ],
+       "atPct": 0.35
+      }
+     ],
+     "labels": [
+      {
+       "part": "insulation",
+       "text": "Insulation",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Behind them are the frame, the water pipes and the wiring.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "house",
+     "azimuth": 14,
+     "peel": [
+      {
+       "parts": [
+        "roof",
+        "cladding",
+        "sheathing",
+        "insulation"
+       ],
+       "atPct": 0
+      },
+      {
+       "parts": [
+        "lining"
+       ],
+       "atPct": 0.05
+      }
+     ],
+     "states": [
+      {
+       "state": "on",
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "frame",
+       "text": "Stud frame",
+       "atPct": 0.02
+      },
+      {
+       "part": "panel",
+       "text": "Consumer unit",
+       "atPct": 0.02
+      },
+      {
+       "part": "riser",
+       "text": "Water pipe",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

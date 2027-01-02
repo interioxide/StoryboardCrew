@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "name": "Ford 8.8 open differential",
+ "values": {
+  "axleRatio": {
+   "value": 3.73,
+   "unit": "ratio",
+   "basis": "sourced",
+   "label": "Axle ratio",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle"
+  },
+  "ringDiameter": {
+   "value": 223.5,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Ring gear",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle"
+  },
+  "ringTeeth": {
+   "value": 41,
+   "unit": "count",
+   "basis": "typical",
+   "label": "Ring gear teeth",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+  },
+  "pinionTeeth": {
+   "value": 11,
+   "unit": "count",
+   "basis": "typical",
+   "label": "Pinion teeth",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+  },
+  "sideTeeth": {
+   "value": 16,
+   "unit": "count",
+   "basis": "typical",
+   "label": "Side gear teeth",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+  },
+  "spiderTeeth": {
+   "value": 10,
+   "unit": "count",
+   "basis": "typical",
+   "label": "Small gear teeth",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+  },
+  "gearModule": {
+   "value": 5.2,
+   "unit": "mm",
+   "basis": "typical",
+   "label": "Ring tooth size",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+  },
+  "sideModule": {
+   "value": 5,
+   "unit": "mm",
+   "basis": "typical",
+   "label": "Small tooth size",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+  },
+  "pressureAngle": {
+   "value": 20,
+   "unit": "deg",
+   "basis": "typical",
+   "label": "Pressure angle",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+  },
+  "faceWidth": {
+   "value": 32,
+   "unit": "mm",
+   "basis": "typical",
+   "label": "Gear width",
+   "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+   "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+  },
+  "pinionSpeed": {
+   "value": 1000,
+   "unit": "rpm",
+   "basis": "illustrative",
+   "label": "Pinion speed"
+  }
+ }
+}

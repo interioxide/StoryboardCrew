@@ -1,0 +1,121 @@
+{
+  "summary": "A sea from deep ocean to a beach, for a tsunami that starts at the seafloor and grows toward shore.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "seabed",
+        "kind": "seabed",
+        "fixed": true,
+        "size": {
+          "depth": "width"
+        },
+        "values": {
+          "left": "left",
+          "right": "right",
+          "deep": "deep",
+          "shelf": "shelf",
+          "slopeAt": "slopeAt",
+          "shelfAt": "shelfAt",
+          "shoreAt": "shoreAt",
+          "land": "land",
+          "tall": "tall"
+        },
+        "options": {
+          "rock": "sediment"
+        }
+      }
+    ],
+    "connect": [],
+    "tsunami": {
+      "seabed": "seabed",
+      "source": "source",
+      "height": "waveHeight",
+      "waveTall": "waveTall"
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Coast",
+    "values": {
+      "left": {
+        "value": -200,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Left end"
+      },
+      "right": {
+        "value": 200,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Right end"
+      },
+      "deep": {
+        "value": 4000,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ocean depth"
+      },
+      "shelf": {
+        "value": 250,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Shelf depth"
+      },
+      "slopeAt": {
+        "value": 40,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Slope starts"
+      },
+      "shelfAt": {
+        "value": 100,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Shelf starts"
+      },
+      "shoreAt": {
+        "value": 170,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Beach"
+      },
+      "land": {
+        "value": 200,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Land height"
+      },
+      "tall": {
+        "value": 20,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Depth drawn taller"
+      },
+      "width": {
+        "value": 60,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Block width"
+      },
+      "source": {
+        "value": -60,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Where the floor lifts"
+      },
+      "waveHeight": {
+        "value": 1,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wave height at sea"
+      },
+      "waveTall": {
+        "value": 8000,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Wave drawn taller"
+      }
+    }
+  }
+}

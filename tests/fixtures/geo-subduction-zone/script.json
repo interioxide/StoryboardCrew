@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "slug": "geo-subduction-zone",
+ "topic": "geo-subduction-zone",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "An ocean plate sinks under land and leaves a trench.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-subduction-zone",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "An ocean plate sinks under land and leaves a trench.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "p",
+     "azimuth": 14,
+     "drift": {
+      "atPct": 0.05,
+      "years": 2000000.0
+     },
+     "labels": [
+      {
+       "part": "oceanPlate",
+       "text": "Ocean plate",
+       "atPct": 0.02
+      },
+      {
+       "part": "continent",
+       "text": "Continent",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

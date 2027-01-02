@@ -1,0 +1,831 @@
+{
+ "version": 1,
+ "slug": "people-crowd",
+ "topic": "3D crowds: an audience, a march, a panic, an army and more",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Why did London's great fire spread so fast across the timber city?",
+  "measuredSeconds": 3.8
+ },
+ "narrationSeconds": 18,
+ "scenes": [
+  {
+   "id": "audience",
+   "role": "body",
+   "narration": "The speaker talks while a seated audience listens, then everyone cheers.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "day",
+    "ground": {
+     "kind": "wood"
+    },
+    "era": "modern",
+    "crowd": [
+     {
+      "pos": [
+       0,
+       -1.6
+      ],
+      "rows": 3,
+      "cols": 6,
+      "behavior": "sit",
+      "cheerAtPct": 0.6
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "speaker",
+     "role": "citizen",
+     "expression": "happy",
+     "action": "presenting",
+     "position": "left",
+     "x": -1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blazer",
+       "color": "#2F3A4E"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#2A2F3A"
+      },
+      "footwear": {
+       "style": "shoes",
+       "color": "#2E211A"
+      }
+     }
+    },
+    {
+     "id": "speaker-2",
+     "role": "citizen",
+     "expression": "happy",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blazer",
+       "color": "#2F3A4E"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#2A2F3A"
+      },
+      "footwear": {
+       "style": "shoes",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "march",
+   "role": "body",
+   "narration": "The general leads his legion as it marches on the dusty road.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "sunset",
+    "ground": {
+     "kind": "dirt"
+    },
+    "era": "ancient",
+    "crowd": [
+     {
+      "pos": [
+       0,
+       -6
+      ],
+      "moveTo": [
+       0,
+       -2
+      ],
+      "rows": 4,
+      "cols": 5,
+      "behavior": "march",
+      "wardrobe": {
+       "clothing": "armor-roman",
+       "shield": "scutum",
+       "gear": "spear"
+      },
+      "colors": [
+       "#8C2A26"
+      ]
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "general",
+     "role": "citizen",
+     "expression": "determined",
+     "action": "standing",
+     "position": "left",
+     "x": -1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "cuirass",
+       "color": "#A9A59A"
+      },
+      "lowerClothing": {
+       "style": "armor-tassets",
+       "color": "#6B4428"
+      },
+      "footwear": {
+       "style": "sandals",
+       "color": "#2E211A"
+      },
+      "headwear": {
+       "style": "helmet",
+       "color": "#B08D46",
+       "crestColor": "#8C2F2B"
+      }
+     }
+    },
+    {
+     "id": "general-2",
+     "role": "citizen",
+     "expression": "determined",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "cuirass",
+       "color": "#A9A59A"
+      },
+      "lowerClothing": {
+       "style": "armor-tassets",
+       "color": "#6B4428"
+      },
+      "footwear": {
+       "style": "sandals",
+       "color": "#2E211A"
+      },
+      "headwear": {
+       "style": "helmet",
+       "color": "#B08D46",
+       "crestColor": "#8C2F2B"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "panic",
+   "role": "body",
+   "narration": "People run in panic through the street as the ground shakes.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "day",
+    "ground": {
+     "kind": "asphalt"
+    },
+    "era": "modern",
+    "crowd": [
+     {
+      "pos": [
+       -2,
+       -6
+      ],
+      "moveTo": [
+       1,
+       0.5
+      ],
+      "rows": 4,
+      "cols": 4,
+      "behavior": "panic"
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "witness",
+     "role": "citizen",
+     "expression": "shocked",
+     "action": "shocked",
+     "position": "left",
+     "x": -1.7,
+     "z": 0.6,
+     "gender": "female",
+     "appearance": {
+      "hairStyle": {
+       "style": "ponytail",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blouse",
+       "color": "#9A4A44"
+      },
+      "lowerClothing": {
+       "style": "jeans",
+       "color": "#34465E"
+      },
+      "footwear": {
+       "style": "sneakers",
+       "color": "#2E211A"
+      }
+     }
+    },
+    {
+     "id": "witness-2",
+     "role": "citizen",
+     "expression": "shocked",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 0.6,
+     "gender": "female",
+     "appearance": {
+      "hairStyle": {
+       "style": "ponytail",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blouse",
+       "color": "#9A4A44"
+      },
+      "lowerClothing": {
+       "style": "jeans",
+       "color": "#34465E"
+      },
+      "footwear": {
+       "style": "sneakers",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "army",
+   "role": "body",
+   "narration": "Two armies meet on the field and their shields and spears clash.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "day",
+    "ground": {
+     "kind": "grass"
+    },
+    "era": "medieval",
+    "crowd": [
+     {
+      "pos": [
+       -2.2,
+       -1.5
+      ],
+      "rows": 3,
+      "cols": 3,
+      "behavior": "battle",
+      "faction": "ally",
+      "wardrobe": {
+       "clothing": "armor-plate"
+      },
+      "colors": [
+       "#2F4A78"
+      ]
+     },
+     {
+      "pos": [
+       2.2,
+       -1.5
+      ],
+      "rows": 3,
+      "cols": 3,
+      "behavior": "battle",
+      "faction": "enemy",
+      "wardrobe": {
+       "clothing": "armor-plate"
+      },
+      "colors": [
+       "#8C2A26"
+      ]
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "knight",
+     "role": "citizen",
+     "expression": "determined",
+     "action": "standing",
+     "position": "left",
+     "x": -1.7,
+     "z": 1,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "cuirass",
+       "color": "#A9AFB4"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A4438"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    },
+    {
+     "id": "knight-2",
+     "role": "citizen",
+     "expression": "determined",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 1,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "cuirass",
+       "color": "#A9AFB4"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A4438"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "protest",
+   "role": "body",
+   "narration": "Workers protest in the square with signs and flags held high.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "day",
+    "ground": {
+     "kind": "cobble"
+    },
+    "era": "modern",
+    "crowd": [
+     {
+      "pos": [
+       0,
+       -1.5
+      ],
+      "rows": 3,
+      "cols": 5,
+      "behavior": "protest",
+      "props": "signs",
+      "people": "women"
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "leader",
+     "role": "citizen",
+     "expression": "shouting",
+     "action": "megaphone_shout",
+     "position": "left",
+     "x": -1.7,
+     "z": 0.6,
+     "gender": "female",
+     "appearance": {
+      "hairStyle": {
+       "style": "ponytail",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blouse",
+       "color": "#9A4A44"
+      },
+      "lowerClothing": {
+       "style": "jeans",
+       "color": "#34465E"
+      },
+      "footwear": {
+       "style": "sneakers",
+       "color": "#2E211A"
+      }
+     }
+    },
+    {
+     "id": "leader-2",
+     "role": "citizen",
+     "expression": "shouting",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 0.6,
+     "gender": "female",
+     "appearance": {
+      "hairStyle": {
+       "style": "ponytail",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blouse",
+       "color": "#9A4A44"
+      },
+      "lowerClothing": {
+       "style": "jeans",
+       "color": "#34465E"
+      },
+      "footwear": {
+       "style": "sneakers",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "archers",
+   "role": "body",
+   "narration": "Rows of archers draw their bows and let the arrows fly.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "sunset",
+    "ground": {
+     "kind": "grass"
+    },
+    "era": "medieval",
+    "crowd": [
+     {
+      "pos": [
+       0,
+       -2
+      ],
+      "rows": 2,
+      "cols": 5,
+      "behavior": "archery",
+      "rotY": 0.9
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "captain",
+     "role": "citizen",
+     "expression": "determined",
+     "action": "pointing",
+     "position": "left",
+     "x": -1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "tunic",
+       "color": "#6B4428"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A4438"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    },
+    {
+     "id": "captain-2",
+     "role": "citizen",
+     "expression": "determined",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "tunic",
+       "color": "#6B4428"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A4438"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "market",
+   "role": "body",
+   "narration": "Neighbors stroll and dance at the old town market all afternoon.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "day",
+    "ground": {
+     "kind": "dirt"
+    },
+    "era": "early-modern",
+    "crowd": [
+     {
+      "pos": [
+       -1.8,
+       -1.5
+      ],
+      "rows": 2,
+      "cols": 4,
+      "behavior": "stroll"
+     },
+     {
+      "pos": [
+       1.9,
+       -1.5
+      ],
+      "rows": 2,
+      "cols": 3,
+      "behavior": "dance"
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "seller",
+     "role": "citizen",
+     "expression": "happy",
+     "action": "standing",
+     "position": "left",
+     "x": -1.7,
+     "z": 1,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "shirt",
+       "color": "#3F6E8C"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A3B2E"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    },
+    {
+     "id": "seller-2",
+     "role": "citizen",
+     "expression": "happy",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 1,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "shirt",
+       "color": "#3F6E8C"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A3B2E"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "largest",
+   "role": "body",
+   "narration": "A huge crowd fills the whole square from one end to the other.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "day",
+    "ground": {
+     "kind": "cobble"
+    },
+    "era": "modern",
+    "crowd": [
+     {
+      "pos": [
+       0,
+       -2
+      ],
+      "rows": 8,
+      "cols": 14,
+      "behavior": "watch",
+      "props": "none"
+     },
+     {
+      "pos": [
+       0,
+       -11
+      ],
+      "rows": 8,
+      "cols": 14,
+      "behavior": "cheer",
+      "props": "flags"
+     },
+     {
+      "pos": [
+       0,
+       -20
+      ],
+      "rows": 8,
+      "cols": 14,
+      "behavior": "watch",
+      "props": "phones"
+     },
+     {
+      "pos": [
+       0,
+       -29
+      ],
+      "rows": 8,
+      "cols": 14,
+      "behavior": "cheer",
+      "props": "umbrellas"
+     },
+     {
+      "pos": [
+       0,
+       -38
+      ],
+      "rows": 8,
+      "cols": 14,
+      "behavior": "watch",
+      "props": "none"
+     },
+     {
+      "pos": [
+       0,
+       -47
+      ],
+      "rows": 8,
+      "cols": 14,
+      "behavior": "cheer",
+      "props": "none"
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "host",
+     "role": "citizen",
+     "expression": "happy",
+     "action": "presenting",
+     "position": "left",
+     "x": -1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blazer",
+       "color": "#2F3A4E"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#2A2F3A"
+      },
+      "footwear": {
+       "style": "shoes",
+       "color": "#2E211A"
+      }
+     }
+    },
+    {
+     "id": "host-2",
+     "role": "citizen",
+     "expression": "happy",
+     "action": "standing",
+     "position": "right",
+     "x": 1.7,
+     "z": 0.6,
+     "gender": "male",
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "upperClothing": {
+       "style": "blazer",
+       "color": "#2F3A4E"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#2A2F3A"
+      },
+      "footwear": {
+       "style": "shoes",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  }
+ ],
+ "metadata": {
+  "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+  "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+  "hashtags": [
+   "#history",
+   "#london",
+   "#GreatFireOfLondon"
+  ],
+  "thumbnailText": "Four days burning",
+  "heroSceneId": "audience"
+ },
+ "characterStyle": "3d",
+ "look": "realistic",
+ "finish": "cinematic"
+}

@@ -1,0 +1,69 @@
+{
+ "version": 1,
+ "slug": "geo-v-pair",
+ "topic": "geo-v-pair",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A shield is far wider and flatter than a stratovolcano.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-v-pair",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A shield is far wider and flatter than a stratovolcano.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "p",
+     "azimuth": 8,
+     "labels": [
+      {
+       "part": "a-layer6",
+       "text": "Shield",
+       "atPct": 0.02
+      },
+      {
+       "part": "b-layer8",
+       "text": "Stratovolcano",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

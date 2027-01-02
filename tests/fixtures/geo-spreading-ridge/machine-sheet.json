@@ -1,0 +1,186 @@
+{
+ "version": 1,
+ "name": "Spreading Ridge",
+ "values": {
+  "length": {
+   "value": 600,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Block length"
+  },
+  "depth": {
+   "value": 150,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Block width"
+  },
+  "back": {
+   "value": 146,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Mantle width"
+  },
+  "zero": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Middle"
+  },
+  "left": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Left end"
+  },
+  "right": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Right end"
+  },
+  "faultAt": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Middle"
+  },
+  "dip": {
+   "value": 90,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Upright"
+  },
+  "foldHeight": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Fold"
+  },
+  "foldLength": {
+   "value": 600,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Fold length"
+  },
+  "plateSpeed": {
+   "value": 25,
+   "unit": "mm/year",
+   "basis": "illustrative",
+   "label": "Spreading speed"
+  },
+  "b-mantle": {
+   "value": -100,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-mantle": {
+   "value": 50,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-mantle": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-mantle": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-plateLeft": {
+   "value": -50,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-plateLeft": {
+   "value": 40,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-plateLeft": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-plateLeft": {
+   "value": -1,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-plateRight": {
+   "value": -50,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-plateRight": {
+   "value": 40,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-plateRight": {
+   "value": 1,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-plateRight": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-newRock": {
+   "value": -50,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-newRock": {
+   "value": 38,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-newRock": {
+   "value": -1,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-newRock": {
+   "value": 1,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "trench": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Trench"
+  },
+  "dive": {
+   "value": 0,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "No slab"
+  },
+  "floor": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  }
+ }
+}

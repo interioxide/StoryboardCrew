@@ -1,7 +1,10 @@
+import { glowFlashes } from "../../remotion/lib/finish.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, safeZonePixels } from "../config/styleBible.js";
+import { soundFiles } from "../../remotion/lib/world/sounds.js";
+import { worldSoundPath } from "../render/worldSfx.js";
 import { checkAssetsLicensed, loadLicenseLedger, type LicenseEntry } from "../assets/licenses.js";
 import { detectFrozenRanges, detectSilenceGaps, frozenPct, measureLoudness, probe, type LoudnessStats, type Probe } from "../render/finish.js";
 import type { Run } from "../render/ffmpeg.js";
@@ -171,9 +174,11 @@ export function evaluateQa(inp: QaInputs): QaReport {
   });
 
   if (inp.frozenRanges) {
-    // The outro card is meant to hold still; only the story counts.
-    const outro = plan.scenes.find(sc => sc.role === "outro");
-    const excluded: [number, number][] = outro ? [[outro.startFrame / plan.fps, (outro.startFrame + outro.durationFrames) / plan.fps]] : [];
+    // The outro card is meant to hold still. Engineering scenes move slowly on purpose, to stay on what is being
+    // narrated. Neither counts.
+    const excluded = plan.scenes
+      .filter(sc => sc.role === "outro" || sc.scene3d?.machine || sc.scene3d?.model)
+      .map((sc): [number, number] => [sc.startFrame / plan.fps, (sc.startFrame + sc.durationFrames) / plan.fps]);
     const pct = frozenPct(inp.frozenRanges, p.durationSeconds, excluded);
     const limit = b.pacing.max_static_frame_pct ?? 5;
     checks.push({
@@ -184,12 +189,22 @@ export function evaluateQa(inp: QaInputs): QaReport {
     });
   }
 
+  if (plan.world?.draft) checks.push({
+    category: "Pacing",
+    name: "Finished Picture",
+    status: "FAIL",
+    detail: "This video is a draft: its world is drawn in plain stand-in shapes. It is for checking story and camera, not for publishing. Take `draft` out of `world` to finish it",
+  });
+
   const hookScene = plan.scenes[0];
   const hookHasFrame1Motion = Boolean(
     hookScene && (
+      plan.world ||
       (hookScene.camera && hookScene.camera.move !== "static") ||
       (hookScene.scene3d && hookScene.scene3d.camera !== "static") ||
       hookScene.geoMap ||
+      // Its camera and water are always moving; Never-Still Frame measures that in the finished picture.
+      hookScene.scene3d?.toilet ||
       hookScene.characters.length > 0
     ),
   );
@@ -256,6 +271,7 @@ export function evaluateQa(inp: QaInputs): QaReport {
   const flashFrames: number[] = [];
   for (const sc of plan.scenes) {
     if (sc.fx?.includes("impact_flash")) flashFrames.push(sc.startFrame + (sc.revealFrames[0] ?? 0));
+    if (plan.finish === "cinematic") flashFrames.push(...glowFlashes({ ...sc, vfx: sc.scene3d?.vfx }));
   }
   const peakFlashes = maxFlashesInAnySecond(flashFrames, plan.fps);
   checks.push({
@@ -266,7 +282,8 @@ export function evaluateQa(inp: QaInputs): QaReport {
   });
 
   // 8. Licensing
-  const referencedAssets: string[] = ["@fontsource/montserrat", ".cache/sfx/pop.wav"];
+  const referencedAssets: string[] = ["@fontsource/poppins", ".cache/sfx/pop.wav"];
+  referencedAssets.push(...soundFiles([...(plan.sfx ?? []), ...(plan.loops ?? [])]).map(f => worldSoundPath(f)));
   if (plan.music) referencedAssets.push(`assets/${plan.music.src}`);
   if (script.scenes.some(s => (s.characters?.length ?? 0) > 0)) referencedAssets.push("config/rig.json");
   for (const s of script.scenes) {

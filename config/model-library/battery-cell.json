@@ -1,0 +1,242 @@
+{
+  "summary": "One lithium-ion cell opened flat, lighting a lamp: ions cross inside, electrons go round outside. States `discharge`, `half`, `charge`, `fail`.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "cell",
+        "kind": "cell",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "values": {
+          "voltage": "cellVoltage"
+        },
+        "fixed": true
+      },
+      {
+        "id": "copper",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "copper"
+        }
+      },
+      {
+        "id": "anode",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "anode"
+        }
+      },
+      {
+        "id": "separator",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "separator"
+        }
+      },
+      {
+        "id": "cathode",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "cathode"
+        }
+      },
+      {
+        "id": "aluminium",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "aluminium"
+        }
+      },
+      {
+        "id": "lamp",
+        "kind": "lamp",
+        "size": {
+          "width": "lamp"
+        },
+        "values": {
+          "power": "lampPower",
+          "voltage": "cellVoltage"
+        }
+      },
+      {
+        "id": "out",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "cell.live",
+          "lamp.b"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "back",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "lamp.a",
+          "cell.neutral"
+        ],
+        "options": {
+          "role": "live"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "copper.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "anode.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "separator.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "cathode.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "aluminium.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.middle",
+        "to": "lamp.middle",
+        "offset": "level",
+        "rise": "above"
+      }
+    ],
+    "states": [
+      {
+        "id": "discharge",
+        "set": {
+          "cell.charging": false,
+          "cell.level": 0.9
+        }
+      },
+      {
+        "id": "half",
+        "set": {
+          "cell.charging": false,
+          "cell.level": 0.4
+        }
+      },
+      {
+        "id": "charge",
+        "set": {
+          "cell.charging": true,
+          "cell.level": 0.6
+        }
+      },
+      {
+        "id": "fail",
+        "set": {
+          "cell.failing": true
+        }
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Lithium-ion cell",
+    "values": {
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      },
+      "wire": {
+        "value": 6,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "width": {
+        "value": 320,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawn width"
+      },
+      "height": {
+        "value": 240,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawn height"
+      },
+      "cellVoltage": {
+        "value": 3.7,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Cell voltage"
+      },
+      "lampPower": {
+        "value": 5,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Lamp power"
+      },
+      "lamp": {
+        "value": 100,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Lamp width"
+      },
+      "above": {
+        "value": 330,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Lamp height"
+      }
+    }
+  }
+}

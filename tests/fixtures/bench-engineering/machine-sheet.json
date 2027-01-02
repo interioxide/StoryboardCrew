@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "machine": "four-stroke-engine",
+  "name": "Honda Wave110 engine",
+  "values": {
+    "bore": {
+      "value": 50,
+      "unit": "mm",
+      "basis": "sourced",
+      "source": "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf",
+      "label": "Bore",
+      "sigFigs": 5
+    },
+    "stroke": {
+      "value": 55.6,
+      "unit": "mm",
+      "basis": "sourced",
+      "source": "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf",
+      "label": "Stroke",
+      "sigFigs": 5
+    },
+    "displacement": {
+      "unit": "cm3",
+      "basis": "derived",
+      "formula": "displacement",
+      "label": "Displacement"
+    },
+    "publishedDisplacement": {
+      "value": 109,
+      "unit": "cm3",
+      "basis": "sourced",
+      "source": "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf",
+      "label": "Published displacement",
+      "crossCheck": "displacement"
+    },
+    "compressionRatio": {
+      "value": 9,
+      "unit": "ratio",
+      "basis": "sourced",
+      "source": "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf",
+      "label": "Compression ratio"
+    },
+    "speed": {
+      "value": 1400,
+      "unit": "rpm",
+      "basis": "sourced",
+      "source": "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf",
+      "label": "Idle speed"
+    },
+    "rodLength": {
+      "value": 83.4,
+      "unit": "mm",
+      "basis": "typical",
+      "source": "https://en.wikipedia.org/wiki/Piston_motion_equations",
+      "note": "Three times the crank radius, as in the example dimensions; not Honda's figure.",
+      "label": "Connecting rod"
+    },
+    "ivoBtdc": {
+      "value": 10,
+      "unit": "deg",
+      "basis": "typical",
+      "source": "https://archive.nptel.ac.in/content/storage2/courses/112104033/lecture1/1_4.htm",
+      "note": "Middle of the typical range for spark-ignition engines, not Honda's figure for this engine.",
+      "label": "Intake opens"
+    },
+    "ivcAbdc": {
+      "value": 50,
+      "unit": "deg",
+      "basis": "typical",
+      "source": "https://archive.nptel.ac.in/content/storage2/courses/112104033/lecture1/1_4.htm",
+      "note": "Middle of the typical range for spark-ignition engines, not Honda's figure for this engine.",
+      "label": "Intake closes"
+    },
+    "evoBbdc": {
+      "value": 40,
+      "unit": "deg",
+      "basis": "typical",
+      "source": "https://archive.nptel.ac.in/content/storage2/courses/112104033/lecture1/1_4.htm",
+      "note": "Middle of the typical range for spark-ignition engines, not Honda's figure for this engine.",
+      "label": "Exhaust opens"
+    },
+    "evcAtdc": {
+      "value": 12,
+      "unit": "deg",
+      "basis": "typical",
+      "source": "https://archive.nptel.ac.in/content/storage2/courses/112104033/lecture1/1_4.htm",
+      "note": "Middle of the typical range for spark-ignition engines, not Honda's figure for this engine.",
+      "label": "Exhaust closes"
+    },
+    "sparkBtdc": {
+      "value": 25,
+      "unit": "deg",
+      "basis": "typical",
+      "source": "https://archive.nptel.ac.in/content/storage2/courses/112104033/lecture1/1_4.htm",
+      "note": "Middle of the typical range for spark-ignition engines, not Honda's figure for this engine.",
+      "label": "Spark"
+    },
+    "intakeValveDiameter": {
+      "value": 24,
+      "unit": "mm",
+      "basis": "illustrative",
+      "label": "Intake valve"
+    },
+    "exhaustValveDiameter": {
+      "value": 21,
+      "unit": "mm",
+      "basis": "illustrative",
+      "label": "Exhaust valve"
+    },
+    "valveLift": {
+      "value": 6,
+      "unit": "mm",
+      "basis": "illustrative",
+      "label": "Valve lift"
+    }
+  },
+  "materials": {
+    "cylinder-block": "aluminium",
+    "cylinder-head": "aluminium",
+    "crankshaft": "forged-steel",
+    "connecting-rod": "forged-steel",
+    "piston": "aluminium",
+    "piston-pin": "forged-steel",
+    "piston-rings": "cast-iron",
+    "camshaft": "cast-iron",
+    "intake-rocker": "forged-steel",
+    "exhaust-rocker": "forged-steel",
+    "timing-drive": "forged-steel",
+    "intake-valve": "forged-steel",
+    "exhaust-valve": "forged-steel",
+    "valve-springs": "forged-steel",
+    "spark-plug": "forged-steel"
+  }
+}

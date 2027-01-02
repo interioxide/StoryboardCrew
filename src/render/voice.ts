@@ -45,6 +45,8 @@ export type VoiceOpts = {
   voiceChain?: VoiceChainOpts;
   /** Mark month dates for English (Tagalog channel on ElevenLabs): only lines with a date get a new synthKey. */
   englishDates?: boolean;
+  /** Pronounce calendar day numbers as cardinals ("December 1" -> "December one") for Tagalog channels. */
+  cardinalDates?: boolean;
 };
 
 const asTool = (e: unknown, what: string) =>
@@ -69,10 +71,14 @@ export function planVoices(scenes: Scene[], o: VoiceOpts): VoicePlanItem[] {
   const chainTag = o.voiceChain ? JSON.stringify(o.voiceChain) : "";
   return scenes.map(s => {
     const parsed = parseTaggedNarration(s.narration);
-    const expanded = expandNumbersForTts(parsed.spokenText, { markEnglishDates: o.englishDates ?? false });
+    const expanded = expandNumbersForTts(parsed.spokenText, {
+      markEnglishDates: o.englishDates ?? false,
+      cardinalDates: o.cardinalDates ?? false,
+    });
     const text = applyPronunciation(expanded, o.pronunciation ?? {});
     const rawKey = synthKey(o.voice, text);
-    const key = outKey(rawKey, chainTag);
+    // [pause] changes the silence trimming but not the spoken text, so it has to be part of the processed file's key.
+    const key = outKey(rawKey, o.voiceChain && parsed.hasPause ? `${chainTag}|pause` : chainTag);
     const p = paths(o.dir, s.id);
     const stored = index[s.id];
     // A legacy string entry that matches the old key means these exact files came from this voice + text + chain.

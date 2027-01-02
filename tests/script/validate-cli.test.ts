@@ -26,11 +26,16 @@ const HOOK_DNA_WARNINGS = [
 ];
 
 test("validates a draft script.md", () => {
-  expect(run(join(copyFixture(false), "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", ...HOOK_DNA_WARNINGS, "OK"] });
+  const dir = copyFixture(false);
+  writeFileSync(join(dir, "brief.md"), "Channel: wizzy-en\n");
+  expect(run(join(dir, "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", ...HOOK_DNA_WARNINGS, "OK"] });
 });
 test("validates script.json against approved script.md", () => {
   // Shot-length warnings are advisory: printed, but validation still passes.
-  expect(run(join(copyFixture(true), "script.json"))).toMatchObject({
+  const dir = copyFixture(true);
+  const p = join(dir, "script.json");
+  writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf8")), channel: "wizzy-en" }));
+  expect(run(p)).toMatchObject({
     code: 0,
     out: [
       "channel: wizzy-en",
@@ -44,6 +49,17 @@ test("validates script.json against approved script.md", () => {
       "OK",
     ],
   });
+});
+test("lists each automatic camera with its reason, without failing", () => {
+  const dir = copyFixture(true);
+  const p = join(dir, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  const scene = j.scenes.find((s: { role: string; scene3d?: object }) => s.role === "body" && s.scene3d);
+  delete scene.scene3d.camera;
+  writeFileSync(p, JSON.stringify({ ...j, channel: "wizzy-en" }));
+  const r = run(p);
+  expect(r.code).toBe(0);
+  expect(r.out.filter(l => l.startsWith("auto camera:"))).toEqual([expect.stringMatching(new RegExp(`^auto camera: scene ${scene.id} [a-z-]+ \\(.+\\)$`))]);
 });
 test("script.json against a draft script.md fails with one error per line", () => {
   const r = run(join(copyFixture(false), "script.json"));
@@ -135,6 +151,7 @@ test("Tagalog channels print grammar warnings (non-blocking) from docs/TAGALOG_G
   main([p], { log: s => out.push(s), err: s => out.push(s), channelsRoot });
   expect(out.join("\n")).toMatch(/^warn tagalog: outro: "Like, Share and Follow"/m);
   // English channels get no Tagalog warnings
+  writeFileSync(join(dir, "brief.md"), "Channel: wizzy-en\n");
   const out2: string[] = [];
   main([p], { log: s => out2.push(s), err: s => out2.push(s) });
   expect(out2.join("\n")).not.toContain("warn tagalog");
@@ -152,4 +169,22 @@ test("brief.md Format: 16:9 with a 9:16 script.json is reported", () => {
   const r = run(join(dir, "script.json"));
   expect(r.code).toBe(1);
   expect(r.out).toContain('script.json format "short-9x16" does not match brief.md Format: 16:9');
+});
+
+test("accepts a living world without scene pictures, and prints the camera stops it chose", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "val-")), "v");
+  cpSync("tests/fixtures/living-world", dir, { recursive: true });
+  const p = join(dir, "script.json");
+  expect(run(p)).toMatchObject({ code: 0, out: ["channel: kahit-ano-tl", "OK"] });
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  writeFileSync(p, JSON.stringify({ ...j, world: { ...j.world, stops: [] } }));
+  expect(run(p).out).toContainEqual(expect.stringMatching(/^world camera: 0\.0 s, scene s1, act of log \(it arrives\)$/));
+  writeFileSync(p, JSON.stringify({ ...j, world: undefined }));
+  expect(run(p).out).toContain("scene s2: must include scene3d or geoMap");
+});
+test("script.json is held to the camera choice in brief.md", () => {
+  const dir = copyFixture(true);
+  const check = (camera: string) => { writeFileSync(join(dir, "brief.md"), `Channel: wizzy-en\n${camera}`); return run(join(dir, "script.json")).out.join("\n"); };
+  expect(check("Camera: one-take\n")).toMatch(/no "world" or "oneTake", and brief\.md Camera: one-take needs one of them/);
+  for (const ok of ["Camera: scenes\n", ""]) expect(check(ok)).not.toMatch(/Camera/);
 });

@@ -1,6 +1,6 @@
 import React from "react";
 import * as THREE from "three";
-import { toonGradient } from "../toon";
+import { SurfaceMaterial } from "../materials";
 import { Box, Cyl, Sph, type KindProps } from "./prims";
 
 const BODY = "#EAE8E1";
@@ -70,7 +70,6 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
   const headYaw = Math.sin(t * 0.85) * 0.36;
   const bladeSpin = -t * 14.0;
   const bladeGeo = getFanBladeGeo();
-  const grad = toonGradient(3);
 
   // Front spoke geometry: from r0=0.078, z0=0.072 to r1=0.368, z1=0.004
   const fDr = 0.368 - 0.078;
@@ -101,7 +100,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
         {(["#E05A47", "#F4F3EE", "#B8DDD8", color] as const).map((btnColor, bi) => (
           <mesh key={bi} position={[-0.051 + bi * 0.034, 0.02, 0.005]} userData={{ ink: false }} castShadow>
             <boxGeometry args={[0.022, 0.016, 0.036]} />
-            <meshToonMaterial color={btnColor} gradientMap={grad} />
+            <SurfaceMaterial kind="plastic" color={btnColor} />
           </mesh>
         ))}
       </group>
@@ -125,11 +124,11 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
         {/* Subtle rear motor cooling vent rings */}
         <mesh position={[0, 0, -0.21]} userData={{ ink: false }}>
           <torusGeometry args={[0.068, 0.006, 6, 18]} />
-          <meshToonMaterial color={SLATE} gradientMap={grad} />
+          <SurfaceMaterial kind="metal" color={SLATE} />
         </mesh>
         <mesh position={[0, 0, -0.228]} userData={{ ink: false }}>
           <torusGeometry args={[0.04, 0.005, 6, 16]} />
-          <meshToonMaterial color={SLATE} gradientMap={grad} />
+          <SurfaceMaterial kind="metal" color={SLATE} />
         </mesh>
 
         {/* Top oscillation clutch pull-knob */}
@@ -144,7 +143,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
           {[0, 1, 2].map(bi => (
             <group key={bi} rotation={[0, 0, (bi * Math.PI * 2) / 3]}>
               <mesh geometry={bladeGeo} rotation={[0, 0.34, 0]} castShadow receiveShadow>
-                <meshToonMaterial color={color} gradientMap={grad} />
+                <SurfaceMaterial kind="plastic" color={color} />
               </mesh>
             </group>
           ))}
@@ -155,7 +154,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
           {/* Solid outer guard rim band (inked for clean circular silhouette) */}
           <mesh castShadow receiveShadow>
             <torusGeometry args={[0.37, 0.016, 10, 36]} />
-            <meshToonMaterial color={CHROME} gradientMap={grad} />
+            <SurfaceMaterial kind="metal" color={CHROME} />
           </mesh>
 
           {/* 4 outer guard rim locking clips */}
@@ -169,7 +168,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
                 userData={{ ink: false }}
               >
                 <boxGeometry args={[0.036, 0.028, 0.042]} />
-                <meshToonMaterial color={SLATE} gradientMap={grad} />
+                <SurfaceMaterial kind="metal" color={SLATE} />
               </mesh>
             );
           })}
@@ -178,7 +177,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
           {FRONT_RINGS.map((ring, ri) => (
             <mesh key={`fr-${ri}`} position={[0, 0, ring.z]} userData={{ ink: false }}>
               <torusGeometry args={[ring.r, 0.0055, 6, 28]} />
-              <meshToonMaterial color={WIRE_FRONT} gradientMap={grad} />
+              <SurfaceMaterial kind="metal" color={WIRE_FRONT} />
             </mesh>
           ))}
 
@@ -189,7 +188,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
               <group key={`fs-${si}`} rotation={[0, 0, a]}>
                 <mesh position={[fMidR, 0, fMidZ]} rotation={[0, -fTilt, Math.PI / 2]} userData={{ ink: false }}>
                   <cylinderGeometry args={[0.0045, 0.0045, fLen, 6]} />
-                  <meshToonMaterial color={WIRE_FRONT} gradientMap={grad} />
+                  <SurfaceMaterial kind="metal" color={WIRE_FRONT} />
                 </mesh>
               </group>
             );
@@ -199,7 +198,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
           {REAR_RINGS.map((ring, ri) => (
             <mesh key={`rr-${ri}`} position={[0, 0, ring.z]} userData={{ ink: false }}>
               <torusGeometry args={[ring.r, 0.005, 6, 24]} />
-              <meshToonMaterial color={WIRE_REAR} gradientMap={grad} />
+              <SurfaceMaterial kind="metal" color={WIRE_REAR} />
             </mesh>
           ))}
 
@@ -210,7 +209,7 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
               <group key={`rs-${si}`} rotation={[0, 0, a]}>
                 <mesh position={[rMidR, 0, rMidZ]} rotation={[0, -rTilt, Math.PI / 2]} userData={{ ink: false }}>
                   <cylinderGeometry args={[0.0042, 0.0042, rLen, 6]} />
-                  <meshToonMaterial color={WIRE_REAR} gradientMap={grad} />
+                  <SurfaceMaterial kind="metal" color={WIRE_REAR} />
                 </mesh>
               </group>
             );
@@ -220,11 +219,11 @@ export const ElectricFan: React.FC<KindProps> = ({ color = "#2A9D8F", frame = 0,
           <Cyl rt={0.084} rb={0.084} h={0.014} p={[0, 0, 0.074]} r={[Math.PI / 2, 0, 0]} c={CHROME} seg={20} />
           <mesh position={[0, 0, 0.076]} rotation={[Math.PI / 2, 0, 0]} userData={{ ink: false }}>
             <cylinderGeometry args={[0.068, 0.068, 0.016, 20]} />
-            <meshToonMaterial color={color} gradientMap={grad} />
+            <SurfaceMaterial kind="plastic" color={color} />
           </mesh>
           <mesh position={[0, 0, 0.078]} rotation={[Math.PI / 2, 0, 0]} userData={{ ink: false }}>
             <cylinderGeometry args={[0.026, 0.026, 0.018, 16]} />
-            <meshToonMaterial color="#F8FAFC" gradientMap={grad} />
+            <SurfaceMaterial kind="plastic" color="#F8FAFC" />
           </mesh>
         </group>
       </group>

@@ -1,0 +1,135 @@
+{
+ "version": 1,
+ "slug": "car-diesel",
+ "topic": "VW 2.0 TDI (EA189)",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A diesel has no spark plug: it squeezes air until it is hot.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 10,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A diesel has no spark plug: it squeezes air until it is hot.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Engine",
+    "title": "Diesel"
+   },
+   "onScreenText": [
+    "Diesel"
+   ],
+   "characters": [],
+   "sources": [
+    "https://motor-car.net/audi-engines/item/20030-vw-ea189"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "machine": {
+     "type": "car-engine",
+     "displayScale": 3,
+     "motion": {
+      "shownRpm": 20
+     },
+     "cut": {
+      "parts": [
+       "cylinder-block",
+       "cylinder-head",
+       "water-jacket",
+       "oil-pan"
+      ],
+      "axis": "x",
+      "at": 0,
+      "atPct": 0
+     },
+     "flow": true,
+     "labels": [
+      {
+       "part": "piston",
+       "value": "compressionRatio",
+       "atPct": 0.1
+      },
+      {
+       "part": "fuel-injector",
+       "text": "Injector",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Then fuel sprays into that hot air and burns.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Engine",
+    "title": "Injection"
+   },
+   "onScreenText": [
+    "Injection"
+   ],
+   "characters": [],
+   "sources": [
+    "https://motor-car.net/audi-engines/item/20030-vw-ea189"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "machine": {
+     "type": "car-engine",
+     "displayScale": 3,
+     "motion": {
+      "shownRpm": 20
+     },
+     "cut": {
+      "parts": [
+       "cylinder-block",
+       "cylinder-head",
+       "water-jacket",
+       "oil-pan"
+      ],
+      "axis": "x",
+      "at": 0,
+      "atPct": 0
+     },
+     "flow": true,
+     "strokeName": true,
+     "labels": [
+      {
+       "part": "fuel-injector",
+       "text": "Fuel spray",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

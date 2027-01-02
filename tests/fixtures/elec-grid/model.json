@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "models": {
+  "grid": {
+   "use": "power-grid"
+  },
+  "tx": {
+   "use": "transformer"
+  }
+ }
+}

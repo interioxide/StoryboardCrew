@@ -1,0 +1,84 @@
+{
+ "version": 1,
+ "name": "Deck truss",
+ "values": {
+  "bay": {
+   "value": 8,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Bay"
+  },
+  "depth": {
+   "value": 6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Truss depth"
+  },
+  "member": {
+   "value": 0.4,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Member"
+  },
+  "joint": {
+   "value": 0.6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Joint"
+  },
+  "stiffness": {
+   "value": 200,
+   "unit": "GPa",
+   "basis": "illustrative",
+   "label": "Steel stiffness"
+  },
+  "clear": {
+   "value": 0.2,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Wheels above chord"
+  },
+  "start": {
+   "value": 2,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Truck start"
+  },
+  "run": {
+   "value": 28,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Truck travel"
+  },
+  "truckLength": {
+   "value": 6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Truck length"
+  },
+  "truckHeight": {
+   "value": 3,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Truck height"
+  },
+  "truckWidth": {
+   "value": 2.5,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Truck width"
+  },
+  "truckMass": {
+   "value": 30,
+   "unit": "t",
+   "basis": "illustrative",
+   "label": "Truck"
+  },
+  "sag": {
+   "value": 0.2,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Sag"
+  }
+ }
+}

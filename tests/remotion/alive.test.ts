@@ -27,3 +27,13 @@ test("blinkAmountAt produces periodic blinks and eyeDartAt moves pupils over tim
   const d2 = eyeDartAt(140, 30, cfg, 99);
   expect(d1.x !== d2.x || d1.y !== d2.y).toBe(true);
 });
+
+test("actorBlinkAmount eases smoothly between 0 and 1 across a blink window", async () => {
+  const { actorBlinkAmount, isActorBlinking } = await import("../../remotion/lib/actor3d.js");
+  const vals = Array.from({ length: 160 }, (_, f) => actorBlinkAmount(f, "blink_tester"));
+  expect(vals.some(v => v === 1)).toBe(true);
+  expect(vals.some(v => v > 0.1 && v < 0.7)).toBe(true);
+  expect(vals.some(v => v === 0)).toBe(true);
+  const firstPeak = vals.findIndex(v => v === 1);
+  expect(isActorBlinking(firstPeak, "blink_tester")).toBe(true);
+});

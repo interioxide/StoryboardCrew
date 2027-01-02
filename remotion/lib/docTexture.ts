@@ -535,7 +535,7 @@ function lineRegion(kind: DocRevealSpec["kind"]): [number, number] {
 }
 
 /** One key line on a transparent strip (wiped on left to right as it is written, or popped in as a bubble). */
-function drawLine(ctx: CanvasRenderingContext2D, W: number, H: number, line: DocRevealSpec["lines"][number], hand: boolean, look: DocLook, sizeFrac: number, kind: DocRevealSpec["kind"]): LineInk {
+function drawLine(ctx: CanvasRenderingContext2D, W: number, H: number, line: DocRevealSpec["lines"][number], hand: boolean, look: DocLook, sizeFrac: number, kind: DocRevealSpec["kind"], left?: number): LineInk {
   if (kind === "phone") return drawBubble(ctx, W, H, line.text, !!line.me, sizeFrac);
   const font = lineFont(look, hand);
   const [x0, x1] = lineRegion(kind);
@@ -544,9 +544,9 @@ function drawLine(ctx: CanvasRenderingContext2D, W: number, H: number, line: Doc
   ctx.fillStyle = look.ink;
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
-  const cx = ((x0 + x1) / 2) * W;
-  ctx.fillText(line.text, cx, H * 0.55);
   const tw = ctx.measureText(line.text).width;
+  const cx = left !== undefined ? left * W + tw / 2 : ((x0 + x1) / 2) * W;
+  ctx.fillText(line.text, cx, H * 0.55);
   return { cx: cx / W, textFrac: tw / W };
 }
 
@@ -615,8 +615,8 @@ function drawStamp(ctx: CanvasRenderingContext2D, W: number, H: number, text: st
 
 export type DocTextures = {
   base: THREE.CanvasTexture;
-  /** Base with every line and the stamp baked in (the held prop and wide shots). */
-  full: THREE.CanvasTexture;
+  /** Base with every line written, before any stamp or crossing out (the page in the holder's hands). */
+  written: THREE.CanvasTexture;
   lines: ({ tex: THREE.CanvasTexture } & LineInk)[];
   stamp?: THREE.CanvasTexture;
   layout: DocLayout;
@@ -634,7 +634,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
 /** Every texture one document needs (cached per spec and look). Call after loadDocFonts() resolves. */
 export function docTextures(spec: DocRevealSpec, look: DocLook, paperAspect: number): DocTextures | null {
   if (typeof document === "undefined") return null;
-  const key = JSON.stringify([spec.kind, spec.title, spec.smallPrint, spec.lines.map(l => [l.text, l.hand, l.me]), spec.stamp?.text, spec.stamp?.color, spec.strike, look, spec.style]);
+  const key = JSON.stringify([spec.kind, spec.title, spec.smallPrint, spec.lines.map(l => [l.text, l.hand, l.me]), spec.stamp?.text, spec.stamp?.color, spec.stamp?.onLine, spec.strike, look, spec.style]);
   const hit = cache.get(key);
   if (hit) return hit;
   const W = DOC_TEX_W;
@@ -649,7 +649,7 @@ export function docTextures(spec: DocRevealSpec, look: DocLook, paperAspect: num
     const lay = layout.lines[i]!;
     const lh = Math.max(8, Math.round(lay.height * H));
     const [lc, lctx] = canvas(W, lh);
-    const ink = drawLine(lctx, W, lh, l, l.hand ?? handDefault, look, lay.size, spec.kind);
+    const ink = drawLine(lctx, W, lh, l, l.hand ?? handDefault, look, lay.size, spec.kind, layout.linesLeft);
     fctx.drawImage(lc, 0, Math.round((lay.y - lay.height / 2) * H));
     return { tex: toTexture(lc), ...ink };
   });
@@ -660,14 +660,8 @@ export function docTextures(spec: DocRevealSpec, look: DocLook, paperAspect: num
     const [sc, sctx] = canvas(sw, sh);
     drawStamp(sctx, sw, sh, spec.stamp.text, spec.stamp.color ?? look.stamp, look);
     stamp = toTexture(sc);
-    fctx.save();
-    fctx.translate(layout.stamp.x * W, layout.stamp.y * H);
-    fctx.rotate(layout.stamp.rot);
-    fctx.globalAlpha = 0.92;
-    fctx.drawImage(sc, (-layout.stamp.w * W) / 2, (-layout.stamp.h * H) / 2, layout.stamp.w * W, layout.stamp.h * H);
-    fctx.restore();
   }
-  const out: DocTextures = { base: toTexture(bc), full: toTexture(fc), lines, ...(stamp ? { stamp } : {}), layout };
+  const out: DocTextures = { base: toTexture(bc), written: toTexture(fc), lines, ...(stamp ? { stamp } : {}), layout };
   cache.set(key, out);
   return out;
 }

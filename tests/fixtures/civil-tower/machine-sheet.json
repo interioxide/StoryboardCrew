@@ -1,0 +1,240 @@
+{
+ "version": 1,
+ "name": "Office tower",
+ "values": {
+  "length": {
+   "value": 30,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Building length"
+  },
+  "width": {
+   "value": 20,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Building width"
+  },
+  "storeys": {
+   "value": 40,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Storeys"
+  },
+  "storeyHeight": {
+   "value": 4,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Storey height"
+  },
+  "height": {
+   "unit": "m",
+   "basis": "derived",
+   "label": "Height",
+   "formula": "buildingHeight"
+  },
+  "footing": {
+   "value": 5,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Foundation"
+  },
+  "baseLength": {
+   "value": 36,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Foundation length"
+  },
+  "baseWidth": {
+   "value": 26,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Foundation width"
+  },
+  "slab": {
+   "value": 0.4,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Floor slab"
+  },
+  "column": {
+   "value": 0.9,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Column"
+  },
+  "bay": {
+   "value": 7.5,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Column spacing"
+  },
+  "beam": {
+   "value": 0.7,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Beam depth"
+  },
+  "coreLength": {
+   "value": 10,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Core length"
+  },
+  "coreWidth": {
+   "value": 7,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Core width"
+  },
+  "coreWall": {
+   "value": 0.5,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Core wall"
+  },
+  "stairLength": {
+   "value": 4,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Stair length"
+  },
+  "stairWidth": {
+   "value": 2.5,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Stair width"
+  },
+  "riser": {
+   "value": 0.3,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Stair step"
+  },
+  "pane": {
+   "value": 3,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Glass panel"
+  },
+  "glass": {
+   "value": 0.1,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Glass"
+  },
+  "skinLength": {
+   "value": 30.6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Facade length"
+  },
+  "skinWidth": {
+   "value": 20.6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Facade width"
+  },
+  "car": {
+   "value": 2.6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Lift car"
+  },
+  "carHeight": {
+   "value": 3,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Lift car height"
+  },
+  "carX": {
+   "value": 2.6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Lift position"
+  },
+  "carLow": {
+   "value": 2,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Lift start"
+  },
+  "travel": {
+   "value": 150,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Lift travel"
+  },
+  "stairX": {
+   "value": -2.4,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Stair position"
+  },
+  "naturalPeriod": {
+   "value": 4,
+   "unit": "s",
+   "basis": "illustrative",
+   "label": "Sway rhythm"
+  },
+  "damping": {
+   "value": 2,
+   "unit": "percent",
+   "basis": "illustrative",
+   "label": "Damping"
+  },
+  "floorMass": {
+   "value": 900,
+   "unit": "t",
+   "basis": "illustrative",
+   "label": "One floor"
+  },
+  "shakePeriod": {
+   "value": 4,
+   "unit": "s",
+   "basis": "illustrative",
+   "label": "Ground rhythm"
+  },
+  "shakeMovement": {
+   "value": 100,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Ground movement"
+  },
+  "damperMass": {
+   "value": 600,
+   "unit": "t",
+   "basis": "illustrative",
+   "label": "Damper"
+  },
+  "damperSize": {
+   "value": 6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Damper across"
+  },
+  "isolatorPeriod": {
+   "value": 8,
+   "unit": "s",
+   "basis": "illustrative",
+   "label": "Bearing rhythm"
+  },
+  "bearing": {
+   "value": 2,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Bearing height"
+  },
+  "damperUp": {
+   "value": 150,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Damper height"
+  },
+  "half": {
+   "value": 80,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Half height"
+  }
+ }
+}

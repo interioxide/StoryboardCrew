@@ -1,0 +1,475 @@
+{
+ "version": 1,
+ "models": {
+  "truss": {
+   "parts": [
+    {
+     "id": "a",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     },
+     "options": {
+      "support": "pin"
+     },
+     "fixed": true
+    },
+    {
+     "id": "t1",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     },
+     "options": {
+      "support": "none"
+     }
+    },
+    {
+     "id": "t2",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     },
+     "options": {
+      "support": "none"
+     }
+    },
+    {
+     "id": "t3",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     },
+     "options": {
+      "support": "none"
+     }
+    },
+    {
+     "id": "t4",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     },
+     "options": {
+      "support": "roller"
+     }
+    },
+    {
+     "id": "b0",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     }
+    },
+    {
+     "id": "b1",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     }
+    },
+    {
+     "id": "b2",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     }
+    },
+    {
+     "id": "b3",
+     "kind": "joint",
+     "size": {
+      "size": "joint"
+     }
+    },
+    {
+     "id": "top0",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "a.centre",
+      "t1.centre"
+     ]
+    },
+    {
+     "id": "up0",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b0.centre",
+      "a.centre"
+     ]
+    },
+    {
+     "id": "down0",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b0.centre",
+      "t1.centre"
+     ]
+    },
+    {
+     "id": "top1",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "t1.centre",
+      "t2.centre"
+     ]
+    },
+    {
+     "id": "up1",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b1.centre",
+      "t1.centre"
+     ]
+    },
+    {
+     "id": "down1",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b1.centre",
+      "t2.centre"
+     ]
+    },
+    {
+     "id": "top2",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "t2.centre",
+      "t3.centre"
+     ]
+    },
+    {
+     "id": "up2",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b2.centre",
+      "t2.centre"
+     ]
+    },
+    {
+     "id": "down2",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b2.centre",
+      "t3.centre"
+     ]
+    },
+    {
+     "id": "top3",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "t3.centre",
+      "t4.centre"
+     ]
+    },
+    {
+     "id": "up3",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b3.centre",
+      "t3.centre"
+     ]
+    },
+    {
+     "id": "down3",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b3.centre",
+      "t4.centre"
+     ]
+    },
+    {
+     "id": "low0",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b0.centre",
+      "b1.centre"
+     ]
+    },
+    {
+     "id": "low1",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b1.centre",
+      "b2.centre"
+     ]
+    },
+    {
+     "id": "low2",
+     "kind": "beam",
+     "size": {
+      "depth": "member",
+      "width": "member"
+     },
+     "values": {
+      "modulus": "stiffness"
+     },
+     "options": {
+      "joint": "pinned"
+     },
+     "ends": [
+      "b2.centre",
+      "b3.centre"
+     ]
+    },
+    {
+     "id": "truck",
+     "kind": "truck",
+     "size": {
+      "length": "truckLength",
+      "height": "truckHeight",
+      "width": "truckWidth"
+     },
+     "values": {
+      "mass": "truckMass"
+     }
+    }
+   ],
+   "connect": [
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "t1.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 1
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "t2.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 2
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "t3.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 3
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "t4.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 4
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "b0.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 0.5
+     },
+     "rise": {
+      "ref": "depth",
+      "times": -1
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "b1.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 1.5
+     },
+     "rise": {
+      "ref": "depth",
+      "times": -1
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "b2.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 2.5
+     },
+     "rise": {
+      "ref": "depth",
+      "times": -1
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "a.centre",
+     "to": "b3.centre",
+     "offset": {
+      "ref": "bay",
+      "times": 3.5
+     },
+     "rise": {
+      "ref": "depth",
+      "times": -1
+     }
+    },
+    {
+     "kind": "slider",
+     "from": "a.centre",
+     "to": "truck.base",
+     "offset": "start",
+     "rise": "clear"
+    }
+   ],
+   "drives": [
+    {
+     "id": "cross",
+     "part": "truck",
+     "action": "slide",
+     "value": "run"
+    }
+   ]
+  }
+ }
+}

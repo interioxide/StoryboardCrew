@@ -1,0 +1,118 @@
+{
+ "version": 1,
+ "name": "Nissan Leaf 80 kW motor (2012)",
+ "values": {
+  "peakPower": {
+   "value": 80,
+   "unit": "kW",
+   "basis": "sourced",
+   "label": "Peak power",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "peakTorque": {
+   "value": 280,
+   "unit": "Nm",
+   "basis": "sourced",
+   "label": "Peak torque",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "maxSpeed": {
+   "value": 10390,
+   "unit": "rpm",
+   "basis": "sourced",
+   "label": "Top speed",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "poles": {
+   "value": 8,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "Poles",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "slots": {
+   "value": 48,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "Stator slots",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "statorDiameter": {
+   "value": 198,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Stator diameter",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "rotorDiameter": {
+   "value": 130,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Rotor diameter",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "stackLength": {
+   "value": 151,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Stack length",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "gearRatio": {
+   "value": 7.94,
+   "unit": "ratio",
+   "basis": "sourced",
+   "label": "Reduction",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "dcVoltage": {
+   "value": 375,
+   "unit": "V",
+   "basis": "sourced",
+   "label": "Battery-side voltage",
+   "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+  },
+  "airGap": {
+   "value": 0.7,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Air gap"
+  },
+  "turnsPerCoil": {
+   "value": 8,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Turns per coil"
+  },
+  "drawnTurns": {
+   "value": 4,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Turns drawn"
+  },
+  "shownSpeed": {
+   "value": 3000,
+   "unit": "rpm",
+   "basis": "illustrative",
+   "label": "Motor speed"
+  },
+  "frequency": {
+   "unit": "Hz",
+   "basis": "derived",
+   "formula": "supplyFrequency",
+   "label": "Supply frequency"
+  },
+  "fieldSpeed": {
+   "unit": "rpm",
+   "basis": "derived",
+   "formula": "fieldSpeed",
+   "label": "Field speed"
+  },
+  "one": {
+   "value": 1,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Power"
+  }
+ }
+}

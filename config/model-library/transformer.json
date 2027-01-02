@@ -1,0 +1,262 @@
+{
+  "summary": "A step-down transformer feeding a lamp; change the turns for another ratio.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "core",
+        "kind": "transformer",
+        "size": {
+          "width": "core"
+        },
+        "values": {
+          "primaryTurns": "primary",
+          "secondaryTurns": "secondary",
+          "resistance": "windingOhms"
+        },
+        "fixed": true
+      },
+      {
+        "id": "coreIn",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "primary",
+          "drawn": "drawnPrimary"
+        }
+      },
+      {
+        "id": "coreOut",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "secondary",
+          "drawn": "drawnSecondary"
+        }
+      },
+      {
+        "id": "source",
+        "kind": "supply",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "voltage": "supplyVoltage",
+          "frequency": "frequency"
+        }
+      },
+      {
+        "id": "lamp",
+        "kind": "lamp",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "power": "lampPower",
+          "voltage": "lampVolts"
+        }
+      },
+      {
+        "id": "in1",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "source.live",
+          "core.p1"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "in2",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "core.p2",
+          "source.neutral"
+        ],
+        "options": {
+          "role": "neutral"
+        }
+      },
+      {
+        "id": "out1",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "core.s1",
+          "lamp.a"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "out2",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "lamp.b",
+          "core.s2"
+        ],
+        "options": {
+          "role": "neutral"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "core.left",
+        "to": "coreIn.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "core.right",
+        "to": "coreOut.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "core.middle",
+        "to": "source.middle",
+        "offset": "back",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "core.middle",
+        "to": "lamp.middle",
+        "offset": "o1",
+        "rise": "level"
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Step-down transformer",
+    "values": {
+      "core": {
+        "value": 120,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Core width"
+      },
+      "coil": {
+        "value": 48,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Coil diameter"
+      },
+      "coilLength": {
+        "value": 60,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Coil length"
+      },
+      "wire": {
+        "value": 6,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      },
+      "windingOhms": {
+        "value": 0.5,
+        "unit": "ohm",
+        "basis": "illustrative",
+        "label": "Primary resistance"
+      },
+      "device": {
+        "value": 90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Part width"
+      },
+      "frequency": {
+        "value": 50,
+        "unit": "Hz",
+        "basis": "illustrative",
+        "label": "Frequency"
+      },
+      "supplyVoltage": {
+        "value": 100,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Primary voltage"
+      },
+      "primary": {
+        "value": 400,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Primary turns"
+      },
+      "secondary": {
+        "value": 40,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Secondary turns"
+      },
+      "drawnPrimary": {
+        "value": 20,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns drawn"
+      },
+      "drawnSecondary": {
+        "value": 2,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns drawn, out"
+      },
+      "lampPower": {
+        "value": 10,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Lamp"
+      },
+      "lampVolts": {
+        "value": 10,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Lamp voltage"
+      },
+      "o1": {
+        "value": 230,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Spacing 1"
+      },
+      "back": {
+        "value": -230,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Spacing back"
+      }
+    }
+  }
+}

@@ -1,0 +1,208 @@
+{
+ "version": 1,
+ "slug": "elec-grid",
+ "topic": "Power grid",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A transformer trades voltage for current using two coils and iron.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A transformer trades voltage for current using two coils and iron.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Step down"
+   },
+   "onScreenText": [
+    "Step down"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "tx",
+     "azimuth": 20,
+     "labels": [
+      {
+       "part": "source",
+       "text": "100 volts",
+       "atPct": 0.1
+      },
+      {
+       "part": "lamp",
+       "text": "10 volts",
+       "atPct": 0.1
+      },
+      {
+       "part": "core",
+       "text": "Iron core",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Power leaves the station, gets stepped up, travels far, then steps down.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "The grid"
+   },
+   "onScreenText": [
+    "The grid"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "grid",
+     "azimuth": 0,
+     "highlight": [
+      {
+       "parts": [
+        "generator",
+        "gen1",
+        "gen2"
+       ],
+       "atPct": 0
+      },
+      {
+       "parts": [
+        "stepUp",
+        "stepUpIn",
+        "stepUpOut"
+       ],
+       "atPct": 0.25
+      },
+      {
+       "parts": [
+        "transmission",
+        "return",
+        "tower"
+       ],
+       "atPct": 0.5
+      },
+      {
+       "parts": [
+        "substation",
+        "substationIn",
+        "substationOut",
+        "local",
+        "localIn",
+        "localOut",
+        "load",
+        "house"
+       ],
+       "atPct": 0.75
+      }
+     ],
+     "labels": [
+      {
+       "part": "generator",
+       "text": "25,000 V",
+       "atPct": 0.1
+      },
+      {
+       "part": "tower",
+       "text": "400,000 V",
+       "atPct": 0.5
+      },
+      {
+       "part": "house",
+       "text": "230 V",
+       "atPct": 0.75
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "When everyone switches on at once, the grid's frequency starts to fall.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Sudden demand"
+   },
+   "onScreenText": [
+    "Sudden demand"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "grid",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "matched",
+       "atPct": 0
+      },
+      {
+       "state": "surge",
+       "atPct": 0.45
+      }
+     ],
+     "labels": [
+      {
+       "part": "meter",
+       "text": "Frequency",
+       "atPct": 0.1
+      },
+      {
+       "part": "house",
+       "text": "More demand",
+       "atPct": 0.45
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

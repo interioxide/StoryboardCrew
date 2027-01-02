@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "slug": "reference-scenes",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "short-9x16",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "id": "s1",
+      "role": "hook",
+      "narration": "The engine turns",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "onScreenText": [
+        "Look"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 360,
+            "shownRpm": 20
+          },
+          "cut": {
+            "parts": [
+              "cylinder-block",
+              "cylinder-head"
+            ],
+            "atPct": 0
+          },
+          "flow": true,
+          "strokeName": true,
+          "labels": [
+            {
+              "part": "piston",
+              "value": "bore",
+              "text": "Piston bore"
+            },
+            {
+              "part": "connecting-rod",
+              "text": "Connecting rod"
+            },
+            {
+              "part": "intake-valve",
+              "text": "Intake valve"
+            },
+            {
+              "part": "camshaft",
+              "text": "Camshaft"
+            }
+          ],
+          "arrows": [
+            {
+              "kind": "torque",
+              "part": "crankshaft"
+            },
+            {
+              "kind": "force",
+              "part": "piston"
+            }
+          ]
+        }
+      },
+      "characters": []
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}

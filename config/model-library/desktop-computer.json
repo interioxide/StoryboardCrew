@@ -1,0 +1,232 @@
+{
+  "summary": "A desktop PC with no brand marks. Teardown with `explode`; states `loading` (drive to memory) and `running` (memory to processor) move data.",
+  "optional": [
+    "graphics",
+    "psu",
+    "screws",
+    "load",
+    "fetch",
+    "memory2"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "case",
+        "kind": "computer-case",
+        "size": {
+          "width": "caseWidth",
+          "height": "caseHeight"
+        },
+        "fixed": true
+      },
+      {
+        "id": "board",
+        "kind": "motherboard",
+        "size": {}
+      },
+      {
+        "id": "screws",
+        "kind": "standoffs",
+        "size": {}
+      },
+      {
+        "id": "processor",
+        "kind": "processor",
+        "size": {
+          "width": "chip"
+        }
+      },
+      {
+        "id": "cooler",
+        "kind": "cooler",
+        "size": {
+          "width": "coolerWidth",
+          "height": "coolerHeight"
+        }
+      },
+      {
+        "id": "memory",
+        "kind": "memory",
+        "size": {}
+      },
+      {
+        "id": "memory2",
+        "kind": "memory",
+        "size": {}
+      },
+      {
+        "id": "drive",
+        "kind": "drive",
+        "size": {}
+      },
+      {
+        "id": "graphics",
+        "kind": "graphics-card",
+        "size": {
+          "length": "cardLength",
+          "height": "cardHeight"
+        }
+      },
+      {
+        "id": "psu",
+        "kind": "power-supply",
+        "size": {}
+      },
+      {
+        "id": "load",
+        "kind": "datapath",
+        "size": {},
+        "values": {
+          "rate": "driveRate"
+        },
+        "ends": [
+          "drive.data",
+          "memory.data"
+        ]
+      },
+      {
+        "id": "fetch",
+        "kind": "datapath",
+        "size": {},
+        "values": {
+          "rate": "memoryRate"
+        },
+        "ends": [
+          "memory.data",
+          "processor.data"
+        ]
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "case.board",
+        "to": "board.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "board.middle",
+        "to": "screws.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "board.cpu",
+        "to": "processor.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "processor.top",
+        "to": "cooler.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "board.dimm1",
+        "to": "memory.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "board.dimm2",
+        "to": "memory2.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "board.drive",
+        "to": "drive.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "board.slot",
+        "to": "graphics.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "case.psu",
+        "to": "psu.middle"
+      }
+    ],
+    "states": [
+      {
+        "id": "idle",
+        "set": {
+          "load.active": false,
+          "fetch.active": false
+        }
+      },
+      {
+        "id": "loading",
+        "set": {
+          "load.active": true,
+          "fetch.active": false
+        }
+      },
+      {
+        "id": "running",
+        "set": {
+          "load.active": false,
+          "fetch.active": true
+        }
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Desktop computer",
+    "values": {
+      "caseWidth": {
+        "value": 340,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Case width"
+      },
+      "caseHeight": {
+        "value": 380,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Case height"
+      },
+      "chip": {
+        "value": 40,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Processor width"
+      },
+      "coolerWidth": {
+        "value": 90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Cooler width"
+      },
+      "coolerHeight": {
+        "value": 60,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Cooler height"
+      },
+      "cardLength": {
+        "value": 200,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Card length"
+      },
+      "cardHeight": {
+        "value": 100,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Card height"
+      },
+      "driveRate": {
+        "value": 3.5,
+        "unit": "GB/s",
+        "basis": "illustrative",
+        "label": "Drive speed"
+      },
+      "memoryRate": {
+        "value": 25,
+        "unit": "GB/s",
+        "basis": "illustrative",
+        "label": "Memory speed"
+      }
+    }
+  }
+}

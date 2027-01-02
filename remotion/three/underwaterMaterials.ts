@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { srgbBytes } from "../lib/scienceShapes";
 
 const uwTexCache = new Map<string, THREE.CanvasTexture>();
 
@@ -18,7 +19,8 @@ export function getUnderwaterDomeTexture(topColor: string, midColor: string, dee
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
   grad.addColorStop(0.0, topColor);
   grad.addColorStop(0.32, midColor);
-  grad.addColorStop(0.68, deepColor);
+  // The horizon is exactly the fog colour, so the far seabed melts into the water with no hard band.
+  grad.addColorStop(0.49, deepColor);
   grad.addColorStop(1.0, deepColor);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 32, 256);
@@ -33,7 +35,7 @@ export function getUnderwaterDomeTexture(topColor: string, midColor: string, dee
 /** Soft feathered volumetric sunbeam / god-ray plane texture filtering down from the ocean surface. */
 export function getGodRayTexture(color = "#7DD3FC"): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
-  const key = `uw-godray:${color}`;
+  const key = `uw-godray-v2:${color}`;
   const hit = uwTexCache.get(key);
   if (hit) return hit;
 
@@ -47,7 +49,7 @@ export function getGodRayTexture(color = "#7DD3FC"): THREE.CanvasTexture | null 
 
   const img = ctx.createImageData(w, h);
   const d = img.data;
-  const col = new THREE.Color(color);
+  const [cr, cg, cb] = srgbBytes(color);
   for (let y = 0; y < h; y++) {
     const v = y / h;
     const vertFade = Math.pow(1 - v, 1.5) * Math.min(1, v * 12);
@@ -56,9 +58,9 @@ export function getGodRayTexture(color = "#7DD3FC"): THREE.CanvasTexture | null 
       const horizFade = Math.pow(Math.max(0, 1 - u), 2.1);
       const alpha = vertFade * horizFade;
       const idx = (y * w + x) * 4;
-      d[idx] = Math.round(col.r * 255);
-      d[idx + 1] = Math.round(col.g * 255);
-      d[idx + 2] = Math.round(col.b * 255);
+      d[idx] = cr;
+      d[idx + 1] = cg;
+      d[idx + 2] = cb;
       d[idx + 3] = Math.round(alpha * 165);
     }
   }
@@ -66,80 +68,6 @@ export function getGodRayTexture(color = "#7DD3FC"): THREE.CanvasTexture | null 
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  uwTexCache.set(key, tex);
-  return tex;
-}
-
-/** Soft smoky radial puff texture for hydrothermal black-smoker plumes and bioluminescent glows. */
-export function getUnderwaterGlowTexture(color: string): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const key = `uw-glow:${color}`;
-  const hit = uwTexCache.get(key);
-  if (hit) return hit;
-
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const ctx = c.getContext("2d");
-  if (!ctx) return null;
-
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  g.addColorStop(0.0, `${color}DD`);
-  g.addColorStop(0.4, `${color}55`);
-  g.addColorStop(1.0, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  uwTexCache.set(key, tex);
-  return tex;
-}
-
-/** Procedural sea-turtle hexagonal scute shell pattern texture. */
-export function getTurtleShellTexture(baseColor = "#15803D"): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const key = `uw-turtle:${baseColor}`;
-  const hit = uwTexCache.get(key);
-  if (hit) return hit;
-
-  const size = 256;
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const ctx = c.getContext("2d");
-  if (!ctx) return null;
-
-  ctx.fillStyle = baseColor;
-  ctx.fillRect(0, 0, size, size);
-
-  const r = 28;
-  const dx = r * 1.5;
-  const dy = r * Math.sqrt(3);
-  for (let row = -1; row < size / dy + 2; row++) {
-    for (let col = -1; col < size / dx + 2; col++) {
-      const cx = col * dx;
-      const cy = row * dy + (col % 2 === 0 ? 0 : dy / 2);
-      ctx.beginPath();
-      for (let k = 0; k < 6; k++) {
-        const a = (k * Math.PI) / 3;
-        const px = cx + Math.cos(a) * (r - 2);
-        const py = cy + Math.sin(a) * (r - 2);
-        if (k === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fillStyle = (row + col) % 2 === 0 ? "rgba(132,204,22,0.22)" : "rgba(20,83,45,0.28)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(254,240,138,0.34)";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.needsUpdate = true;
   uwTexCache.set(key, tex);
   return tex;

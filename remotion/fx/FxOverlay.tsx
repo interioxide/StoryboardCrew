@@ -17,7 +17,8 @@ export type FxName =
   | "smear_frame"
   | "impact_flash"
   | "lightning"
-  | "sparks";
+  | "sparks"
+  | "comic_burst";
 
 export type TransitionName =
   | "quick_dissolve"
@@ -108,12 +109,42 @@ export const FxOverlay: React.FC<FrameSize & {
           </g>
         )}
         {name === "speed_lines" && (
-          <g stroke={INK} strokeWidth={6} strokeLinecap="round" opacity={0.45}>
-            {Array.from({ length: 12 }, (_, i) => {
-              const ang = (i / 12) * Math.PI * 2;
-              const r1 = 260 + (f % 3) * 18;
-              const r2 = 580;
+          <g stroke={INK} strokeWidth={5.5} strokeLinecap="round" opacity={0.45}>
+            {Array.from({ length: 20 }, (_, i) => {
+              const step = Math.floor((f * 24) / 30);
+              const ang = (((i * 18 + step * 7) % 360) * Math.PI) / 180;
+              const r1 = 250 + ((i * 29 + step * 19) % 120);
+              const r2 = 620;
               return <line key={i} x1={Math.cos(ang) * r1} y1={Math.sin(ang) * r1} x2={Math.cos(ang) * r2} y2={Math.sin(ang) * r2} />;
+            })}
+          </g>
+        )}
+        {name === "comic_burst" && (
+          <g strokeLinecap="round">
+            {Array.from({ length: 12 }, (_, i) => {
+              const ang = (i / 12) * Math.PI * 2 + 0.15;
+              const r0 = 42 + e * 64;
+              const r1 = 84 + e * 110 + (i % 2) * 26;
+              return (
+                <g key={i}>
+                  <line
+                    x1={Math.cos(ang) * r0}
+                    y1={Math.sin(ang) * r0}
+                    x2={Math.cos(ang) * r1}
+                    y2={Math.sin(ang) * r1}
+                    stroke={INK}
+                    strokeWidth={11 * (1 - p * 0.45)}
+                  />
+                  <line
+                    x1={Math.cos(ang) * r0}
+                    y1={Math.sin(ang) * r0}
+                    x2={Math.cos(ang) * r1}
+                    y2={Math.sin(ang) * r1}
+                    stroke="#FFD54F"
+                    strokeWidth={6 * (1 - p * 0.45)}
+                  />
+                </g>
+              );
             })}
           </g>
         )}

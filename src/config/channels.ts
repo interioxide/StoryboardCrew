@@ -2,7 +2,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
-import { CHANNEL_ID_RE, type VideoFormat } from "../script/scriptJson.js";
+import { FINISHES, type VideoFinish } from "../../remotion/lib/finish.js";
+import { CHARACTER_STYLES, type CharacterStyle } from "../../remotion/lib/people/settings.js";
+import { CAMERA_STYLES, type CameraStyle } from "../../remotion/lib/world/places.js";
+import { CHANNEL_ID_RE, LOOKS, type VideoFormat, type VideoLook } from "../script/scriptJson.js";
 import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
 import { ConfigError } from "./errors.js";
 import { readJsonWith } from "./readJson.js";
@@ -86,6 +89,72 @@ export function readBriefFormat(briefMd: string | undefined): VideoFormat | unde
 export function briefFormat(videoDir: string): VideoFormat | undefined {
   const p = join(videoDir, "brief.md");
   return existsSync(p) ? readBriefFormat(readFileSync(p, "utf8")) : undefined;
+}
+
+/** The brief.md `Look:` line, absent → undefined (a video made before looks were recorded). */
+export function readBriefLook(briefMd: string | undefined): VideoLook | undefined {
+  const raw = briefMd?.match(/^[*_]*Look\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (raw === undefined) return undefined;
+  if ((LOOKS as readonly string[]).includes(raw)) return raw as VideoLook;
+  throw new ConfigError(`brief.md: Look: "${raw}" is not a look (use "Look: realistic" or "Look: illustrated")`);
+}
+
+export function briefLook(videoDir: string): VideoLook | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefLook(readFileSync(p, "utf8")) : undefined;
+}
+
+/** The brief.md `Finish:` line, absent → undefined (a video made before finishes were recorded, or an illustrated one). */
+export function readBriefFinish(briefMd: string | undefined): VideoFinish | undefined {
+  const raw = briefMd?.match(/^[*_]*Finish\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (raw === undefined) return undefined;
+  if ((FINISHES as readonly string[]).includes(raw)) return raw as VideoFinish;
+  throw new ConfigError(`brief.md: Finish: "${raw}" is not a finish (use "Finish: cinematic" or "Finish: standard")`);
+}
+
+/** The brief.md `Characters:` line, absent → undefined (a video made before the choice was recorded, drawn with 2D people). */
+export function readBriefCharacters(briefMd: string | undefined): CharacterStyle | undefined {
+  const raw = briefMd?.match(/^[*_]*Characters\b[*_]*:[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (raw === undefined) return undefined;
+  if ((CHARACTER_STYLES as readonly string[]).includes(raw)) return raw as CharacterStyle;
+  throw new ConfigError(`brief.md: Characters: "${raw}" is not a character style (use "Characters: 3d" or "Characters: 2d")`);
+}
+
+export function briefCharacters(videoDir: string): CharacterStyle | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefCharacters(readFileSync(p, "utf8")) : undefined;
+}
+
+export function briefFinish(videoDir: string): VideoFinish | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefFinish(readFileSync(p, "utf8")) : undefined;
+}
+
+/** The brief.md `Camera:` line, absent → undefined (a video made before the choice existed). */
+export function readBriefCamera(briefMd: string | undefined): CameraStyle | undefined {
+  const raw = briefMd?.match(/^[*_]*Camera\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (!raw) return undefined;
+  if ((CAMERA_STYLES as readonly string[]).includes(raw)) return raw as CameraStyle;
+  throw new ConfigError(`brief.md: Camera: "${raw}" is not a camera style (use ${CAMERA_STYLES.join(", ")})`);
+}
+
+/** How a one-take is made: one place that changes ("world", also when nothing is said) or a flight through ordinary places. */
+export const SHOT_KINDS = ["world", "places"] as const;
+export type ShotKind = (typeof SHOT_KINDS)[number];
+export function readBriefShot(briefMd: string | undefined): ShotKind {
+  const raw = briefMd?.match(/^[*_]*Shot\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (!raw) return "world";
+  if ((SHOT_KINDS as readonly string[]).includes(raw)) return raw as ShotKind;
+  throw new ConfigError(`brief.md: Shot: "${raw}" is not a kind of one-take (use ${SHOT_KINDS.join(", ")})`);
+}
+export function briefShot(videoDir: string): ShotKind {
+  const p = join(videoDir, "brief.md");
+  return readBriefShot(existsSync(p) ? readFileSync(p, "utf8") : undefined);
+}
+
+export function briefCamera(videoDir: string): CameraStyle | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefCamera(readFileSync(p, "utf8")) : undefined;
 }
 
 /** A video's channel: script.json `channel` → brief.md `Channel:` → its videos/<channel>/ folder → default. A named but missing channel throws. */

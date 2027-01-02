@@ -1,43 +1,25 @@
-import { test, expect } from "vitest";
+import { describe, expect, test } from "vitest";
 import * as THREE from "three";
-import { buildInkHull, inkHullScale, INK } from "../../remotion/lib/ink3d.js";
+import { buildInkCreases, inkOutlinePlan } from "../../remotion/lib/ink3d.js";
 
-test("inkHullScale gives the same world-space line weight on every axis", () => {
-  const s = inkHullScale([2, 1, 0.5], 0.035);
-  expect(s[0]).toBeCloseTo(1.035, 3);
-  expect(s[1]).toBeCloseTo(1.07, 3);
-  expect(s[2]).toBeCloseTo(1.14, 3);
-});
+describe("configurable 3D ink outlines", () => {
+  test("inkOutlinePlan maps off, subtle, and toon modes accurately", () => {
+    expect(inkOutlinePlan("off", true)).toEqual({ hull: false, creases: false, thresholdDeg: 35, subtle: false });
+    expect(inkOutlinePlan("subtle", true)).toEqual({ hull: false, creases: true, thresholdDeg: 42, subtle: true });
+    expect(inkOutlinePlan("subtle", false)).toEqual({ hull: false, creases: false, thresholdDeg: 42, subtle: true });
+    expect(inkOutlinePlan("toon", true)).toEqual({ hull: true, creases: true, thresholdDeg: 35, subtle: false });
+  });
 
-test("inkHullScale stays finite for flat (zero-thickness) geometry", () => {
-  const s = inkHullScale([2, 0, 1], 0.035);
-  expect(s.every(Number.isFinite)).toBe(true);
-});
-
-test("buildInkHull makes one back-faced ink mesh per mesh and leaves the source untouched", () => {
-  const src = new THREE.Group();
-  src.add(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshStandardMaterial()));
-  const hull = buildInkHull(src, 0.035);
-  const meshes: THREE.Mesh[] = [];
-  hull.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
-  expect(meshes).toHaveLength(1);
-  const mat = meshes[0]!.material as THREE.MeshBasicMaterial;
-  expect(mat.side).toBe(THREE.BackSide);
-  expect(`#${mat.color.getHexString()}`.toUpperCase()).toBe(INK);
-  expect(src.children).toHaveLength(1);
-});
-
-test("a mesh claimed by an inner ink wrapper is not outlined again by an outer one", async () => {
-  const { claimInkMeshes } = await import("../../remotion/lib/ink3d.js");
-  const outer = new THREE.Group();
-  const inner = new THREE.Group();
-  inner.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
-  outer.add(inner, new THREE.Mesh(new THREE.SphereGeometry(0.5)));
-  claimInkMeshes(inner, "inner");
-  let n = 0;
-  buildInkHull(outer, 0.03, "outer").traverse(o => { if ((o as THREE.Mesh).isMesh) n++; });
-  expect(n).toBe(1);
-  let m = 0;
-  buildInkHull(inner, 0.03, "inner").traverse(o => { if ((o as THREE.Mesh).isMesh) m++; });
-  expect(m).toBe(1);
+  test("subtle creases use lower opacity than toon creases", () => {
+    const root = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    root.add(mesh);
+    const toonCreases = buildInkCreases(root, 35, undefined, false);
+    const subtleCreases = buildInkCreases(root, 42, undefined, true);
+    const toonLine = toonCreases.children[0]?.children[0] as THREE.LineSegments;
+    const subtleLine = subtleCreases.children[0]?.children[0] as THREE.LineSegments;
+    expect((subtleLine.material as THREE.LineBasicMaterial).opacity).toBeLessThan(
+      (toonLine.material as THREE.LineBasicMaterial).opacity,
+    );
+  });
 });

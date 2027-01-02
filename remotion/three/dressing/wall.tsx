@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Box, Cyl, Sph, textTexture, type KindProps } from "./prims";
+import { Box, Cyl, Sph, textTexture, type KindProps, type V3 } from "./prims";
 import { getWindowPaneTexture } from "../textures";
 
 const DARK = "#2B2D34";
@@ -28,16 +28,40 @@ export const WallPhone: React.FC<KindProps> = ({ color = "#D94F30" }) => (
   </group>
 );
 
+/** Flat clock-face mark (no shadow, so hands and ticks don't double up into odd shapes). */
+const FaceMark: React.FC<{ s: V3; p: V3; c: string; rz?: number }> = ({ s, p, c, rz = 0 }) => (
+  <mesh position={p} rotation={[0, 0, rz]}>
+    <boxGeometry args={s} />
+    <meshBasicMaterial color={c} toneMapped={false} />
+  </mesh>
+);
+
+/** A hand pivoting on the clock's centre: `angle` is clockwise from 12. */
+const ClockHand: React.FC<{ angle: number; len: number; w: number; z: number; c: string }> = ({ angle, len, w, z, c }) => (
+  <group position={[0, 0, z]} rotation={[0, 0, -angle]}>
+    <FaceMark s={[w, len + w, 0.006]} p={[0, (len - w) / 2, 0]} c={c} />
+  </group>
+);
+
 export const Clock: React.FC<KindProps> = ({ color = "#F7F4EC", text }) => (
   <group>
-    <Cyl rt={0.25} h={0.08} p={[0, 0, 0]} c={DARK} r={[Math.PI / 2, 0, 0]} seg={28} />
+    <Cyl rt={0.25} h={0.08} p={[0, 0, 0]} c={DARK} r={[Math.PI / 2, 0, 0]} seg={32} />
     {text ? (
       <Box s={[0.36, 0.2, 0.02]} p={[0, 0, 0.05]} c="#0F172A" map={textTexture(text, "#0F172A", "#5BE3FF", 1.8, false)} />
     ) : (
       <>
-        <Cyl rt={0.21} h={0.02} p={[0, 0, 0.045]} c={color} r={[Math.PI / 2, 0, 0]} seg={28} />
-        <Box s={[0.025, 0.15, 0.01]} p={[0, 0.06, 0.06]} c={DARK} />
-        <Box s={[0.11, 0.025, 0.01]} p={[0.05, 0, 0.06]} c={DARK} />
+        <Cyl rt={0.21} h={0.02} p={[0, 0, 0.045]} c={color} r={[Math.PI / 2, 0, 0]} seg={32} />
+        {/* Hour marks: longer at 12, 3, 6 and 9 */}
+        {Array.from({ length: 12 }, (_, i) => {
+          const a = (i / 12) * Math.PI * 2;
+          const big = i % 3 === 0;
+          const r = big ? 0.165 : 0.175;
+          return <FaceMark key={i} s={[big ? 0.022 : 0.012, big ? 0.05 : 0.03, 0.004]} p={[Math.sin(a) * r, Math.cos(a) * r, 0.058]} c={DARK} rz={-a} />;
+        })}
+        {/* Classic 10:10 face: hour hand short and thick, minute hand long and thin */}
+        <ClockHand angle={(10 / 12) * Math.PI * 2 + (10 / 60) * (Math.PI / 6)} len={0.1} w={0.026} z={0.062} c={DARK} />
+        <ClockHand angle={(10 / 60) * Math.PI * 2} len={0.15} w={0.016} z={0.066} c={DARK} />
+        <Cyl rt={0.02} h={0.012} p={[0, 0, 0.07]} c="#C0392B" r={[Math.PI / 2, 0, 0]} seg={16} />
       </>
     )}
   </group>

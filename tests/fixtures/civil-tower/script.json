@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "slug": "civil-tower",
+ "topic": "civil-tower",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A tall building is a stack of floors on columns around a stiff core.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "civil-tower",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A tall building is a stack of floors on columns around a stiff core.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "tower",
+     "azimuth": 30,
+     "labels": [
+      {
+       "part": "facade",
+       "text": "Glass wall",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Take the glass away and the floors, columns and core appear.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "tower",
+     "azimuth": 30,
+     "peel": [
+      {
+       "parts": [
+        "facade"
+       ],
+       "atPct": 0.1
+      }
+     ],
+     "labels": [
+      {
+       "part": "core",
+       "text": "Core",
+       "atPct": 0.02
+      },
+      {
+       "part": "columns",
+       "text": "Columns",
+       "atPct": 0.02
+      },
+      {
+       "part": "floors",
+       "text": "Floors",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,218 @@
+{
+ "version": 1,
+ "slug": "civil-bridge",
+ "topic": "Suspension bridge",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A suspension bridge hangs its road from two enormous steel cables.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "Suspension bridge",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A suspension bridge hangs its road from two enormous steel cables.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "bridge",
+     "azimuth": 68,
+     "motion": {
+      "holdAtPct": 0
+     },
+     "labels": [
+      {
+       "part": "towerWest",
+       "text": "Tower",
+       "atPct": 0.05
+      },
+      {
+       "part": "cableNear",
+       "text": "Main cable",
+       "atPct": 0.05
+      },
+      {
+       "part": "deck",
+       "text": "Deck",
+       "atPct": 0.05
+      },
+      {
+       "part": "anchorageEast",
+       "text": "Anchorage",
+       "atPct": 0.05
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Cables are pulled, towers are pushed, and anchorages hold the ends down.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "bridge",
+     "azimuth": 55,
+     "motion": {
+      "holdAtPct": 0
+     },
+     "forces": {
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "cableNear",
+       "value": "cableTension",
+       "atPct": 0.05
+      },
+      {
+       "part": "towerWest",
+       "text": "Pushed down",
+       "atPct": 0.05
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "A truck pulls on the hangers beside it, then the cable carries that on.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "bridge",
+     "azimuth": 12,
+     "motion": {
+      "holdAtPct": 0
+     },
+     "forces": {
+      "atPct": 0
+     },
+     "zoom": {
+      "part": "truck",
+      "direction": "in"
+     },
+     "labels": [
+      {
+       "part": "truck",
+       "text": "Truck",
+       "atPct": 0.05
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s4",
+   "role": "body",
+   "narration": "Each cable passes over a saddle at the very top of a tower.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "bridge",
+     "azimuth": 35,
+     "motion": {
+      "holdAtPct": 0
+     },
+     "forces": {
+      "atPct": 0
+     },
+     "zoom": {
+      "part": "towerWest",
+      "direction": "in"
+     },
+     "labels": [
+      {
+       "part": "towerWest",
+       "text": "Tower",
+       "atPct": 0.05
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

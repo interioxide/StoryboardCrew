@@ -9,7 +9,23 @@ export function inkHullScale(size: [number, number, number], thickness: number):
 
 const HULL_MATERIAL = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 const CREASE_MATERIAL = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.78 });
+const SUBTLE_CREASE_MATERIAL = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.24 });
 const creaseCache = new WeakMap<THREE.BufferGeometry, THREE.EdgesGeometry>();
+const subtleCreaseCache = new WeakMap<THREE.BufferGeometry, THREE.EdgesGeometry>();
+
+export type InkOutlinePlan = {
+  hull: boolean;
+  creases: boolean;
+  thresholdDeg: number;
+  subtle: boolean;
+};
+
+/** Resolves what ink geometry to emit for a given style-bible `ink_outlines` mode. */
+export function inkOutlinePlan(mode: "off" | "subtle" | "toon", allowCreases = true): InkOutlinePlan {
+  if (mode === "off") return { hull: false, creases: false, thresholdDeg: 35, subtle: false };
+  if (mode === "subtle") return { hull: false, creases: allowCreases, thresholdDeg: 42, subtle: true };
+  return { hull: true, creases: allowCreases, thresholdDeg: 35, subtle: false };
+}
 
 /** Each mesh's transform relative to `root`, so hull/crease copies line up when added as root's siblings. */
 function forEachMeshRelative(root: THREE.Object3D, fn: (mesh: THREE.Mesh, rel: THREE.Matrix4) => void, owner?: string) {
@@ -57,15 +73,17 @@ export function buildInkHull(object: THREE.Object3D, thickness: number, owner?: 
 }
 
 /** Crease lines (edges sharper than `thresholdDeg`) for each mesh in `object`; edge geometry is cached per source geometry. */
-export function buildInkCreases(object: THREE.Object3D, thresholdDeg = 35, owner?: string): THREE.Group {
+export function buildInkCreases(object: THREE.Object3D, thresholdDeg = 35, owner?: string, subtle = false): THREE.Group {
   const out = new THREE.Group();
+  const cache = subtle ? subtleCreaseCache : creaseCache;
+  const mat = subtle ? SUBTLE_CREASE_MATERIAL : CREASE_MATERIAL;
   forEachMeshRelative(object, (mesh, rel) => {
-    let edges = creaseCache.get(mesh.geometry);
+    let edges = cache.get(mesh.geometry);
     if (!edges) {
       edges = new THREE.EdgesGeometry(mesh.geometry, thresholdDeg);
-      creaseCache.set(mesh.geometry, edges);
+      cache.set(mesh.geometry, edges);
     }
-    const lines = new THREE.LineSegments(edges, CREASE_MATERIAL);
+    const lines = new THREE.LineSegments(edges, mat);
     lines.userData.ink = false;
     out.add(wrap(rel, lines));
   }, owner);

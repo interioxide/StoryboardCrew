@@ -107,3 +107,25 @@ test("16:9 duration has no Shorts 60 s cap: it uses targetDurationSeconds", () =
   const none = check(evaluateQa(wideInputs({ durationSeconds: 300 }, null)), "Duration");
   expect(none).toMatchObject({ status: "WARN", detail: "300.0s (no targetDurationSeconds; 16:9 has no default cap)" });
 });
+
+test("the never-still gate skips engine scenes but not ordinary ones", () => {
+  const still = (from: number, to: number) => ({ start: from, end: to, duration: to - from });
+  const status = (frozenRanges: ReturnType<typeof still>[]) => {
+    const inp = sampleInputs();
+    // s2 (2.5 s to 30 s) is an engine scene.
+    inp.plan.scenes[1]!.scene3d!.machine = {} as NonNullable<NonNullable<RenderPlan["scenes"][number]["scene3d"]>["machine"]>;
+    return evaluateQa({ ...inp, frozenRanges }).checks.find(c => c.name === "Never-Still Frame")?.status;
+  };
+  expect(status([still(5, 25)])).toBe("PASS");
+  expect(status([still(0, 2)])).toBe("FAIL");
+});
+
+test("evaluateQa never passes a draft world, and has nothing against a finished one", () => {
+  const inp = sampleInputs();
+  inp.plan.world = { place: { kind: "river", width: 14, depth: 3, soil: 5 }, things: [], events: [], stops: [], fps: 30, durationFrames: 900, style: styleBible.world, draft: true };
+  const report = evaluateQa(inp);
+  expect(report.passed).toBe(false);
+  expect(report.checks.filter(c => c.status === "FAIL").map(c => c.detail)).toEqual([expect.stringMatching(/draft/)]);
+  inp.plan.world.draft = false;
+  expect(evaluateQa(inp).checks.filter(c => /draft/.test(c.detail))).toEqual([]);
+});

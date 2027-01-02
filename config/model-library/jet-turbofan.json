@@ -1,0 +1,909 @@
+{
+  "summary": "A two-shaft turbofan jet engine: fan, booster, high-pressure compressor, combustor, turbines and nozzle, with core and bypass air. Cut the casings to see in.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "casing",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.15
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.1
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.01
+          }
+        },
+        "fixed": true
+      },
+      {
+        "id": "lpShaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.12
+          },
+          "length": {
+            "ref": "unit",
+            "times": 2.6
+          }
+        }
+      },
+      {
+        "id": "fan",
+        "kind": "blade-row",
+        "size": {
+          "tip": "fanDiameter",
+          "hub": {
+            "ref": "unit",
+            "times": 0.52
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.26
+          }
+        },
+        "values": {
+          "blades": "fanBlades",
+          "stagger": "fanStagger"
+        },
+        "options": {
+          "job": "fan",
+          "row": "rotor"
+        },
+        "material": "forged-steel"
+      },
+      {
+        "id": "spinner",
+        "kind": "cone",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.03
+          },
+          "end": {
+            "ref": "unit",
+            "times": 0.5
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.32
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.012
+          }
+        }
+      },
+      {
+        "id": "nacelle",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "fanDiameter",
+            "times": 1.14
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.9
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.07
+          }
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "combustor",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.76
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.26
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.09
+          }
+        },
+        "material": "copper"
+      },
+      {
+        "id": "nozzle",
+        "kind": "cone",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.96
+          },
+          "end": {
+            "ref": "unit",
+            "times": 0.64
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.36
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.03
+          }
+        }
+      },
+      {
+        "id": "coreStream",
+        "kind": "stream",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.59
+          }
+        },
+        "values": {
+          "weight": "one"
+        },
+        "options": {
+          "gas": "hot"
+        },
+        "ends": [
+          "casing.input",
+          "nozzle.output"
+        ]
+      },
+      {
+        "id": "bypassStream",
+        "kind": "stream",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 1.24
+          }
+        },
+        "values": {
+          "weight": "bypassRatio"
+        },
+        "options": {
+          "gas": "air"
+        },
+        "ends": [
+          "nacelle.input",
+          "nozzle.output"
+        ]
+      },
+      {
+        "id": "booster",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.8
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.56
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.0546
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "compressor",
+          "row": "rotor"
+        },
+        "repeat": "boosterStages",
+        "material": "aluminium"
+      },
+      {
+        "id": "boosterStator",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.8
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.56
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.0546
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "compressor",
+          "row": "stator"
+        },
+        "repeat": "boosterStages",
+        "material": "brass"
+      },
+      {
+        "id": "boosterDrum",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.4816
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.39
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.04
+          }
+        },
+        "material": "forged-steel"
+      },
+      {
+        "id": "boosterCase",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.85
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.455
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.018
+          }
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "hpc",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.7
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.44
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.035699999999999996
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "compressor",
+          "row": "rotor"
+        },
+        "repeat": "hpcStages",
+        "material": "aluminium"
+      },
+      {
+        "id": "hpcStator",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.7
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.44
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.035699999999999996
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "compressor",
+          "row": "stator"
+        },
+        "repeat": "hpcStages",
+        "material": "brass"
+      },
+      {
+        "id": "hpcDrum",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.37839999999999996
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.765
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.04
+          }
+        },
+        "material": "forged-steel"
+      },
+      {
+        "id": "hpcCase",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.75
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.8075
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.018
+          }
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "hpt",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.72
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.47
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.0462
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "rotor"
+        },
+        "repeat": "hptStages",
+        "material": "forged-steel"
+      },
+      {
+        "id": "hptStator",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.72
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.47
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.0462
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "stator"
+        },
+        "repeat": "hptStages",
+        "material": "brass"
+      },
+      {
+        "id": "hptDrum",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.4042
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.11
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.04
+          }
+        },
+        "material": "forged-steel"
+      },
+      {
+        "id": "hptCase",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.77
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.165
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.018
+          }
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "lpt",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.9
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.52
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.0504
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "rotor"
+        },
+        "repeat": "lptStages",
+        "material": "forged-steel"
+      },
+      {
+        "id": "lptStator",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.9
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.52
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.0504
+          }
+        },
+        "values": {
+          "blades": "coreBlades",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "stator"
+        },
+        "repeat": "lptStages",
+        "material": "brass"
+      },
+      {
+        "id": "lptDrum",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.4472
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.48
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.04
+          }
+        },
+        "material": "forged-steel"
+      },
+      {
+        "id": "lptCase",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.95
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.54
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.018
+          }
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "hpShaft",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.19
+          },
+          "length": {
+            "ref": "unit",
+            "times": 1.0
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.025
+          }
+        },
+        "material": "brass"
+      }
+    ],
+    "connect": [
+      {
+        "kind": "bearing",
+        "from": "casing.axis",
+        "to": "lpShaft.middle",
+        "offset": {
+          "ref": "unit",
+          "times": -1.55
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lpShaft.middle",
+        "to": "fan.middle",
+        "offset": {
+          "ref": "unit",
+          "times": -0.99
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lpShaft.middle",
+        "to": "spinner.axis",
+        "offset": {
+          "ref": "unit",
+          "times": -1.28
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "nacelle.axis",
+        "offset": {
+          "ref": "unit",
+          "times": -0.85
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "combustor.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 0.62
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "nozzle.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 1.68
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lpShaft.middle",
+        "to": "boosterDrum.axis",
+        "offset": {
+          "ref": "unit",
+          "times": -0.59
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "boosterCase.axis",
+        "offset": {
+          "ref": "unit",
+          "times": -0.525
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "boosterDrum.axis",
+        "to": "booster.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.13
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "boosterCase.axis",
+        "to": "boosterStator.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.13
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "hpcCase.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 0.0725
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hpcDrum.axis",
+        "to": "hpc.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.085
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hpcCase.axis",
+        "to": "hpcStator.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.085
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "hptCase.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 0.845
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hptDrum.axis",
+        "to": "hpt.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.0
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hptCase.axis",
+        "to": "hptStator.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.0
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lpShaft.middle",
+        "to": "lptDrum.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 1.15
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "lptCase.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 1.21
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lptDrum.axis",
+        "to": "lpt.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.12
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lptCase.axis",
+        "to": "lptStator.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.12
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "lpShaft.middle",
+        "to": "hpShaft.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 0.39
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hpShaft.axis",
+        "to": "hpcDrum.axis",
+        "offset": {
+          "ref": "unit",
+          "times": -0.36
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hpShaft.axis",
+        "to": "hptDrum.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 0.4
+        }
+      }
+    ],
+    "drives": [
+      {
+        "id": "fanSpool",
+        "part": "lpShaft",
+        "action": "turn",
+        "value": "lpSpeed"
+      },
+      {
+        "id": "coreSpool",
+        "part": "hpShaft",
+        "action": "turn",
+        "value": "hpSpeed"
+      }
+    ],
+    "defining": [
+      "fanDiameter",
+      "hpcStages",
+      "bypassRatio"
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "CFM56-7B24 turbofan",
+    "values": {
+      "fanDiameter": {
+        "value": 1549,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Fan diameter",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "fanBlades": {
+        "value": 24,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "Fan blades",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "boosterStages": {
+        "value": 3,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "Low-pressure compressor stages",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "hpcStages": {
+        "value": 9,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "High-pressure compressor stages",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "hptStages": {
+        "value": 1,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "High-pressure turbine stages",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "lptStages": {
+        "value": 4,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "Low-pressure turbine stages",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "bypassRatio": {
+        "value": 5.3,
+        "unit": "ratio",
+        "basis": "sourced",
+        "label": "Bypass ratio",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "lpSpeed": {
+        "value": 5175,
+        "unit": "rpm",
+        "basis": "sourced",
+        "label": "Fan shaft speed",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "hpSpeed": {
+        "value": 14460,
+        "unit": "rpm",
+        "basis": "sourced",
+        "label": "Core shaft speed",
+        "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+      },
+      "one": {
+        "value": 1,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Core share"
+      },
+      "coreBlades": {
+        "value": 30,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Blades per stage"
+      },
+      "stagger": {
+        "value": 35,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Blade lean"
+      },
+      "fanStagger": {
+        "value": 45,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Fan blade lean"
+      },
+      "unit": {
+        "value": 1000,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawing unit"
+      }
+    }
+  }
+}

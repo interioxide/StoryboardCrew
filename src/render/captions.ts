@@ -2,6 +2,9 @@ import type { CaptionPage, WordTiming } from "./types.js";
 
 const BREAK_AFTER = /[.!?,;:…]["'”’)]*$/;
 
+/** Words on one caption page: the style bible's most, but never over 3, so a page reads at a glance. */
+export const captionPageWords = (max = 3): number => Math.min(3, max);
+
 /** Group words into caption pages of up to `maxWords`, breaking after punctuation. */
 export function paginate(words: WordTiming[], sceneEndMs: number, maxWords = 3): CaptionPage[] {
   const groups: WordTiming[][] = [];

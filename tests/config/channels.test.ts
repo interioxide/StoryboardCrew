@@ -36,7 +36,7 @@ function videoDir(files: Record<string, string>): string {
 test("lists the real channels and the default", () => {
   expect(listChannelIds()).toContain("wizzy-en");
   expect(listChannelIds()).toEqual([...listChannelIds()].sort());
-  expect(defaultChannelId()).toBe("wizzy-en");
+  expect(defaultChannelId()).toBe("kahit-ano-tl");
 });
 
 test("index default pointing at a missing folder is a config error naming index.json", () => {
@@ -119,7 +119,7 @@ test("validate-channel: unknown id exits 1, all real channels exit 0", async () 
   expect(errs[0]).toContain('channel "nope" not found');
   const logs: string[] = [];
   expect(main([], { log: l => logs.push(l), err: () => {} })).toBe(0);
-  expect(logs).toEqual(["default: wizzy-en", ...listChannelIds().map(id => `OK ${id}`)]);
+  expect(logs).toEqual(["default: kahit-ano-tl", ...listChannelIds().map(id => `OK ${id}`)]);
 });
 
 test("a Channel: line that isn't a bare id is an error, not a silent default", () => {

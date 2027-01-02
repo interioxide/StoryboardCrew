@@ -1,5 +1,5 @@
 import { test, expect, beforeEach } from "vitest";
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main, type CheckScenesDeps } from "../../src/cli/check-scenes.js";
@@ -98,4 +98,34 @@ test("--frames and --out render several stills per scene into another folder", a
   expect(ff.join(" ")).toContain(`xstack=inputs=${n}`);
   expect(ff.at(-1)).toBe(join(out, "sheet.png"));
   expect(readFileSync(join(out, "index.md"), "utf8")).toMatch(/s1 @ 15%/);
+});
+
+test("accepts a living world, and rejects one that cannot happen", async () => {
+  expect(await main(["tests/fixtures/living-world/script.json"], deps(ok).d)).toBe(0);
+  const d2 = mkdtempSync(join(tmpdir(), "check-scenes-"));
+  cpSync("tests/fixtures/living-world", d2, { recursive: true });
+  const p = join(d2, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.world.events[0].thing = "nothing";
+  writeFileSync(p, JSON.stringify(j));
+  const t = deps(ok);
+  expect(await main([p], t.d)).toBe(1);
+  expect(t.out.join("\n")).toMatch(/there is no "nothing"/);
+});
+
+test("--sheet of a living world shows its camera stops and failures, labelled", async () => {
+  dir = mkdtempSync(join(tmpdir(), "check-world-"));
+  cpSync("tests/fixtures/living-world", dir, { recursive: true });
+  // Stills of an earlier version go; anything else in the folder stays.
+  const old = join(dir, "render/review/stills");
+  mkdirSync(old, { recursive: true });
+  for (const f of ["01_s1_7.png", "notes.png"]) writeFileSync(join(old, f), "");
+  let seen = 0;
+  const t = deps(ok, async (_s, _d, stillsDir, _f, shots) => { seen = shots!.length; return shots!.map((_, i) => join(stillsDir, `${i}.png`)); });
+  expect(await main([join(dir, "script.json"), "--sheet"], t.d)).toBe(0);
+  const index = readFileSync(join(dir, "render/review/index.md"), "utf8");
+  expect(readdirSync(old)).toEqual(["notes.png"]);
+  expect(seen).toBeGreaterThan(15);
+  expect(index.match(/^- Tile /gm)).toHaveLength(seen);
+  expect(index).toMatch(/s2 at \d+\.\d s, on ".+": .*collapse log/);
 });

@@ -1,0 +1,210 @@
+{
+ "version": 1,
+ "name": "Plate Collision",
+ "values": {
+  "length": {
+   "value": 600,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Block length"
+  },
+  "depth": {
+   "value": 150,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Block width"
+  },
+  "back": {
+   "value": 146,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Mantle width"
+  },
+  "zero": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Middle"
+  },
+  "left": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Left end"
+  },
+  "right": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Right end"
+  },
+  "faultAt": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Middle"
+  },
+  "dip": {
+   "value": 90,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Upright"
+  },
+  "foldHeight": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Fold"
+  },
+  "foldLength": {
+   "value": 600,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Fold length"
+  },
+  "plateSpeed": {
+   "value": 40,
+   "unit": "mm/year",
+   "basis": "illustrative",
+   "label": "Closing speed"
+  },
+  "b-mantle": {
+   "value": -110,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-mantle": {
+   "value": 50,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-mantle": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-mantle": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-rootLeft": {
+   "value": -60,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-rootLeft": {
+   "value": 30,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-rootLeft": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-rootLeft": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-rootRight": {
+   "value": -60,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-rootRight": {
+   "value": 30,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-rootRight": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-rootRight": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-topLeft": {
+   "value": -30,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-topLeft": {
+   "value": 12,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-topLeft": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-topLeft": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-topRight": {
+   "value": -30,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-topRight": {
+   "value": 12,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-topRight": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-topRight": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "trench": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Trench"
+  },
+  "dive": {
+   "value": 0,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "No slab"
+  },
+  "floor": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  }
+ }
+}

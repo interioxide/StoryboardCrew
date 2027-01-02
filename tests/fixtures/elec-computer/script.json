@@ -1,0 +1,252 @@
+{
+ "version": 1,
+ "slug": "elec-computer",
+ "topic": "Inside a computer",
+ "format": "short-9x16",
+ "targetDurationSeconds": 30,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Take a computer apart and the cooler comes off before the processor.",
+  "measuredSeconds": 2.9
+ },
+ "narrationSeconds": 18,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Take a computer apart and the cooler comes off before the processor.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Inside"
+   },
+   "onScreenText": [
+    "Inside"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "pc",
+     "azimuth": 34,
+     "explode": {
+      "atPct": 0.3
+     },
+     "labels": [
+      {
+       "part": "cooler",
+       "text": "Cooler",
+       "atPct": 0.6
+      },
+      {
+       "part": "processor",
+       "text": "Processor",
+       "atPct": 0.6
+      },
+      {
+       "part": "memory",
+       "text": "Memory",
+       "atPct": 0.6
+      },
+      {
+       "part": "psu",
+       "text": "Power supply",
+       "atPct": 0.6
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Open a file, and it goes from the drive to memory, then to the processor.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Open a file"
+   },
+   "onScreenText": [
+    "Open a file"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "pc",
+     "azimuth": 10,
+     "states": [
+      {
+       "state": "loading",
+       "atPct": 0.1
+      },
+      {
+       "state": "running",
+       "atPct": 0.55
+      }
+     ],
+     "labels": [
+      {
+       "part": "drive",
+       "text": "Drive",
+       "atPct": 0.1
+      },
+      {
+       "part": "memory",
+       "text": "Memory",
+       "atPct": 0.1
+      },
+      {
+       "part": "processor",
+       "text": "Processor",
+       "atPct": 0.55
+      }
+     ],
+     "seeThrough": {
+      "parts": [
+       "cooler"
+      ],
+      "atPct": 0.55
+     },
+     "zoom": {
+      "part": "processor",
+      "direction": "in"
+     }
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Under the metal lid sits a tiny square of silicon.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "The chip"
+   },
+   "onScreenText": [
+    "The chip"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "die",
+     "azimuth": 15,
+     "zoom": {
+      "part": "die",
+      "direction": "out"
+     },
+     "labels": [
+      {
+       "part": "die",
+       "text": "Core",
+       "atPct": 0.5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s4",
+   "role": "body",
+   "narration": "It holds billions of switches. This one lets current through only when its gate is on.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "A switch"
+   },
+   "onScreenText": [
+    "A switch"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "switch",
+     "azimuth": 8,
+     "states": [
+      {
+       "state": "off",
+       "atPct": 0
+      },
+      {
+       "state": "on",
+       "atPct": 0.3
+      },
+      {
+       "state": "off",
+       "atPct": 0.75
+      }
+     ],
+     "labels": [
+      {
+       "part": "gate",
+       "text": "Gate off",
+       "atPct": 0.05,
+       "untilPct": 0.3
+      },
+      {
+       "part": "gate",
+       "text": "Gate on",
+       "atPct": 0.3,
+       "untilPct": 0.75
+      },
+      {
+       "part": "gate",
+       "text": "Gate off",
+       "atPct": 0.75
+      },
+      {
+       "part": "transistor",
+       "text": "Silicon",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

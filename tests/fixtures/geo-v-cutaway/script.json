@@ -1,0 +1,711 @@
+{
+ "version": 1,
+ "slug": "geo-v-cutaway",
+ "topic": "geo-v-cutaway",
+ "format": "short-9x16",
+ "targetDurationSeconds": 90,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Thick magma full of gas bursts out as ash and hot cloud.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-v-cutaway",
+ "scenes": [
+  {
+   "id": "mountain",
+   "role": "hook",
+   "narration": "Thick magma full of gas bursts out as ash and hot cloud.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [],
+      "shots": [
+       {
+        "look": "mountain",
+        "move": "skim"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "summit",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "steam"
+       }
+      ],
+      "shots": [
+       {
+        "look": "summit",
+        "move": "dive"
+       }
+      ],
+      "light": "golden"
+     }
+    }
+   }
+  },
+  {
+   "id": "crater",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "steam"
+       }
+      ],
+      "shots": [
+       {
+        "look": "crater",
+        "move": "orbit"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "lava",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "lava"
+       }
+      ],
+      "shots": [
+       {
+        "look": "flank",
+        "move": "dive"
+       }
+      ],
+      "light": "golden"
+     }
+    }
+   }
+  },
+  {
+   "id": "erupt",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "erupt"
+       }
+      ],
+      "shots": [
+       {
+        "look": "column",
+        "move": "push"
+       }
+      ],
+      "light": "storm"
+     }
+    }
+   }
+  },
+  {
+   "id": "whole",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       }
+      ],
+      "shots": [
+       {
+        "look": "whole",
+        "move": "pull-back"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "cut",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       }
+      ],
+      "shots": [
+       {
+        "look": "cut",
+        "move": "orbit"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "pipe",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       },
+       {
+        "item": "magma"
+       }
+      ],
+      "shots": [
+       {
+        "look": "pipe",
+        "move": "rise"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "gas",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       },
+       {
+        "item": "gas"
+       }
+      ],
+      "shots": [
+       {
+        "look": "gas",
+        "move": "push"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "zone",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       }
+      ],
+      "shots": [
+       {
+        "look": "zone",
+        "move": "push"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "pocket",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       }
+      ],
+      "shots": [
+       {
+        "look": "pocket",
+        "move": "push"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "layers",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       }
+      ],
+      "shots": [
+       {
+        "look": "layers",
+        "move": "drift"
+       }
+      ],
+      "light": "golden"
+     }
+    }
+   }
+  },
+  {
+   "id": "grow",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       },
+       {
+        "item": "grow"
+       }
+      ],
+      "shots": [
+       {
+        "look": "cut",
+        "move": "orbit"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "trap",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open"
+       },
+       {
+        "item": "trap"
+       }
+      ],
+      "shots": [
+       {
+        "look": "gas",
+        "move": "push"
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "descent",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "open",
+        "atWord": 1
+       },
+       {
+        "item": "magma",
+        "atWord": 5
+       }
+      ],
+      "shots": [
+       {
+        "look": "mountain",
+        "move": "hero"
+       },
+       {
+        "look": "zone",
+        "move": "descend",
+        "atWord": 4,
+        "join": true
+       }
+      ],
+      "light": "day"
+     }
+    }
+   }
+  },
+  {
+   "id": "burst",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "volcano": {
+      "show": [
+       {
+        "item": "erupt",
+        "atWord": 3
+       }
+      ],
+      "shots": [
+       {
+        "look": "summit",
+        "move": "drift"
+       },
+       {
+        "look": "column",
+        "move": "pull-back",
+        "atWord": 4,
+        "join": true
+       }
+      ],
+      "light": "storm"
+     }
+    }
+   }
+  }
+ ]
+}

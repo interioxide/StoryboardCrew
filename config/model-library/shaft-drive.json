@@ -1,0 +1,157 @@
+{
+  "summary": "A shaft turning in a bearing housing on a base, with an optional flywheel.",
+  "optional": [
+    "wheel"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "base",
+        "kind": "block",
+        "size": {
+          "length": "baseLength",
+          "height": "baseHeight",
+          "width": "baseWidth"
+        },
+        "fixed": true
+      },
+      {
+        "id": "case",
+        "kind": "housing",
+        "size": {
+          "diameter": "caseDiameter",
+          "length": "caseLength",
+          "wall": "caseWall"
+        }
+      },
+      {
+        "id": "shaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": "shaftDiameter",
+          "length": "shaftLength"
+        }
+      },
+      {
+        "id": "wheel",
+        "kind": "shaft",
+        "size": {
+          "diameter": "wheelDiameter",
+          "length": "wheelWidth"
+        },
+        "material": "brass"
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "base.top",
+        "to": "case.foot"
+      },
+      {
+        "kind": "bearing",
+        "from": "case.axis",
+        "to": "shaft.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "shaft.end",
+        "to": "wheel.middle"
+      }
+    ],
+    "drives": [
+      {
+        "id": "motor",
+        "part": "shaft",
+        "action": "turn",
+        "value": "shaftSpeed"
+      }
+    ],
+    "defining": [
+      "caseDiameter"
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Example values",
+    "values": {
+      "baseLength": {
+        "value": 320,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Base length"
+      },
+      "baseHeight": {
+        "value": 30,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Base height"
+      },
+      "baseWidth": {
+        "value": 220,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Base width"
+      },
+      "caseDiameter": {
+        "value": 180,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Housing diameter"
+      },
+      "caseLength": {
+        "value": 200,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Housing length"
+      },
+      "caseWall": {
+        "value": 18,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Wall"
+      },
+      "shaftDiameter": {
+        "value": 34,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Shaft diameter"
+      },
+      "shaftLength": {
+        "value": 380,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Shaft length"
+      },
+      "wheelDiameter": {
+        "value": 170,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Flywheel diameter"
+      },
+      "wheelWidth": {
+        "value": 36,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Flywheel width"
+      },
+      "shaftSpeed": {
+        "value": 1450,
+        "unit": "rpm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Shaft speed"
+      }
+    }
+  }
+}

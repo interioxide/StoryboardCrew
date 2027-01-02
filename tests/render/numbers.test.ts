@@ -76,3 +76,37 @@ test("expandNumbersForTts pronounces Republic Act numbers digit-by-digit and dat
     "Nasa two to four percent ang inflation at seventy five pesos ang itlog, two hundred euros ang bayad.",
   );
 });
+
+test("expandNumbersForTts says Tagalog ages in Spanish-derived Filipino numbers", () => {
+  expect(expandNumbersForTts("Mga 14 anyos siya.")).toBe("Mga katorse anyos siya.");
+  expect(expandNumbersForTts("Wala pa siyang 20 anyos.")).toBe("Wala pa siyang bente anyos.");
+  expect(expandNumbersForTts("Ang 18-anyos na dalaga at ang 35 anyos na kuya.")).toBe(
+    "Ang disiotso anyos na dalaga at ang trenta y singko anyos na kuya.",
+  );
+  expect(expandNumbersForTts("Nasa 14–16 anyos, o 21 hanggang 22 anyos.")).toBe(
+    "Nasa katorse hanggang disisais anyos, o bente uno hanggang bente dos anyos.",
+  );
+  expect(expandNumbersForTts("Sa edad na 14, noong 1982.")).toBe("Sa edad na katorse, noong nineteen eighty two.");
+  expect(expandNumbersForTts("Umabot siya ng 101 anyos.")).toBe("Umabot siya ng siyento uno anyos.");
+});
+
+test("only ages change: durations, counts and years stay in English", () => {
+  expect(expandNumbersForTts("42 days, 12 months at 3 years.")).toBe("forty two days, twelve months at three years.");
+  // Tagalog "may" (there is) + a duration is not the date May 12
+  expect(expandNumbersForTts("May 12 days pa sila.")).toBe("May twelve days pa sila.");
+  expect(expandNumbersForTts("Sa 14 na pulis noong 1982.")).toBe("Sa fourteen na pulis noong nineteen eighty two.");
+});
+
+test("cardinalDates pronounces calendar day numbers as English cardinals for Tagalog channels", () => {
+  const tl = (s: string) => expandNumbersForTts(s, { cardinalDates: true });
+  expect(tl("Binura ang araw na December 31.")).toBe("Binura ang araw na December thirty one.");
+  expect(tl("Pagkatapos ng December 30, 1844 ay January 1, 1845 na agad.")).toBe(
+    "Pagkatapos ng December thirty, eighteen forty four ay January one, eighteen forty five na agad.",
+  );
+  expect(tl("Noong December 1, 12 Hunyo 1898, at 2008-11-14.")).toBe(
+    "Noong December one, June twelve, eighteen ninety eight, at November fourteen, two thousand eight.",
+  );
+  expect(expandNumbersForTts("Noong January 1, 1845.", { markEnglishDates: true, cardinalDates: true })).toBe(
+    "Noong ⟦January one, eighteen forty five⟧.",
+  );
+});

@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "slug": "realistic-cosmos",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "landscape-16x9",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "role": "hook",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "a",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "planet",
+            "planetStyle": "earth",
+            "x": -2.2,
+            "y": -0.6,
+            "z": 2,
+            "scale": 1.7
+          },
+          {
+            "type": "planet",
+            "planetStyle": "ringed",
+            "x": 2.2,
+            "y": -0.6,
+            "z": 2,
+            "scale": 1.7
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "b",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "planet",
+            "planetStyle": "gas-giant",
+            "x": -2.2,
+            "y": -0.6,
+            "z": 2,
+            "scale": 1.7
+          },
+          {
+            "type": "planet",
+            "planetStyle": "mars",
+            "x": 2.2,
+            "y": -0.6,
+            "z": 2,
+            "scale": 1.7
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "c",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "planet",
+            "planetStyle": "ice",
+            "x": -2.2,
+            "y": -0.6,
+            "z": 2,
+            "scale": 1.7
+          },
+          {
+            "type": "planet",
+            "planetStyle": "exoplanet",
+            "x": 2.2,
+            "y": -0.6,
+            "z": 2,
+            "scale": 1.7
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "d",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "moon",
+            "x": -2.2,
+            "y": -0.8,
+            "z": 2,
+            "scale": 2
+          },
+          {
+            "type": "asteroid",
+            "x": 2,
+            "y": -0.8,
+            "z": 2,
+            "scale": 1.8
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "e",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "sun",
+            "x": 0,
+            "y": -0.8,
+            "z": 2,
+            "scale": 2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "f",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "black-hole",
+            "x": 0,
+            "y": -0.8,
+            "z": 2,
+            "scale": 2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "g",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "nebula-cloud",
+            "x": 0,
+            "y": -0.8,
+            "z": 2,
+            "scale": 2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "h",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "comet",
+            "x": 0,
+            "y": -0.8,
+            "z": 2,
+            "scale": 2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "r",
+          "role": "scientist",
+          "expression": "surprised",
+          "action": "standing",
+          "prop": "none",
+          "x": 0,
+          "z": 1.5
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "i",
+      "scene3d": {
+        "camera": "orbit-around",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "nebula-cloud",
+            "x": -2,
+            "y": 0,
+            "z": -2,
+            "scale": 1.8
+          },
+          {
+            "type": "black-hole",
+            "x": 2.4,
+            "y": 0,
+            "z": -2,
+            "scale": 1.3
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "r",
+          "role": "scientist",
+          "expression": "surprised",
+          "action": "standing",
+          "prop": "none",
+          "x": 0,
+          "z": 1.5
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "deep",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "galaxy",
+            "x": -5,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.8,
+            "rotX": 0.8
+          },
+          {
+            "type": "horizon-sphere",
+            "x": 0,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.8
+          },
+          {
+            "type": "galaxy-field",
+            "x": 0,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.76,
+            "reach": 0.36,
+            "expand": 0.02
+          },
+          {
+            "type": "cmb-sphere",
+            "x": 5,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.8
+          },
+          {
+            "type": "cosmic-web",
+            "x": -3,
+            "y": 0,
+            "z": 0,
+            "scale": 0.7
+          },
+          {
+            "type": "light-wave",
+            "x": 3,
+            "y": 0,
+            "z": 0,
+            "scale": 0.8
+          },
+          {
+            "type": "observable-universe",
+            "x": 0,
+            "y": 7.5,
+            "z": -1,
+            "scale": 0.8,
+            "reach": 0.355
+          },
+          {
+            "type": "balloon-universe",
+            "x": 3,
+            "y": 7.5,
+            "z": -3,
+            "scale": 0.4
+          }
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}

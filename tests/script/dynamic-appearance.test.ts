@@ -1,3 +1,4 @@
+import { ITEMS } from "../../remotion/lib/people/wardrobe/items.js";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -5,13 +6,12 @@ import {
   CharacterAppearanceSchema,
   FlagSpecSchema,
   EnvPaletteSchema,
-  Scene3dSchema,
-  ScriptJsonSchema,
-} from "../../src/script/scriptJson.js";
+  Scene3dSchema } from "../../src/script/scriptJson.js";
 import { checkEraAndTime } from "../../src/script/era.js";
+import { parseScript } from "../scriptHelpers.js";
 
 function makeBaseScript(era: "renaissance" | "modern" | "futuristic", appearance: unknown) {
-  return ScriptJsonSchema.parse({
+  return parseScript({
     version: 1,
     slug: "test-dynamic",
     topic: era === "renaissance" ? "1582 Cagayan Battle" : era === "modern" ? "Modern 2026 Story" : "Future 2150 Mars Base",
@@ -201,7 +201,8 @@ describe("dynamic character appearance, flagSpec, and envPalette", () => {
   it("handles every CharacterAppearanceSchema style enum value in the 2D character renderers", () => {
     const layersSrc = fs.readFileSync(path.resolve("remotion/three/CharacterAppearanceLayers.tsx"), "utf8");
     const charSrc = fs.readFileSync(path.resolve("remotion/three/Character2D3D.tsx"), "utf8");
-    const combined = `${layersSrc}\n${charSrc}`;
+    const hairSrc = fs.readFileSync(path.resolve("remotion/lib/hairShapes.ts"), "utf8");
+    const combined = `${layersSrc}\n${charSrc}\n${hairSrc}`;
 
     const groups: Array<[string, readonly string[]]> = [
       ["hairStyle", CharacterAppearanceSchema.shape.hairStyle.unwrap().shape.style.options],
@@ -223,7 +224,10 @@ describe("dynamic character appearance, flagSpec, and envPalette", () => {
         }
       }
     }
-    expect(missing).toEqual([]);
+    // Only the items that validation keeps out of 2D videos may be missing, and each names a 2D stand-in that is drawn.
+    const extra = ITEMS.filter((i) => i.only3d && groups.some(([group]) => group === i.slot));
+    expect(missing.sort()).toEqual(extra.map((i) => `${i.slot}.${i.name}`).sort());
+    for (const i of extra) expect(combined, `${i.name} stands in as ${i.only3d}`).toContain(`"${i.only3d}"`);
   });
 
   it("handles every modular ground kind and flora type in Environments.tsx and textures.ts", () => {

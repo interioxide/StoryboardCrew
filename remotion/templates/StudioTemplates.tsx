@@ -1,16 +1,17 @@
 import React from "react";
 import { Img, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { counterUp, drawOnArrow, easeBounce, easeInOut, easeOut, popIn } from "../lib/easing";
+import { drawOnArrow, easeBounce, easeInOut, easeOut, popIn } from "../lib/easing";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { showPlaceholderMap } from "../lib/geoMap";
 import type { RenderPlan } from "../../src/render/types.js";
 import { FONT, layoutOf } from "../theme";
 import { INK, templateBoxes, TopHeadline, type TemplateProps } from "./common";
 
-const OFF_WHITE = DEFAULT_STYLE_BIBLE.character.palette.off_white;
-const ACCENT = DEFAULT_STYLE_BIBLE.character.palette.accent;
-const MAIN = DEFAULT_STYLE_BIBLE.character.palette.main;
-const HIGHLIGHT = DEFAULT_STYLE_BIBLE.captions.highlight_color;
+/** The video's own channel colors (the built-in default only when a legacy plan has no style bible). */
+function pal(plan?: RenderPlan) {
+  const b = plan?.styleBible ?? DEFAULT_STYLE_BIBLE;
+  return { OFF_WHITE: b.character.palette.off_white, ACCENT: b.character.palette.accent, MAIN: b.character.palette.main, HIGHLIGHT: b.captions.highlight_color };
+}
 
 type Spot = { top: number; left: number; width?: number };
 
@@ -26,58 +27,15 @@ function spot(plan: RenderPlan, template: string, portrait: Spot, frac = 1): Spo
   return { top: p.top, left: p.left + Math.round((p.width - width) / 2), width, height: p.height };
 }
 
-/** Animated number counter component. */
-export const NumberCounter: React.FC<{
-  from?: number;
-  to: number;
-  suffix?: string;
-  prefix?: string;
-  durationFrames?: number;
-}> = ({ from = 0, to, suffix = "", prefix = "", durationFrames = 24 }) => {
-  const frame = useCurrentFrame();
-  const val = counterUp(from, to, Math.min(1, frame / Math.max(1, durationFrames)));
-  return (
-    <span style={{ fontFamily: FONT, fontWeight: 900, fontSize: 108, color: HIGHLIGHT, WebkitTextStroke: `10px ${INK}`, paintOrder: "stroke fill" }}>
-      {prefix}{val.toLocaleString("en-US")}{suffix}
-    </span>
-  );
-};
-
-/** Animated bar or icon-grid growth component. */
-export const GrowthGrid: React.FC<{ count: number; total?: number; color?: string }> = ({
-  count, total = 10, color = ACCENT,
-}) => {
-  const frame = useCurrentFrame();
-  const lit = Math.min(total, counterUp(0, count, Math.min(1, frame / 26)));
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 86px)", gap: 18, justifyContent: "center" }}>
-      {Array.from({ length: total }, (_, i) => {
-        const active = i < lit;
-        return (
-          <div
-            key={i}
-            style={{
-              width: 86,
-              height: 86,
-              borderRadius: 18,
-              backgroundColor: active ? color : "rgba(247,244,236,0.22)",
-              border: `6px solid ${INK}`,
-              transform: active ? "scale(1)" : "scale(0.9)",
-            }}
-          />
-        );
-      })}
-    </div>
-  );
-};
-
 /** Public-domain image cutout with Ken Burns pan/zoom and torn paper-cutout border. */
 export const PaperCutout: React.FC<{
   src: string;
   caption?: string;
   license: string;
   sourceUrl: string;
-}> = ({ src, caption }) => {
+  plan?: RenderPlan;
+}> = ({ src, caption, plan }) => {
+  const { OFF_WHITE } = pal(plan);
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const p = durationInFrames <= 1 ? 0 : frame / (durationInFrames - 1);
@@ -136,6 +94,7 @@ export const PaperCutout: React.FC<{
 
 /** host_plus_map: Route draw-on (trim path), bouncing pin drop, region highlight glow, zoom. */
 export const HostPlusMap: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const { OFF_WHITE, ACCENT, HIGHLIGHT } = pal(plan);
   const frame = useCurrentFrame();
   const at = scene.revealFrames[0] ?? 3;
   const place = String(scene.templateProps.place ?? "Location");
@@ -188,6 +147,7 @@ export const HostPlusMap: React.FC<TemplateProps> = ({ scene, plan }) => {
 
 /** host_plus_split: Side-by-side card comparison inside safe zones. */
 export const HostPlusSplit: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const { OFF_WHITE, ACCENT, MAIN } = pal(plan);
   const frame = useCurrentFrame();
   const at = scene.revealFrames[0] ?? 3;
   const left = String(scene.templateProps.left ?? "");
@@ -207,6 +167,7 @@ export const HostPlusSplit: React.FC<TemplateProps> = ({ scene, plan }) => {
 
 /** host_plus_timeline: Vertical stepped timeline within safe zones. */
 export const HostPlusTimeline: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const { OFF_WHITE, ACCENT } = pal(plan);
   const frame = useCurrentFrame();
   const events = (Array.isArray(scene.templateProps.events) ? scene.templateProps.events : []) as { date: string; label: string }[];
   return (
@@ -248,51 +209,9 @@ export const FullCutaway: React.FC<TemplateProps> = ({ scene, plan }) => {
       {label && <TopHeadline text={label} at={at} plan={plan} max={80} lines={2} />}
       {src && (
         <div style={{ position: "absolute", ...cutawaySpot(plan) }}>
-          <PaperCutout src={src} caption={label} license={license} sourceUrl={sourceUrl} />
+          <PaperCutout src={src} caption={label} license={license} sourceUrl={sourceUrl} plan={plan} />
         </div>
       )}
-    </>
-  );
-};
-
-/** size_comparison: Side-by-side scale comparison with animated NumberCounter + GrowthGrid. */
-export const SizeComparison: React.FC<TemplateProps> = ({ scene, plan }) => {
-  const at = scene.revealFrames[0] ?? 3;
-  const label = String(scene.templateProps.label ?? "Scale");
-  const count = Number(scene.templateProps.count ?? 8);
-  const total = Number(scene.templateProps.total ?? 10);
-  const value = Number(scene.templateProps.value ?? count);
-  const suffix = typeof scene.templateProps.suffix === "string" ? scene.templateProps.suffix : "";
-  return (
-    <>
-      <TopHeadline text={label} at={at} plan={plan} max={78} lines={2} />
-      <div style={{ position: "absolute", ...spot(plan, "size_comparison", { top: 450, left: 70, width: 860 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 36 }}>
-        <NumberCounter to={value} suffix={suffix} />
-        <GrowthGrid count={count} total={total} />
-      </div>
-    </>
-  );
-};
-
-/** myth_vs_fact: High-contrast MYTH crossed out vs FACT stamp. */
-export const MythVsFact: React.FC<TemplateProps> = ({ scene, plan }) => {
-  const frame = useCurrentFrame();
-  const at = scene.revealFrames[0] ?? 3;
-  const myth = String(scene.templateProps.myth ?? "");
-  const fact = String(scene.templateProps.fact ?? "");
-  const factPop = popIn(Math.min(1, Math.max(0, (frame - (at + 10)) / 9)));
-
-  return (
-    <>
-      <TopHeadline text="MYTH vs FACT" at={at} plan={plan} max={76} lines={1} />
-      <div style={{ position: "absolute", ...spot(plan, "myth_vs_fact", { top: 450, left: 80, width: 840 }, 2 / 3), height: undefined, display: "flex", flexDirection: "column", gap: 28 }}>
-        <div style={{ padding: "28px 32px", borderRadius: 24, backgroundColor: "#E63946", color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 40 }}>
-          MYTH: <span style={{ textDecoration: "line-through", opacity: 0.9 }}>{myth}</span>
-        </div>
-        <div style={{ padding: "28px 32px", borderRadius: 24, backgroundColor: MAIN, color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 42, transform: `scale(${factPop.scale})`, opacity: factPop.opacity }}>
-          FACT: {fact}
-        </div>
-      </div>
     </>
   );
 };

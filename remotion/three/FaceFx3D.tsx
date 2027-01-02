@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
-import { eyeGlintPosition, tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
+import { eyeGlintPosition, FACE_SKIN_FX_Z, tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
 
 const INK = "#1D1D1F";
 const Z = 0.06;
@@ -9,7 +9,7 @@ const Z = 0.06;
 const glyphCache = new Map<string, THREE.CanvasTexture>();
 
 /** Bold cartoon glyph ("?" or "!") with a thick ink outline, cached per glyph and colour. */
-function glyphTexture(glyph: string, color: string): THREE.CanvasTexture {
+export function glyphTexture(glyph: string, color: string): THREE.CanvasTexture {
   const key = `${glyph}:${color}`;
   const hit = glyphCache.get(key);
   if (hit) return hit;
@@ -166,7 +166,7 @@ export function softFaceOverlayTexture(color: string, mode: "cheeks" | "brow" | 
 }
 
 /** Crisp comic-book shock/surprise burst rays with tapered spikes, bright yellow-gold gradient, bold ink outline & white glint. */
-function shockLinesTexture(): THREE.CanvasTexture {
+export function shockLinesTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("shock_lines");
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -278,7 +278,7 @@ function sweatDropTexture(): THREE.CanvasTexture {
 }
 
 /** Iconic comic/anime 4-corner curved anger symbol (💢) with crisp dark ink outline and crimson pop. */
-function angerSymbolTexture(): THREE.CanvasTexture {
+export function angerSymbolTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("anger_vein");
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -316,7 +316,7 @@ function angerSymbolTexture(): THREE.CanvasTexture {
 }
 
 /** Crisp cartoon 4-point sparkle star with bold ink outline, warm gold gradient & white glint. */
-function sparkleTexture(): THREE.CanvasTexture {
+export function sparkleTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("sparkle");
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -358,7 +358,7 @@ function sparkleTexture(): THREE.CanvasTexture {
 }
 
 /** Realistic illustrated cartoon lightbulb with glowing glass bulb, filament, metallic screw base, and light rays. */
-function lightbulbTexture(): THREE.CanvasTexture {
+export function lightbulbTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("lightbulb");
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -681,33 +681,7 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
       );
     }
     case "eye_glint": {
-      // Crisp 4-point cyan/white focus or sniper star glint anchored directly on the character's visible eye.
-      const eye = eyeGlintPosition({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
-      if (!eye) return null;
-      const cyc = (frame * 0.08) % 1;
-      const sc = 0.65 + Math.sin(cyc * Math.PI) * 0.75;
-      const rot = Math.sin(frame * 0.14) * 0.18;
-      return (
-        <group position={[eye.x, eye.y, Z + 0.018]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
-          <mesh>
-            <circleGeometry args={[0.14, 16]} />
-            <meshBasicMaterial color="#38BDF8" transparent opacity={0.45} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          {/* Horizontal & vertical tapered star rays */}
-          <mesh position={[0, 0, 0.002]}>
-            <planeGeometry args={[0.42, 0.042]} />
-            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          <mesh position={[0, 0, 0.002]}>
-            <planeGeometry args={[0.042, 0.42]} />
-            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          <mesh position={[0, 0, 0.004]}>
-            <circleGeometry args={[0.052, 12]} />
-            <meshBasicMaterial color="#FFFFFF" side={THREE.DoubleSide} />
-          </mesh>
-        </group>
-      );
+      return null;
     }
     case "steam_ears": {
       // Twin animated white cartoon steam clouds puffing out left and right from the temples.
@@ -765,7 +739,7 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
         { phase: 0.52, size: 0.105 },
       ];
       return (
-        <group position={[0, 0, Z + 0.012]}>
+        <group position={[0, 0, FACE_SKIN_FX_Z]}>
           {/* Glistening tear pools directly along each visible lower eyelid */}
           {eyes.map((eye, ei) => (
             <mesh key={`pool-${ei}`} position={[eye.x, 0.39, 0]}>

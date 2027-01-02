@@ -21,7 +21,13 @@ export type ExtendedSfxName =
   | "unroll"
   | "stamp_thud"
   | "quill_scratch"
-  | "message_ping";
+  | "message_ping"
+  | "firework_launch"
+  | "firework_burst"
+  | "toilet_flush"
+  | "toilet_gulp"
+  | "water_pour"
+  | "water_trickle";
 
 /** lavfi recipes: short, deterministic, phone-speaker highpass >= 90 Hz, no licensing. */
 const RECIPES: Record<SfxName, string[]> = {
@@ -48,11 +54,19 @@ const EXTENDED_RECIPES: Record<Exclude<ExtendedSfxName, SfxName>, string[]> = {
   unroll: ["-f", "lavfi", "-i", "anoisesrc=d=0.5:c=pink:a=0.5:s=43", "-af", "highpass=f=300,lowpass=f=2600,tremolo=f=13:d=0.55,afade=t=in:d=0.05,afade=t=out:st=0.32:d=0.18,volume=0.6"],
   stamp_thud: ["-f", "lavfi", "-i", "sine=frequency=96:duration=0.2", "-f", "lavfi", "-i", "anoisesrc=d=0.05:c=white:a=0.6:s=47", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.003,afade=t=out:st=0.02:d=0.18,volume=0.95[a0];[1:a]highpass=f=1200,afade=t=out:st=0.005:d=0.045,volume=0.6[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
   message_ping: ["-f", "lavfi", "-i", "sine=frequency=1320:duration=0.09", "-f", "lavfi", "-i", "sine=frequency=1760:duration=0.16", "-filter_complex", "[0:a]afade=t=in:d=0.004,afade=t=out:st=0.05:d=0.04,volume=0.32[a0];[1:a]adelay=70,afade=t=in:st=0.07:d=0.004,afade=t=out:st=0.12:d=0.11,volume=0.3[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
+  // An aerial shell leaving its mortar (a dull thump and rushing gas) and opening in the sky (a boom, its echo, falling crackle).
+  firework_launch: ["-f", "lavfi", "-i", "sine=frequency=104:duration=0.5", "-f", "lavfi", "-i", "anoisesrc=d=0.8:c=pink:a=0.7:s=61", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.003,afade=t=out:st=0.03:d=0.3,volume=0.95[a0];[1:a]highpass=f=180,lowpass=f=1900,afade=t=in:d=0.004,afade=t=out:st=0.05:d=0.7:curve=exp,volume=0.7[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9"],
+  firework_burst: ["-f", "lavfi", "-i", "sine=frequency=98:duration=0.6", "-f", "lavfi", "-i", "anoisesrc=d=1.5:c=brown:a=0.9:s=67", "-f", "lavfi", "-i", "anoisesrc=d=1.5:c=white:a=0.5:s=71", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.002,afade=t=out:st=0.04:d=0.5,volume=0.9[a0];[1:a]highpass=f=95,lowpass=f=1300,afade=t=in:d=0.002,afade=t=out:st=0.05:d=1.35:curve=exp,volume=1.6[a1];[2:a]highpass=f=2600,lowpass=f=8000,agate=threshold=0.42:ratio=9:attack=0.1:release=6,afade=t=in:st=0.25:d=0.2,afade=t=out:st=0.6:d=0.9,volume=0.16[a2];[a0][a1][a2]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.9"],
+  // A cistern emptying into a bowl, the gulp as air breaks the suction, a pail thrown in, and a thin stream.
+  toilet_flush: ["-f", "lavfi", "-i", "anoisesrc=d=3.4:c=pink:a=0.8:s=83", "-f", "lavfi", "-i", "anoisesrc=d=3.4:c=brown:a=0.9:s=89", "-filter_complex", "[0:a]highpass=f=350,lowpass=f=4200,tremolo=f=9:d=0.25,afade=t=in:d=0.25,afade=t=out:st=1.5:d=1.9,volume=0.75[a0];[1:a]highpass=f=95,lowpass=f=700,tremolo=f=5:d=0.45,afade=t=in:d=0.35,afade=t=out:st=1.8:d=1.6,volume=1.3[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.85"],
+  toilet_gulp: ["-f", "lavfi", "-i", "aevalsrc='0.6*sin(2*PI*(150*t+26*sin(2*PI*6.5*t)))*pow(abs(sin(PI*6.5*t)),3)':d=1.3:s=48000", "-f", "lavfi", "-i", "anoisesrc=d=1.3:c=pink:a=0.7:s=97", "-filter_complex", "[0:a]highpass=f=95,afade=t=in:d=0.04,afade=t=out:st=0.6:d=0.7[a0];[1:a]highpass=f=300,lowpass=f=1500,tremolo=f=6.5:d=0.9,afade=t=in:d=0.05,afade=t=out:st=0.5:d=0.8,volume=0.5[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9"],
+  water_pour: ["-f", "lavfi", "-i", "anoisesrc=d=1.9:c=pink:a=0.9:s=101", "-af", "highpass=f=220,lowpass=f=3600,tremolo=f=12:d=0.4,afade=t=in:d=0.12,afade=t=out:st=0.9:d=1.0,volume=0.9"],
+  water_trickle: ["-f", "lavfi", "-i", "anoisesrc=d=2.6:c=white:a=0.4:s=103", "-af", "highpass=f=1300,lowpass=f=5200,tremolo=f=17:d=0.7,afade=t=in:d=0.25,afade=t=out:st=1.6:d=1.0,volume=0.35"],
   quill_scratch: ["-f", "lavfi", "-i", "anoisesrc=d=0.6:c=white:a=0.4:s=53", "-af", "bandpass=f=4200:width_type=q:w=1.2,tremolo=f=11:d=0.8,afade=t=in:d=0.03,afade=t=out:st=0.45:d=0.15,volume=0.45"],
 };
 
 const WHIP_CAMERAS = new Set([
-  "whip-pan", "whip-pan-right", "reaction-whip", "fly-in-arrive", "window-push-through", "projectile-track", "whip_pan", "whip_swoop", "sky_vault",
+  "whip-pan", "whip-pan-right", "reaction-whip", "fly-in-arrive", "window-push-through", "portal-push-through", "projectile-track", "whip_pan", "whip_swoop", "sky_vault",
 ]);
 const ZOOM_PUNCH_CAMERAS = new Set([
   "snap-zoom", "crash-zoom", "zoom-out-shock", "zoom_punch",
@@ -60,13 +74,14 @@ const ZOOM_PUNCH_CAMERAS = new Set([
 const ZOOM_SWISH_CAMERAS = new Set([
   "dolly-in", "dolly-out", "close-up-push", "low-angle-push", "arc-push", "dutch-push",
   "pull-back-reveal", "macro-prop-orbit", "prop-ecu", "push_in", "pull_out",
+  "whip-push-in", "whip-pull-out",
 ]);
 const GLIDE_CAMERAS = new Set([
   "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "fly-over",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "aerial-dive", "object-dive",
   "crane-up", "crane-down", "pedestal-up", "spiral-crane",
   "tilt-up-reveal", "tilt-down-reveal", "abyss-tilt-down",
-  "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor",
+  "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor", "front-follow", "orbit-follow", "focus-shift", "sky-climb-follow",
 ]);
 const IMPACT_CAMERAS = new Set(["impact-shake", "shake"]);
 const RISER_CAMERAS = new Set(["dolly-zoom"]);

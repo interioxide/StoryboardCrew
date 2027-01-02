@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "slug": "realistic-ships",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "landscape-16x9",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "role": "hook",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "s",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "water": {
+          "layout": "full"
+        },
+        "ground": {
+          "kind": "none"
+        },
+        "props": [
+          {
+            "type": "ship",
+            "x": -1,
+            "z": -6,
+            "rotY": -0.55,
+            "scale": 0.95
+          }
+        ],
+        "era": "renaissance"
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "t",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "water": {
+          "layout": "full"
+        },
+        "ground": {
+          "kind": "none"
+        },
+        "props": [
+          {
+            "type": "ship",
+            "x": 0,
+            "z": -5,
+            "rotY": -0.55,
+            "scale": 0.8
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "u",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "water": {
+          "layout": "full"
+        },
+        "ground": {
+          "kind": "none"
+        },
+        "props": [
+          {
+            "type": "turtle-ship",
+            "x": 0,
+            "z": -5,
+            "rotY": -0.55,
+            "scale": 0.85
+          }
+        ],
+        "era": "renaissance"
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0,
+          "z": -2,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "v",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "water": {
+          "layout": "full"
+        },
+        "ground": {
+          "kind": "none"
+        },
+        "props": [
+          {
+            "type": "ship",
+            "x": 0,
+            "z": -2,
+            "rotY": 0,
+            "scale": 1.5,
+            "boarding": "gangplank"
+          }
+        ],
+        "era": "renaissance"
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "w",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "water": {
+          "layout": "full"
+        },
+        "ground": {
+          "kind": "none"
+        },
+        "props": [
+          {
+            "type": "model",
+            "x": 0,
+            "z": -5,
+            "rotY": 1.0,
+            "scale": 1.4,
+            "model": "container-ship",
+            "y": -0.55
+          },
+          {
+            "type": "model",
+            "x": 4,
+            "z": 2,
+            "rotY": -0.4,
+            "scale": 0.9,
+            "model": "yacht",
+            "y": -0.55
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "x",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "golden",
+        "water": {
+          "layout": "full"
+        },
+        "ground": {
+          "kind": "none"
+        },
+        "props": [
+          {
+            "type": "fishing-boat",
+            "x": -1,
+            "z": -2,
+            "rotY": -0.55,
+            "scale": 2.2
+          }
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}

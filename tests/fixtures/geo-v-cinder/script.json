@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "slug": "geo-v-cinder",
+ "topic": "geo-v-cinder",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Loose cinders pile into a small steep cone.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-v-cinder",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Loose cinders pile into a small steep cone.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "azimuth": 20,
+     "peel": [
+      {
+       "parts": [
+        "skin"
+       ],
+       "atPct": 0.02
+      }
+     ],
+     "labels": [
+      {
+       "part": "chamber",
+       "text": "Magma chamber",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

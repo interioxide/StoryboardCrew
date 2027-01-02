@@ -1,0 +1,269 @@
+{
+  "summary": "A concrete gravity dam with its reservoir, spillway gate and powerhouse on rock.",
+  "realisticView": "section",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "rock",
+        "kind": "foundation",
+        "size": {
+          "length": "rockLength",
+          "height": "rockDepth",
+          "width": "damWidth"
+        },
+        "fixed": true
+      },
+      {
+        "id": "dam",
+        "kind": "gravity-dam",
+        "size": {
+          "base": "base",
+          "crest": "crest",
+          "height": "sill",
+          "length": "damWidth"
+        }
+      },
+      {
+        "id": "gate",
+        "kind": "dam-gate",
+        "size": {
+          "thickness": "gateThick",
+          "height": "gateHeight",
+          "length": "gateLength"
+        }
+      },
+      {
+        "id": "powerhouse",
+        "kind": "block",
+        "size": {
+          "length": "powerSize",
+          "height": "powerHeight",
+          "width": "damWidth"
+        },
+        "material": "cast-iron"
+      },
+      {
+        "id": "reservoir",
+        "kind": "water",
+        "size": {
+          "length": "poolLength",
+          "depth": "waterDepth",
+          "width": "damWidth"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "rock.top",
+        "to": "dam.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "dam.top",
+        "to": "gate.base",
+        "offset": "gateX"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.top",
+        "to": "reservoir.base",
+        "offset": "poolAt"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.top",
+        "to": "powerhouse.base",
+        "offset": "powerAt"
+      }
+    ],
+    "dam": {
+      "type": "gravity",
+      "body": "dam",
+      "water": "reservoir",
+      "depth": "waterDepth",
+      "width": "damWidth",
+      "sill": "sill",
+      "base": "base",
+      "crest": "crest",
+      "flow": {
+        "area": "reservoirArea",
+        "top": "top",
+        "inflow": "inflow",
+        "gates": "gateFlow",
+        "turbines": "turbineFlow"
+      },
+      "gate": "gate",
+      "outlet": "powerhouse"
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Gravity Dam",
+    "values": {
+      "waterDepth": {
+        "value": 90,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Water depth"
+      },
+      "damWidth": {
+        "value": 60,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Width shown"
+      },
+      "crest": {
+        "value": 14,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Crest width"
+      },
+      "poolLength": {
+        "value": 150,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Reservoir shown"
+      },
+      "top": {
+        "value": 96,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Fullest level"
+      },
+      "reservoirArea": {
+        "value": 2000000,
+        "unit": "m2",
+        "basis": "illustrative",
+        "label": "Reservoir area"
+      },
+      "inflow": {
+        "value": 400,
+        "unit": "m3/s",
+        "basis": "illustrative",
+        "label": "Inflow"
+      },
+      "gateFlow": {
+        "value": 3000,
+        "unit": "m3/s",
+        "basis": "illustrative",
+        "label": "Gate flow"
+      },
+      "turbineFlow": {
+        "value": 400,
+        "unit": "m3/s",
+        "basis": "illustrative",
+        "label": "Turbine flow"
+      },
+      "push": {
+        "unit": "MN",
+        "basis": "derived",
+        "label": "Water push",
+        "formula": "waterPush"
+      },
+      "bottom": {
+        "unit": "kPa",
+        "basis": "derived",
+        "label": "Pressure at the bottom",
+        "formula": "bottomPressure"
+      },
+      "head": {
+        "value": 85,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Drop to the turbines"
+      },
+      "efficiency": {
+        "value": 90,
+        "unit": "percent",
+        "basis": "illustrative",
+        "label": "Efficiency"
+      },
+      "power": {
+        "unit": "MW",
+        "basis": "derived",
+        "label": "Power",
+        "formula": "hydroPower"
+      },
+      "base": {
+        "value": 75,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Base width"
+      },
+      "sill": {
+        "value": 84,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Gate sill"
+      },
+      "gateThick": {
+        "value": 5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Gate"
+      },
+      "gateHeight": {
+        "value": 12,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Gate height"
+      },
+      "gateLength": {
+        "value": 20,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Gate width"
+      },
+      "gateX": {
+        "value": -35,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Gate position"
+      },
+      "rockDepth": {
+        "value": 12,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Rock"
+      },
+      "rockLength": {
+        "value": 300,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Rock shown"
+      },
+      "damAt": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Same place"
+      },
+      "poolAt": {
+        "value": -112.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Reservoir position"
+      },
+      "powerSize": {
+        "value": 20,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Powerhouse"
+      },
+      "powerHeight": {
+        "value": 14,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Powerhouse height"
+      },
+      "powerAt": {
+        "value": 48,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Powerhouse position"
+      }
+    }
+  }
+}

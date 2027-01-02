@@ -93,8 +93,9 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
   try {
     const synth = deps.synth(channel.voice);
     const cache = deps.cache?.(channel.voice);
+    const expandOpts = channel.channel.language === "tl" ? { cardinalDates: true } : undefined;
     if (script) {
-      const r = await measureScript(script, synth, deps.seconds, cache);
+      const r = await measureScript(script, synth, deps.seconds, cache, expandOpts);
       deps.log(`hookSeconds: ${f2(r.hookSeconds)}`);
       deps.log(`narrationSeconds: ${f2(r.narrationSeconds)}`);
       deps.log(`words: ${countWords(narrationParts(script))}`);
@@ -104,7 +105,7 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
       if (r.narrationSeconds > max) { deps.err(`narration is ${f2(r.narrationSeconds)} s; limit ${max} s`); code = EXIT.OUT_OF_RANGE; }
       return code;
     }
-    const s = await measureText(text, synth, deps.seconds, cache);
+    const s = await measureText(text, synth, deps.seconds, cache, expandOpts);
     deps.log(f2(s));
     if (s < lo || s > hi) { deps.err(hookErr(s)); return EXIT.OUT_OF_RANGE; }
     return EXIT.OK;

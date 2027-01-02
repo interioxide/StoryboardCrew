@@ -1,0 +1,52 @@
+{
+ "version": 1,
+ "name": "San Andreas Fault",
+ "values": {
+  "slip": {
+   "value": 6,
+   "unit": "m",
+   "basis": "sourced",
+   "label": "Surface slip in 1906",
+   "source": "https://en.wikipedia.org/wiki/1906_San_Francisco_earthquake"
+  },
+  "slipRate": {
+   "value": 27.5,
+   "unit": "mm/year",
+   "basis": "sourced",
+   "label": "Average slip rate",
+   "source": "https://en.wikipedia.org/wiki/San_Andreas_Fault"
+  },
+  "rupture": {
+   "value": 500,
+   "unit": "km",
+   "basis": "sourced",
+   "label": "Rupture length",
+   "source": "https://en.wikipedia.org/wiki/1906_San_Francisco_earthquake"
+  },
+  "pSpeed": {
+   "value": 6000,
+   "unit": "m/s",
+   "basis": "sourced",
+   "label": "P wave speed in crust",
+   "source": "https://en.wikipedia.org/wiki/P_wave"
+  },
+  "sSpeed": {
+   "value": 3460,
+   "unit": "m/s",
+   "basis": "illustrative",
+   "label": "S wave speed"
+  },
+  "blockLength": {
+   "value": 2000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Block shown"
+  },
+  "blockDepth": {
+   "value": 600,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  }
+ }
+}

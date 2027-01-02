@@ -16,6 +16,11 @@ export const POSE_TAGS = new Set([
 
 export const AUDIO_EVENT_TAGS = new Set(["sting", "riser", "record_scratch", "silence", "reveal", "pause"]);
 
+/** What a coloured caption word stands for in a one-take video; a marked word without one of these is a key word. */
+export const MEANING_TAGS = ["danger", "water"] as const;
+export type WordMeaning = (typeof MEANING_TAGS)[number];
+const isMeaning = (name: string): name is WordMeaning => (MEANING_TAGS as readonly string[]).includes(name);
+
 export type ScriptCue = {
   kind: "expression" | "pose" | "audio" | "ambience" | "control";
   value: string;
@@ -29,6 +34,10 @@ export type ParsedTaggedLine = {
   words: string[];
   /** Word indices marked with *emphasis* for keyword highlight + gesture/head accent. */
   emphasisWordIndices: number[];
+  /** Marked words with a meaning, by word index: `[danger]*word*`, `[water]*word*`. */
+  meanings: Record<number, WordMeaning>;
+  /** Meaning tags with no marked word right after them. */
+  strayMeanings: WordMeaning[];
   /** Extracted expression, pose, audio, ambience, and control cues anchored to word indices. */
   cues: ScriptCue[];
   /** True if the line contains a deliberate [freeze] beat (exempt from max_static_s). */
@@ -45,6 +54,10 @@ export function parseTaggedNarration(raw: string): ParsedTaggedLine {
   const cues: ScriptCue[] = [];
   const words: string[] = [];
   const emphasisWordIndices: number[] = [];
+  const meanings: Record<number, WordMeaning> = {};
+  const strayMeanings: WordMeaning[] = [];
+  let pending: WordMeaning | undefined;
+  const setPending = (m: WordMeaning) => { if (pending) strayMeanings.push(pending); pending = m; };
   let hasFreeze = false;
   let hasPause = false;
   let hasReveal = false;
@@ -56,7 +69,8 @@ export function parseTaggedNarration(raw: string): ParsedTaggedLine {
     if (tagMatch) {
       const name = tagMatch[1]!.toLowerCase();
       const wordIndex = words.length;
-      if (EXPRESSION_TAGS.has(name)) {
+      if (isMeaning(name)) setPending(name);
+      else if (EXPRESSION_TAGS.has(name)) {
         cues.push({ kind: "expression", value: name, wordIndex });
       } else if (POSE_TAGS.has(name)) {
         cues.push({ kind: "pose", value: name, wordIndex });
@@ -79,7 +93,8 @@ export function parseTaggedNarration(raw: string): ParsedTaggedLine {
     let cleanTok = tok.replace(TAG_RE, (_, inner: string) => {
       const name = inner.toLowerCase();
       const wordIndex = words.length;
-      if (EXPRESSION_TAGS.has(name)) cues.push({ kind: "expression", value: name, wordIndex });
+      if (isMeaning(name)) setPending(name);
+      else if (EXPRESSION_TAGS.has(name)) cues.push({ kind: "expression", value: name, wordIndex });
       else if (POSE_TAGS.has(name)) cues.push({ kind: "pose", value: name, wordIndex });
       else if (name.startsWith("ambience:")) cues.push({ kind: "ambience", value: name.slice("ambience:".length), wordIndex });
       else if (name === "freeze") { hasFreeze = true; cues.push({ kind: "control", value: "freeze", wordIndex }); }
@@ -95,14 +110,19 @@ export function parseTaggedNarration(raw: string): ParsedTaggedLine {
     const isEmph = /\*[^*]+\*/.test(cleanTok);
     cleanTok = cleanTok.replace(/\*/g, "");
     if (!cleanTok) continue;
+    if (pending) { if (isEmph) meanings[words.length] = pending; else strayMeanings.push(pending); pending = undefined; }
     if (isEmph) emphasisWordIndices.push(words.length);
     words.push(cleanTok);
   }
+
+  if (pending) strayMeanings.push(pending);
 
   return {
     spokenText: words.join(" "),
     words,
     emphasisWordIndices,
+    meanings,
+    strayMeanings,
     cues,
     hasFreeze,
     hasPause,

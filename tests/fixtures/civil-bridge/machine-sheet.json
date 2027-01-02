@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "name": "Suspension bridge",
+  "values": {
+    "mainSpan": {
+      "value": 1280,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Main span",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "sideSpan": {
+      "value": 343,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Side span",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "suspendedLength": {
+      "value": 1966,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Suspended length",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "towerHeight": {
+      "value": 227,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Tower above water",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "towerAboveRoad": {
+      "value": 152,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Tower above road",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "sag": {
+      "value": 143.3,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Cable sag",
+      "source": "https://archive.org/stream/goldengatebridge1970gold/goldengatebridge1970gold_djvu.txt"
+    },
+    "deckWidth": {
+      "value": 27.4,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Deck width",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "cableDiameter": {
+      "value": 0.92,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Main cable",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "hangerSpacing": {
+      "value": 15.2,
+      "unit": "m",
+      "basis": "sourced",
+      "label": "Hanger spacing",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/"
+    },
+    "deadLoad": {
+      "value": 31700,
+      "unit": "kg/m",
+      "basis": "sourced",
+      "label": "Weight as built",
+      "source": "https://archive.org/stream/goldengatebridge1970gold/goldengatebridge1970gold_djvu.txt"
+    },
+    "cableTension": {
+      "unit": "MN",
+      "basis": "derived",
+      "label": "Pull in the cables",
+      "formula": "cableTension"
+    },
+    "deckElevation": {
+      "value": 75,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Deck above water"
+    },
+    "trussDepth": {
+      "value": 7.6,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Truss depth"
+    },
+    "legSize": {
+      "value": 10,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Tower leg"
+    },
+    "sideSag": {
+      "value": 10,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Side cable sag"
+    },
+    "hangerSize": {
+      "value": 1.2,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Hanger as drawn"
+    },
+    "cableDrawn": {
+      "value": 6,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Cable as drawn"
+    },
+    "anchorLength": {
+      "value": 50,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Anchorage length"
+    },
+    "anchorHeight": {
+      "value": 83,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Anchorage height"
+    },
+    "anchorWidth": {
+      "value": 54.8,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Anchorage width"
+    },
+    "anchorRise": {
+      "value": 8,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Anchorage top"
+    },
+    "pierLength": {
+      "value": 40,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Pier length"
+    },
+    "pierHeight": {
+      "value": 25,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Pier height"
+    },
+    "pierWidth": {
+      "value": 55,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Pier width"
+    },
+    "mainHangers": {
+      "value": 83,
+      "unit": "count",
+      "basis": "illustrative",
+      "label": "Hangers on a main cable"
+    },
+    "sideHangers": {
+      "value": 22,
+      "unit": "count",
+      "basis": "illustrative",
+      "label": "Hangers on a side cable"
+    },
+    "truckLength": {
+      "value": 16,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Truck length"
+    },
+    "truckHeight": {
+      "value": 4,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Truck height"
+    },
+    "truckWidth": {
+      "value": 2.6,
+      "unit": "m",
+      "basis": "illustrative",
+      "label": "Truck width"
+    },
+    "truckMass": {
+      "value": 36,
+      "unit": "t",
+      "basis": "illustrative",
+      "label": "Truck"
+    }
+  }
+}

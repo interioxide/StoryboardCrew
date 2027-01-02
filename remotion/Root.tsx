@@ -4,6 +4,10 @@ import type { RenderPlan } from "../src/render/types.js";
 import { Short } from "./Short";
 import { Thumbnail } from "./Thumbnail";
 import { SAMPLE_PLAN } from "./sample";
+import { galleryPlan } from "./infographicGallery";
+
+const GALLERY = galleryPlan("short-9x16");
+const GALLERY_WIDE = galleryPlan("landscape-16x9");
 import { FontGate } from "./FontGate";
 
 const GatedShort: React.FC<RenderPlan> = p => <FontGate><Short {...p} /></FontGate>;
@@ -22,5 +26,9 @@ export const Root: React.FC = () => (
     <Still id="Thumbnail" component={GatedThumbnail} defaultProps={SAMPLE_PLAN} calculateMetadata={stillMetadata}
       width={SAMPLE_PLAN.width} height={SAMPLE_PLAN.height} />
     <Still id="ThumbnailWide" component={GatedThumbnail} defaultProps={SAMPLE_PLAN} width={1280} height={720} />
+    <Composition id="InfographicGallery" component={GatedShort} defaultProps={GALLERY}
+      durationInFrames={GALLERY.durationFrames} fps={30} width={GALLERY.width} height={GALLERY.height} />
+    <Composition id="InfographicGalleryWide" component={GatedShort} defaultProps={GALLERY_WIDE}
+      durationInFrames={GALLERY_WIDE.durationFrames} fps={30} width={GALLERY_WIDE.width} height={GALLERY_WIDE.height} />
   </>
 );

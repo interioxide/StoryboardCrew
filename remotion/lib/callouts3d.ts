@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { Callout3dSpec } from "../../src/script/scriptJson.js";
-import type { Camera3dPose } from "./camera3d.js";
+import type { Callout3dSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { setPiecePrimaryOffset, type Camera3dPose } from "./camera3d.ts";
 
 export interface ProjectedCallout {
   index: number;
@@ -55,6 +55,9 @@ export function layoutCallouts3d(
   width: number,
   height: number,
   scenePct: number,
+  setPieces?: Scene3dSpec["setPieces"],
+  tSec = 0,
+  worldPct = scenePct,
 ): ProjectedCallout[] {
   if (!callouts.length) return [];
   const isPortrait = height > width;
@@ -70,10 +73,21 @@ export function layoutCallouts3d(
   for (let i = 0; i < callouts.length; i++) {
     const c = callouts[i]!;
     const startPct = c.atPct ?? 0;
-    const progress = Math.max(0, Math.min(1, (scenePct - startPct) / 0.08));
+    const enterP = Math.max(0, Math.min(1, (scenePct - startPct) / 0.08));
+    let exitP = 1;
+    if (c.durationPct !== undefined) {
+      const endPct = startPct + c.durationPct;
+      if (scenePct >= endPct) continue;
+      exitP = Math.max(0, Math.min(1, (endPct - scenePct) / 0.07));
+    }
+    const progress = Math.min(enterP, exitP);
     if (progress <= 0.001) continue;
 
-    const pt = projectWorldPoint(c.target, pose, width, height);
+    const [ox, oy, oz] = c.attachToSetPiece
+      ? setPiecePrimaryOffset(setPieces, c.attachToSetPiece, tSec, worldPct)
+      : [0, 0, 0];
+    const liveTarget: [number, number, number] = [c.target[0] + ox, c.target[1] + oy, c.target[2] + oz];
+    const pt = projectWorldPoint(liveTarget, pose, width, height);
     if (!pt) continue;
     // Skip anchors way outside the frame
     if (pt.x < -width * 0.15 || pt.x > width * 1.15 || pt.y < -height * 0.15 || pt.y > height * 1.15) continue;

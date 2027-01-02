@@ -1,0 +1,102 @@
+{
+ "version": 1,
+ "name": "River Valley",
+ "values": {
+  "from": {
+   "value": -2000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Upstream end"
+  },
+  "to": {
+   "value": 2000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "River mouth"
+  },
+  "base": {
+   "value": -300,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  },
+  "width": {
+   "value": 900,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Block width"
+  },
+  "h0": {
+   "value": 700,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "River height 0"
+  },
+  "h1": {
+   "value": 480,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "River height 1"
+  },
+  "h2": {
+   "value": 300,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "River height 2"
+  },
+  "h3": {
+   "value": 140,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "River height 3"
+  },
+  "h4": {
+   "value": 30,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "River height 4"
+  },
+  "h5": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "River height 5"
+  },
+  "k0": {
+   "value": 3,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Hardness of reach 0"
+  },
+  "k1": {
+   "value": 3,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Hardness of reach 1"
+  },
+  "k2": {
+   "value": 2,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Hardness of reach 2"
+  },
+  "k3": {
+   "value": 1,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Hardness of reach 3"
+  },
+  "k4": {
+   "value": 1,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Hardness of reach 4"
+  },
+  "rate": {
+   "value": 1,
+   "unit": "mm/year",
+   "basis": "illustrative",
+   "label": "Cutting rate"
+  }
+ }
+}

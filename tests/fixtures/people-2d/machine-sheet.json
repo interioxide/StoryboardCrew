@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "name": "Benchmark grid",
+ "values": {
+  "w": {
+   "value": 520,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "h": {
+   "value": 520,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "t": {
+   "value": 20,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "pd": {
+   "value": 2.5,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "pl": {
+   "value": 30,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "pitch": {
+   "value": 5,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "sd": {
+   "value": 40,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "sl": {
+   "value": 600,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "speed": {
+   "value": 900,
+   "unit": "rpm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "r0": {
+   "value": -200,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "r1": {
+   "value": -100,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "r2": {
+   "value": 60,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "r3": {
+   "value": 140,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  },
+  "r4": {
+   "value": 220,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Size"
+  }
+ }
+}

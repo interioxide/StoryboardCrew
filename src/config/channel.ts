@@ -2,6 +2,7 @@ import { z } from "zod";
 import { loadDotEnv } from "./env.js";
 import { readJsonWith } from "./readJson.js";
 import { StyleSchema } from "./style.js";
+import { EngineeringNotesSchema } from "./engineeringNotes.js";
 export { ConfigError } from "./errors.js";
 
 const range = z
@@ -85,6 +86,9 @@ export const ChannelSchema = z.object({
       label: text.default("Source"),
     })
     .prefault({}),
+  /** Engineering values are metric; `imperial: true` adds the converted value after each one. */
+  units: z.object({ imperial: z.boolean().default(false) }).prefault({}),
+  engineeringNotes: EngineeringNotesSchema.prefault({}),
   style: StyleSchema.prefault({}),
   /** Channel default for script.json `hideWatermark`: true omits the top-right channel watermark on hook/body scenes. */
   hideWatermark: z.boolean().default(false),

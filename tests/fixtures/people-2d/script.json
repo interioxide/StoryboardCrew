@@ -1,0 +1,254 @@
+{
+ "version": 1,
+ "slug": "people-2d",
+ "topic": "2D people, a crowd, a rider and a person on the studio stage",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Why did London's great fire spread so fast across the timber city?",
+  "measuredSeconds": 3.8
+ },
+ "narrationSeconds": 18,
+ "scenes": [
+  {
+   "id": "talk",
+   "role": "hook",
+   "narration": "Ana waves while Ben thinks beside her.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "day",
+    "ground": {
+     "kind": "grass"
+    }
+   },
+   "characters": [
+    {
+     "id": "ana",
+     "role": "citizen",
+     "expression": "happy",
+     "action": "wave",
+     "build": "slim",
+     "position": "left",
+     "x": -1.1,
+     "z": 0.6,
+     "appearance": {
+      "hairStyle": {
+       "style": "long",
+       "color": "#2A1B14"
+      },
+      "upperClothing": {
+       "style": "filipiniana",
+       "color": "#E9DFC8",
+       "trimColor": "#B8860B"
+      },
+      "lowerClothing": {
+       "style": "skirt",
+       "color": "#7A2E3A"
+      },
+      "footwear": {
+       "style": "sandals",
+       "color": "#5A3B26"
+      }
+     },
+     "reactions": [
+      {
+       "atPct": 0.5,
+       "expression": "shocked",
+       "action": "gasp"
+      }
+     ]
+    },
+    {
+     "id": "ben",
+     "role": "worker",
+     "expression": "worried",
+     "action": "thinking",
+     "position": "right",
+     "x": 1.1,
+     "z": 0.4,
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "headwear": {
+       "style": "salakot",
+       "color": "#C9A35A"
+      },
+      "facialFeatures": {
+       "facialHair": "mustache"
+      },
+      "upperClothing": {
+       "style": "shirt",
+       "color": "#3F6E8C"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A3B2E"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "crowd",
+   "role": "body",
+   "narration": "A rider passes in front of a watching crowd.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "camera": "static",
+    "lighting": "sunset",
+    "ground": {
+     "kind": "dirt"
+    },
+    "crowd": [
+     {
+      "pos": [
+       0,
+       -3
+      ],
+      "rows": 2,
+      "cols": 6,
+      "behavior": "cheer"
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "rider",
+     "role": "worker",
+     "expression": "worried",
+     "action": "cavalry_charge",
+     "position": "right",
+     "x": 0,
+     "z": 0.5,
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "headwear": {
+       "style": "salakot",
+       "color": "#C9A35A"
+      },
+      "facialFeatures": {
+       "facialHair": "mustache"
+      },
+      "upperClothing": {
+       "style": "shirt",
+       "color": "#3F6E8C"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A3B2E"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     },
+     "facing": "right",
+     "mount": {
+      "species": "horse"
+     }
+    }
+   ],
+   "onScreenText": []
+  },
+  {
+   "id": "stage",
+   "role": "body",
+   "narration": "The engine turns",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "onScreenText": [
+    "Look"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "grid",
+     "cut": {
+      "parts": [
+       "plate"
+      ],
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "shaft",
+       "text": "Shaft"
+      },
+      {
+       "part": "plate",
+       "text": "Plate"
+      }
+     ]
+    }
+   },
+   "characters": [
+    {
+     "id": "ben",
+     "role": "worker",
+     "expression": "worried",
+     "action": "thinking",
+     "position": "right",
+     "x": 2.4,
+     "z": 1.2,
+     "appearance": {
+      "hairStyle": {
+       "style": "short",
+       "color": "#1C1512"
+      },
+      "headwear": {
+       "style": "salakot",
+       "color": "#C9A35A"
+      },
+      "facialFeatures": {
+       "facialHair": "mustache"
+      },
+      "upperClothing": {
+       "style": "shirt",
+       "color": "#3F6E8C"
+      },
+      "lowerClothing": {
+       "style": "trousers",
+       "color": "#4A3B2E"
+      },
+      "footwear": {
+       "style": "boots",
+       "color": "#2E211A"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "metadata": {
+  "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+  "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+  "hashtags": [
+   "#history",
+   "#london",
+   "#GreatFireOfLondon"
+  ],
+  "thumbnailText": "Four days burning",
+  "heroSceneId": "s1"
+ }
+}

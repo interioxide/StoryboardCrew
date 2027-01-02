@@ -48,6 +48,18 @@ export function heldWidth(kind: DocRevealSpec["kind"]): number {
   return kind === "phone" ? 0.17 : kind === "id-card" ? 0.26 : kind === "receipt" ? 0.22 : 0.42;
 }
 
+/** What a held document needs to know about its holder. */
+type Holder = { prop?: string; appearance?: { weaponOrProp?: { style: string }; offhand?: { style: string } } };
+const empty = (item: { style: string } | undefined) => !item || item.style === "none";
+
+/** Whether the holder shows this document to us in both hands, in front of the chest, until it lifts to the lens. */
+export function sheetInBothHands(spec: Pick<DocRevealSpec, "kind" | "style">, holder: Holder, facing: string): boolean {
+  return spec.style === "push-read" && !DEVICE_KINDS.has(spec.kind) && spec.kind !== "receipt"
+    && (holder.prop === "document" || holder.prop === "scroll")
+    && empty(holder.appearance?.weaponOrProp) && empty(holder.appearance?.offhand)
+    && (facing === "front" || facing === "front-left" || facing === "front-right");
+}
+
 /** Seconds a handwritten line takes to write (by length); printed lines wipe in quickly. */
 export function lineWriteSeconds(text: string, hand: boolean | undefined): number {
   if (!hand) return 0.16;
@@ -71,6 +83,8 @@ export type DocTimeline = {
   readyF: number;
   /** Per line: frame its ink starts and frame it is complete. */
   lines: { startF: number; endF: number }[];
+  /** Per line: frames the red stroke is drawn through it (undefined = not crossed out). */
+  crossOuts: ({ startF: number; endF: number } | undefined)[];
   /** Frame the stamp slams (undefined = no stamp). */
   stampF?: number;
   /** Last readable frame; the paper leaves after it. */
@@ -81,6 +95,7 @@ export type DocTimeline = {
 
 const OUT_S = 0.3;
 const STAMP_SLAM_S = 0.12;
+const CROSS_OUT_S = 0.25;
 
 /** Frame timeline of one resolved (atPct) document reveal inside its scene. */
 export function docTimeline(spec: DocRevealSpec, durationFrames: number, fps: number, cfg: DocRevealConfig): DocTimeline {
@@ -111,13 +126,19 @@ export function docTimeline(spec: DocRevealSpec, durationFrames: number, fps: nu
     cursor = Math.max(cursor, s + dur + sec(0.08));
     return { startF: s, endF: s + dur };
   });
+  const crossOuts = spec.lines.map((l, i) => {
+    if (!l.crossOut) return undefined;
+    // Never before the line itself is written.
+    const s = Math.max(readyF, lines[i]!.endF, at(l.crossOut.atPct) ?? readyF + sec(0.35));
+    return { startF: s, endF: s + sec(CROSS_OUT_S) };
+  });
   const stampAt = spec.stamp ? at(spec.stamp.atPct) : undefined;
   const stampF = spec.stamp ? Math.max(readyF, stampAt ?? readyF + sec(0.35)) : undefined;
-  const lastEvent = Math.max(readyF, ...lines.map(l => l.endF), stampF !== undefined ? stampF + sec(STAMP_SLAM_S) : 0);
+  const lastEvent = Math.max(readyF, ...lines.map(l => l.endF), ...crossOuts.map(c => c?.endF ?? 0), stampF !== undefined ? stampF + sec(STAMP_SLAM_S) : 0);
   const readS = docWordCount(spec) / cfg.read_wps + 0.4;
   const holdEndF = Math.max(readyF + sec(Math.max(spec.holdS ?? 0, cfg.min_hold_s, readS)), lastEvent + sec(0.6));
   const endF = Math.min(durationFrames, holdEndF + sec(OUT_S));
-  return { startF, pushEndF, landF, readyF, lines, stampF, holdEndF: Math.min(holdEndF, durationFrames), endF };
+  return { startF, pushEndF, landF, readyF, lines, crossOuts, stampF, holdEndF: Math.min(holdEndF, durationFrames), endF };
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -137,6 +158,8 @@ export type DocState = {
   unroll: number;
   /** 0..1 ink progress per line. */
   lines: number[];
+  /** 0..1 progress of the red stroke through each line. */
+  crossed: number[];
   /** 0 = no stamp yet; 0..1 slam progress; 1 = stamped. */
   stamp: number;
   /** 0..1 progress through the readable hold (slow push / drift). */
@@ -151,13 +174,14 @@ export type DocState = {
 
 /** The document's state at a scene frame. */
 export function docStateAt(tl: DocTimeline, spec: DocRevealSpec, frame: number, fps: number): DocState {
-  const idle: DocState = { active: false, push: 0, lift: 0, unroll: spec.kind === "scroll" ? 0 : 1, lines: spec.lines.map(() => 0), stamp: 0, hold: 0, out: 0, bounce: 0 };
+  const idle: DocState = { active: false, push: 0, lift: 0, unroll: spec.kind === "scroll" ? 0 : 1, lines: spec.lines.map(() => 0), crossed: spec.lines.map(() => 0), stamp: 0, hold: 0, out: 0, bounce: 0 };
   if (frame < tl.startF || frame >= tl.endF) return idle;
   const span = (a: number, b: number) => (b <= a ? (frame >= b ? 1 : 0) : clamp01((frame - a) / (b - a)));
   const push = spec.style === "push-read" ? easeInOut(span(tl.startF, tl.pushEndF)) : 0;
   const lift = spec.style === "quill-macro" ? 1 : easeOutCubic(span(tl.pushEndF, tl.landF));
   const unroll = spec.kind === "scroll" && spec.style !== "quill-macro" ? (spec.style === "raise-unroll" ? easeOutCubic(span(tl.landF, tl.readyF)) : 1) : 1;
   const lines = tl.lines.map(l => span(l.startF, l.endF));
+  const crossed = tl.crossOuts.map(c => (c ? span(c.startF, c.endF) : 0));
   const stampSlam = Math.max(2, Math.round(STAMP_SLAM_S * fps));
   const stamp = tl.stampF === undefined ? 0 : frame < tl.stampF ? 0 : clamp01((frame - tl.stampF + 1) / stampSlam);
   const bounce = tl.stampF === undefined || frame < tl.stampF + stampSlam - 1 ? 0 : Math.max(0, 1 - (frame - (tl.stampF + stampSlam - 1)) / 5);
@@ -170,7 +194,12 @@ export function docStateAt(tl: DocTimeline, spec: DocRevealSpec, frame: number, 
     const l = tl.lines[li]!;
     quill = { line: li, progress: span(l.startF, l.endF) };
   }
-  return { active: true, push, lift, unroll, lines, stamp, hold, out, bounce, ...(quill ? { quill } : {}) };
+  return { active: true, push, lift, unroll, lines, crossed, stamp, hold, out, bounce, ...(quill ? { quill } : {}) };
+}
+
+/** How firmly the holder's hands are on the sheet: 1 until it lifts, easing to 0 as it flies; it does not come back. */
+export function sheetHold(tl: DocTimeline, state: DocState, frame: number): number {
+  return frame < tl.startF ? 1 : state.active ? 1 - state.lift : 0;
 }
 
 // ---------------------------------------------------------------- placement
@@ -270,10 +299,10 @@ function rotateAbout(v: V3, k: V3, a: number): V3 {
  * Placement between the start and read poses: position and size ease together, and the paper
  * turns in from a slight angle (it is lifted and presented, not slid).
  */
-export function blendPlacement(from: DocPlacement, to: DocPlacement, t: number, turn = 0.55): DocPlacement {
+export function blendPlacement(from: DocPlacement, to: DocPlacement, t: number, turn = 0.55, lean = 0.18): DocPlacement {
   const k = clamp01(t);
   const yaw = (1 - k) * turn;
-  const roll = (1 - k) * -0.18;
+  const roll = (1 - k) * -lean;
   let right = rotateAbout(to.right, to.up, yaw);
   let normal = rotateAbout(to.normal, to.up, yaw);
   let up = to.up;
@@ -328,6 +357,17 @@ export function holderHandPoint(state: { x: number; y: number; z: number }, spec
   return [state.x + reachDir * 0.34, base + (raised ? 2.95 : 1.45), state.z + 0.18];
 }
 
+/** Middle of a sheet held in both hands, in upper-body units above the hips: over the chest, clear of the chin and a desk. */
+export const HELD_SHEET_Y = 0.44;
+
+/** Height of the hands on that sheet: near its foot, below the key lines. */
+export const HELD_SHEET_GRIP_Y = 0.26;
+
+/** World middle of a sheet held in both hands (where its flight to the lens starts). */
+export function heldSheetPoint(state: { x: number; y: number; z: number }, specY: number | undefined, heightScale: number, seated: boolean): V3 {
+  return [state.x, (specY ?? 0) + state.y + ((seated ? 0.74 : 0.92) + HELD_SHEET_Y) * heightScale, state.z + 0.18];
+}
+
 /** Camera pose eased toward the holder's hand (push-read): closer and aimed at the paper. */
 export function pushedPose<P extends CameraPoseLike>(pose: P, hand: V3, push: number): P {
   if (push <= 0) return pose;
@@ -342,6 +382,8 @@ export type DocLayout = {
   title: { y: number; size: number };
   smallPrint?: { y: number; size: number };
   lines: { y: number; size: number; height: number }[];
+  /** Left edge the key lines start at (absent = centred). */
+  linesLeft?: number;
   stamp?: { x: number; y: number; w: number; h: number; rot: number };
   strike?: { y: number; size: number };
 };
@@ -367,6 +409,13 @@ export function lineFontFrac(spec: Pick<DocRevealSpec, "lines"> & { kind?: DocRe
 }
 
 export function docLayout(spec: DocRevealSpec, paperAspect: number): DocLayout {
+  const layout = kindLayout(spec, paperAspect);
+  const line = spec.stamp?.onLine ? layout.lines[spec.stamp.onLine - 1] : undefined;
+  // The key lines move to the left margin, so the stamp shares its row without printing over the words.
+  return line && layout.stamp ? { ...layout, linesLeft: 0.08, stamp: { ...layout.stamp, x: 0.785, y: line.y, w: 0.33, h: layout.stamp.h * (0.33 / layout.stamp.w) } } : layout;
+}
+
+function kindLayout(spec: DocRevealSpec, paperAspect: number): DocLayout {
   if (spec.kind === "phone") return phoneLayout(spec, paperAspect);
   if (spec.kind === "id-card") return cardLayout(spec, paperAspect);
   if (spec.kind === "receipt") return receiptLayout(spec, paperAspect);

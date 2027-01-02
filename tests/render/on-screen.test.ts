@@ -4,19 +4,19 @@ import { buildPlan } from "../../src/render/plan.js";
 import { chaptersBlock, uploadText } from "../../src/render/finish.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
-import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import type { SceneAudio } from "../../src/render/types.js";
+import { parseScript } from "../scriptHelpers.js";
 
 const raw = () => JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
 const audioFor = (j: ReturnType<typeof raw>): SceneAudio[] =>
-  ScriptJsonSchema.parse(j).scenes.map(s => ({ id: s.id, audioSeconds: 3, words: alignWords(s.narration, [], 3000).words }));
+  parseScript(j).scenes.map(s => ({ id: s.id, audioSeconds: 3, words: alignWords(s.narration, [], 3000).words }));
 
 test("plan carries onScreen items timed to their word, plus cta, chapter and the comment label", () => {
   const j = raw();
   j.scenes[3].onScreen = [{ kind: "pop", text: "13,200", atWord: 5 }, { kind: "label", text: "Illustration" }];
   j.scenes[2].cta = "comment";
   j.scenes[1].chapter = "The spark";
-  const script = ScriptJsonSchema.parse(j);
+  const script = parseScript(j);
   const audio = audioFor(j);
   const p = buildPlan(script, DEFAULT_STYLE, audio, null, {}, null, undefined, undefined, { commentLabel: "Tell us" });
   const s4 = p.scenes[3]!;
@@ -35,7 +35,7 @@ test("plan carries onScreen items timed to their word, plus cta, chapter and the
 
 test("no comment card → no comment label in the plan", () => {
   const j = raw();
-  const p = buildPlan(ScriptJsonSchema.parse(j), DEFAULT_STYLE, audioFor(j), null, {}, null, undefined, undefined, { commentLabel: "Tell us" });
+  const p = buildPlan(parseScript(j), DEFAULT_STYLE, audioFor(j), null, {}, null, undefined, undefined, { commentLabel: "Tell us" });
   expect(p).not.toHaveProperty("commentLabel");
 });
 

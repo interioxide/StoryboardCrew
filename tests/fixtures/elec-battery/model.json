@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "models": {
+  "cell": {
+   "use": "battery-cell"
+  },
+  "charging": {
+   "use": "battery-charging"
+  },
+  "can": {
+   "use": "cylindrical-cell"
+  },
+  "pack": {
+   "use": "battery-pack"
+  }
+ }
+}

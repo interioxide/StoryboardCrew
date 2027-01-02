@@ -1,0 +1,1286 @@
+{
+ "version": 1,
+ "slug": "living-world-crew",
+ "channel": "kahit-ano-tl",
+ "topic": "Bakit nakatayo ang tulay sa ilog",
+ "mode": "fiction",
+ "ending": "payoff",
+ "overlays": "captions-only",
+ "look": "realistic",
+ "voice": "fil-PH-AngeloNeural",
+ "hook": {
+  "text": "Kapag naglatag ka ng troso sa ilog, may tulay ka na.",
+  "measuredSeconds": 3.62
+ },
+ "narrationSeconds": 51.1,
+ "world": {
+  "place": {
+   "kind": "river",
+   "width": 16,
+   "depth": 3.5,
+   "soil": 4.5
+  },
+  "things": [
+   {
+    "id": "log",
+    "kind": "log",
+    "size": [
+     19,
+     0.7,
+     0.7
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "walker",
+    "kind": "person",
+    "size": [
+     0.6,
+     1.64,
+     0.6
+    ],
+    "at": [
+     10.4,
+     0,
+     0
+    ],
+    "standing": true,
+    "gender": "female"
+   },
+   {
+    "id": "cart",
+    "kind": "cart",
+    "size": [
+     2.8,
+     1.9,
+     1.6
+    ],
+    "at": [
+     -14.5,
+     0,
+     0
+    ],
+    "standing": true
+   },
+   {
+    "id": "stones",
+    "kind": "stones",
+    "size": [
+     4,
+     3.5,
+     4.2
+    ],
+    "at": [
+     0,
+     -3.5,
+     0
+    ]
+   },
+   {
+    "id": "beams",
+    "kind": "beam",
+    "size": [
+     19,
+     0.5,
+     2.6
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "id": "cart-2",
+    "kind": "cart",
+    "size": [
+     2.8,
+     1.9,
+     1.6
+    ],
+    "at": [
+     -19,
+     0,
+     0
+    ],
+    "standing": true
+   },
+   {
+    "id": "wall",
+    "kind": "wall-box",
+    "size": [
+     4.6,
+     6.6,
+     5.4
+    ],
+    "at": [
+     -2.7,
+     -6,
+     0
+    ]
+   },
+   {
+    "id": "footing",
+    "kind": "footing",
+    "size": [
+     3.6,
+     1.1,
+     4
+    ],
+    "at": [
+     -2.7,
+     -8,
+     0
+    ]
+   },
+   {
+    "id": "pier",
+    "kind": "pier",
+    "size": [
+     1.5,
+     6.45,
+     3.2
+    ],
+    "at": [
+     -2.7,
+     -6.9,
+     0
+    ]
+   },
+   {
+    "id": "pier-2",
+    "kind": "pier",
+    "size": [
+     1.5,
+     7.55,
+     3.2
+    ],
+    "at": [
+     2.7,
+     -8,
+     0
+    ]
+   },
+   {
+    "id": "deck-short",
+    "kind": "deck",
+    "size": [
+     7,
+     0.6,
+     5
+    ],
+    "at": [
+     -6.2,
+     -0.45,
+     0
+    ]
+   },
+   {
+    "id": "deck-long",
+    "kind": "deck",
+    "size": [
+     12.4,
+     0.6,
+     5
+    ],
+    "at": [
+     3.5,
+     -0.45,
+     0
+    ]
+   },
+   {
+    "id": "girder-front",
+    "kind": "girder",
+    "size": [
+     18.8,
+     0.4,
+     0.45
+    ],
+    "at": [
+     0,
+     -0.85,
+     1.85
+    ]
+   },
+   {
+    "id": "girder-back",
+    "kind": "girder",
+    "size": [
+     18.8,
+     0.4,
+     0.45
+    ],
+    "at": [
+     0,
+     -0.85,
+     -1.85
+    ]
+   },
+   {
+    "id": "truck",
+    "kind": "truck",
+    "size": [
+     7,
+     3.1,
+     2.4
+    ],
+    "at": [
+     -26,
+     0,
+     -1.35
+    ],
+    "standing": true
+   },
+   {
+    "id": "truck-2",
+    "kind": "truck",
+    "size": [
+     7,
+     3.1,
+     2.4
+    ],
+    "at": [
+     -38,
+     0,
+     -1.35
+    ],
+    "standing": true
+   },
+   {
+    "id": "person-2",
+    "kind": "person",
+    "size": [
+     0.6,
+     1.6,
+     0.6
+    ],
+    "at": [
+     -14,
+     0,
+     1.6
+    ],
+    "standing": true,
+    "gender": "female",
+    "age": "middle"
+   },
+   {
+    "id": "bench",
+    "kind": "bench",
+    "size": [
+     2.6,
+     0.55,
+     0.6
+    ],
+    "at": [
+     11.6,
+     0,
+     6.5
+    ]
+   },
+   {
+    "id": "ben",
+    "kind": "person",
+    "size": [
+     0.6,
+     1.74,
+     0.6
+    ],
+    "at": [
+     -10.6,
+     0,
+     -3.6
+    ],
+    "standing": true,
+    "gender": "male",
+    "age": "middle",
+    "build": "stocky",
+    "wear": {
+     "clothes": "#C8452F"
+    }
+   },
+   {
+    "id": "carlo",
+    "kind": "person",
+    "size": [
+     0.6,
+     1.68,
+     0.6
+    ],
+    "at": [
+     11,
+     0,
+     -4
+    ],
+    "standing": true,
+    "gender": "male",
+    "build": "slim",
+    "wear": {
+     "hat": "#F2C230"
+    }
+   },
+   {
+    "id": "dina",
+    "kind": "person",
+    "size": [
+     0.6,
+     1.6,
+     0.6
+    ],
+    "at": [
+     -12.2,
+     0,
+     -5
+    ],
+    "standing": true,
+    "gender": "female",
+    "wear": {
+     "clothes": "#2F7FA8"
+    }
+   },
+   {
+    "id": "stake",
+    "kind": "pier",
+    "size": [
+     0.16,
+     1,
+     0.16
+    ],
+    "at": [
+     -9.9,
+     0,
+     -3.6
+    ],
+    "standing": true
+   }
+  ],
+  "events": [
+   {
+    "scene": "s1",
+    "atWord": 0,
+    "do": "drop",
+    "thing": "log",
+    "seconds": 0.8
+   },
+   {
+    "scene": "s1",
+    "atWord": 4,
+    "do": "cross",
+    "thing": "walker",
+    "over": "log",
+    "end": [
+     4.6,
+     0,
+     0
+    ],
+    "seconds": 3.2
+   },
+   {
+    "scene": "s2",
+    "atWord": 0,
+    "do": "cross",
+    "thing": "cart",
+    "over": "log",
+    "end": [
+     -0.4,
+     0,
+     0
+    ],
+    "seconds": 2
+   },
+   {
+    "scene": "s2",
+    "atWord": 1,
+    "do": "cross",
+    "thing": "walker",
+    "over": "log",
+    "end": [
+     10.6,
+     0,
+     0
+    ],
+    "seconds": 3
+   },
+   {
+    "scene": "s2",
+    "atWord": 6,
+    "do": "bend",
+    "thing": "log",
+    "amount": 1,
+    "seconds": 1
+   },
+   {
+    "scene": "s2",
+    "atWord": 9,
+    "do": "crack",
+    "thing": "log",
+    "seconds": 0.4
+   },
+   {
+    "scene": "s2",
+    "atWord": 10,
+    "do": "collapse",
+    "thing": "log",
+    "seconds": 1.1
+   },
+   {
+    "scene": "s2",
+    "atWord": 10,
+    "do": "collapse",
+    "thing": "cart",
+    "seconds": 1.1
+   },
+   {
+    "scene": "s2",
+    "atWord": 10,
+    "do": "react",
+    "thing": "walker",
+    "toward": "log",
+    "expression": "shocked",
+    "seconds": 1.9
+   },
+   {
+    "scene": "s2",
+    "atWord": 10,
+    "do": "react",
+    "thing": "carlo",
+    "toward": "log",
+    "expression": "surprised",
+    "seconds": 2
+   },
+   {
+    "scene": "s3",
+    "atWord": 2,
+    "do": "work",
+    "thing": "ben",
+    "job": "hammer",
+    "at": [
+     -9.9,
+     1,
+     -3.6
+    ],
+    "seconds": 3.4
+   },
+   {
+    "scene": "s3",
+    "atWord": 3,
+    "do": "remove",
+    "thing": "log",
+    "seconds": 0.7
+   },
+   {
+    "scene": "s3",
+    "atWord": 3,
+    "do": "remove",
+    "thing": "cart",
+    "seconds": 0.7
+   },
+   {
+    "scene": "s3",
+    "atWord": 3,
+    "do": "work",
+    "thing": "dina",
+    "job": "point",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "seconds": 2
+   },
+   {
+    "scene": "s3",
+    "atWord": 4,
+    "do": "stack",
+    "thing": "stones",
+    "seconds": 1.5
+   },
+   {
+    "scene": "s3",
+    "atWord": 5,
+    "do": "cross",
+    "thing": "walker",
+    "end": [
+     12.4,
+     0,
+     3.4
+    ],
+    "seconds": 2.4
+   },
+   {
+    "scene": "s3",
+    "atWord": 8,
+    "do": "crane-in",
+    "thing": "beams",
+    "seconds": 0.9
+   },
+   {
+    "scene": "s3",
+    "atWord": 11,
+    "do": "cross",
+    "thing": "cart-2",
+    "over": "beams",
+    "end": [
+     24,
+     0,
+     0
+    ],
+    "seconds": 3
+   },
+   {
+    "scene": "s4",
+    "atWord": 0,
+    "do": "rain",
+    "amount": 1,
+    "seconds": 1
+   },
+   {
+    "scene": "s4",
+    "atWord": 0,
+    "do": "water",
+    "level": 0.45,
+    "speed": 3.2,
+    "seconds": 1.8
+   },
+   {
+    "scene": "s4",
+    "atWord": 1,
+    "do": "slice",
+    "seconds": 1.3
+   },
+   {
+    "scene": "s4",
+    "atWord": 2,
+    "do": "scour",
+    "at": [
+     0.6,
+     -3.5,
+     1
+    ],
+    "radius": 3.8,
+    "depth": 2.6,
+    "seconds": 2.4
+   },
+   {
+    "scene": "s4",
+    "atWord": 11,
+    "do": "crack",
+    "thing": "beams",
+    "seconds": 0.7
+   },
+   {
+    "scene": "s4",
+    "atWord": 12,
+    "do": "collapse",
+    "thing": "stones",
+    "seconds": 1.1
+   },
+   {
+    "scene": "s4",
+    "atWord": 12,
+    "do": "collapse",
+    "thing": "beams",
+    "seconds": 1.1
+   },
+   {
+    "scene": "s4",
+    "atWord": 12,
+    "do": "react",
+    "thing": "ben",
+    "toward": "beams",
+    "expression": "shocked",
+    "seconds": 2.4
+   },
+   {
+    "scene": "s4",
+    "atWord": 12,
+    "do": "react",
+    "thing": "dina",
+    "toward": "beams",
+    "expression": "worried",
+    "seconds": 2.6
+   },
+   {
+    "scene": "s4",
+    "atWord": 13,
+    "do": "react",
+    "thing": "carlo",
+    "toward": "beams",
+    "expression": "scared",
+    "seconds": 2.2
+   },
+   {
+    "scene": "s4",
+    "atWord": 14,
+    "do": "wash-away",
+    "thing": "beams",
+    "seconds": 2.6
+   },
+   {
+    "scene": "s5",
+    "atWord": 0,
+    "do": "rain",
+    "amount": 0,
+    "seconds": 1.2
+   },
+   {
+    "scene": "s5",
+    "atWord": 0,
+    "do": "water",
+    "level": 0,
+    "speed": 1,
+    "seconds": 1.6
+   },
+   {
+    "scene": "s5",
+    "atWord": 1,
+    "do": "fill",
+    "at": [
+     0.6,
+     -3.5,
+     1
+    ],
+    "seconds": 1
+   },
+   {
+    "scene": "s5",
+    "atWord": 1,
+    "do": "remove",
+    "thing": "stones",
+    "seconds": 0.7
+   },
+   {
+    "scene": "s5",
+    "atWord": 4,
+    "do": "crane-in",
+    "thing": "wall",
+    "seconds": 1.7
+   },
+   {
+    "scene": "s5",
+    "atWord": 5,
+    "do": "work",
+    "thing": "carlo",
+    "job": "dig",
+    "at": [
+     12,
+     0,
+     -4
+    ],
+    "seconds": 6
+   },
+   {
+    "scene": "s5",
+    "atWord": 11,
+    "do": "pump-out",
+    "thing": "wall",
+    "seconds": 1.6
+   },
+   {
+    "scene": "s6",
+    "atWord": 0,
+    "do": "dig",
+    "at": [
+     -2.7,
+     -3.5,
+     0
+    ],
+    "radius": 2.25,
+    "depth": 4.5,
+    "seconds": 2
+   },
+   {
+    "scene": "s6",
+    "atWord": 2,
+    "do": "work",
+    "thing": "dina",
+    "job": "look-up",
+    "seconds": 2
+   },
+   {
+    "scene": "s6",
+    "atWord": 8,
+    "do": "pour",
+    "thing": "footing",
+    "seconds": 0.9
+   },
+   {
+    "scene": "s6",
+    "atWord": 10,
+    "do": "pour",
+    "thing": "pier",
+    "seconds": 1.5
+   },
+   {
+    "scene": "s7",
+    "atWord": 0,
+    "do": "remove",
+    "thing": "wall",
+    "seconds": 0.6
+   },
+   {
+    "scene": "s7",
+    "atWord": 0,
+    "do": "fill",
+    "at": [
+     -2.7,
+     -3.5,
+     0
+    ],
+    "seconds": 0.8
+   },
+   {
+    "scene": "s7",
+    "atWord": 0,
+    "do": "close-slice",
+    "seconds": 1.4
+   },
+   {
+    "scene": "s7",
+    "atWord": 2,
+    "do": "crane-in",
+    "thing": "deck-short",
+    "seconds": 1.2
+   },
+   {
+    "scene": "s7",
+    "atWord": 2,
+    "do": "work",
+    "thing": "ben",
+    "job": "point",
+    "at": [
+     3.5,
+     0,
+     0
+    ],
+    "seconds": 2
+   },
+   {
+    "scene": "s7",
+    "atWord": 3,
+    "do": "crane-in",
+    "thing": "deck-long",
+    "seconds": 1.1
+   },
+   {
+    "scene": "s7",
+    "atWord": 7,
+    "do": "cross",
+    "thing": "truck",
+    "over": [
+     "deck-short",
+     "deck-long"
+    ],
+    "end": [
+     3.6,
+     0,
+     -1.35
+    ],
+    "seconds": 2.2
+   },
+   {
+    "scene": "s7",
+    "atWord": 12,
+    "do": "bend",
+    "thing": "deck-long",
+    "amount": 0.9,
+    "seconds": 1.2
+   },
+   {
+    "scene": "s7",
+    "atWord": 12,
+    "do": "react",
+    "thing": "ben",
+    "toward": "deck-long",
+    "expression": "worried",
+    "seconds": 2
+   },
+   {
+    "scene": "s7",
+    "atWord": 13,
+    "do": "react",
+    "thing": "dina",
+    "toward": "deck-long",
+    "expression": "surprised",
+    "seconds": 2
+   },
+   {
+    "scene": "s7",
+    "atWord": 14,
+    "do": "arrow",
+    "at": [
+     3.6,
+     -0.6,
+     2.7
+    ],
+    "end": [
+     3.6,
+     -2.6,
+     2.7
+    ],
+    "seconds": 1.4
+   },
+   {
+    "scene": "s8",
+    "atWord": 0,
+    "do": "slice",
+    "seconds": 1.2
+   },
+   {
+    "scene": "s8",
+    "atWord": 2,
+    "do": "pour",
+    "thing": "pier-2",
+    "seconds": 1.6
+   },
+   {
+    "scene": "s8",
+    "atWord": 3,
+    "do": "work",
+    "thing": "ben",
+    "job": "wipe",
+    "seconds": 2
+   },
+   {
+    "scene": "s8",
+    "atWord": 5,
+    "do": "bend",
+    "thing": "deck-long",
+    "amount": 0,
+    "seconds": 1.2
+   },
+   {
+    "scene": "s8",
+    "atWord": 7,
+    "do": "crane-in",
+    "thing": "girder-front",
+    "seconds": 1.3
+   },
+   {
+    "scene": "s8",
+    "atWord": 7,
+    "do": "crane-in",
+    "thing": "girder-back",
+    "seconds": 1.3
+   },
+   {
+    "scene": "s8",
+    "atWord": 10,
+    "do": "cross",
+    "thing": "truck-2",
+    "end": [
+     -15,
+     0,
+     -1.35
+    ],
+    "seconds": 2
+   },
+   {
+    "scene": "s8",
+    "atWord": 11,
+    "do": "cross",
+    "thing": "truck",
+    "over": [
+     "deck-short",
+     "deck-long"
+    ],
+    "end": [
+     44,
+     0,
+     -1.35
+    ],
+    "seconds": 2.6
+   },
+   {
+    "scene": "s9",
+    "atWord": 0,
+    "do": "close-slice",
+    "seconds": 1.2
+   },
+   {
+    "scene": "s9",
+    "atWord": 0,
+    "do": "rain",
+    "amount": 1,
+    "seconds": 0.8
+   },
+   {
+    "scene": "s9",
+    "atWord": 0,
+    "do": "water",
+    "level": 0.7,
+    "speed": 4,
+    "seconds": 1.5
+   },
+   {
+    "scene": "s9",
+    "atWord": 5,
+    "do": "cross",
+    "thing": "truck-2",
+    "over": [
+     "deck-short",
+     "deck-long"
+    ],
+    "end": [
+     33,
+     0,
+     -1.35
+    ],
+    "seconds": 3.8
+   },
+   {
+    "scene": "s10",
+    "atWord": 0,
+    "do": "rain",
+    "amount": 0,
+    "seconds": 1.2
+   },
+   {
+    "scene": "s10",
+    "atWord": 0,
+    "do": "water",
+    "level": 0,
+    "speed": 1,
+    "seconds": 1.6
+   },
+   {
+    "scene": "s10",
+    "atWord": 0,
+    "do": "daylight",
+    "hour": 16.9,
+    "seconds": 2
+   },
+   {
+    "scene": "s10",
+    "atWord": 0,
+    "do": "cross",
+    "thing": "person-2",
+    "over": [
+     "deck-short",
+     "deck-long"
+    ],
+    "end": [
+     -1.5,
+     0,
+     1.6
+    ],
+    "seconds": 6
+   },
+   {
+    "scene": "s10",
+    "atWord": 1,
+    "do": "drop",
+    "thing": "bench",
+    "seconds": 0.7
+   },
+   {
+    "scene": "s10",
+    "atWord": 1,
+    "do": "react",
+    "thing": "ben",
+    "toward": "deck-long",
+    "expression": "happy",
+    "seconds": 2.6
+   },
+   {
+    "scene": "s10",
+    "atWord": 2,
+    "do": "react",
+    "thing": "carlo",
+    "toward": "bench",
+    "expression": "happy",
+    "seconds": 2.4
+   }
+  ],
+  "stops": [
+   {
+    "scene": "s1",
+    "atWord": 0,
+    "look": "log",
+    "view": "act",
+    "side": "right"
+   },
+   {
+    "scene": "s1",
+    "atWord": 7,
+    "look": "walker",
+    "view": "detail",
+    "side": "right"
+   },
+   {
+    "scene": "s2",
+    "atWord": 2,
+    "look": "log",
+    "view": "act",
+    "side": "left"
+   },
+   {
+    "scene": "s2",
+    "atWord": 10,
+    "look": "log",
+    "view": "detail",
+    "side": "left"
+   },
+   {
+    "scene": "s3",
+    "atWord": 1,
+    "look": "stones",
+    "view": "act",
+    "side": "right"
+   },
+   {
+    "scene": "s3",
+    "atWord": 6,
+    "look": "ben",
+    "view": "detail",
+    "side": "right"
+   },
+   {
+    "scene": "s3",
+    "atWord": 11,
+    "look": "beams",
+    "view": "result",
+    "side": "right"
+   },
+   {
+    "scene": "s4",
+    "atWord": 2,
+    "look": "site",
+    "view": "slice",
+    "side": "left"
+   },
+   {
+    "scene": "s4",
+    "atWord": 7,
+    "look": "site",
+    "view": "slice",
+    "side": "right"
+   },
+   {
+    "scene": "s4",
+    "atWord": 11,
+    "look": "ben",
+    "view": "detail",
+    "side": "right"
+   },
+   {
+    "scene": "s4",
+    "atWord": 14,
+    "look": "ben",
+    "view": "detail",
+    "side": "right"
+   },
+   {
+    "scene": "s5",
+    "atWord": 11,
+    "look": "wall",
+    "view": "act",
+    "side": "right"
+   },
+   {
+    "scene": "s6",
+    "atWord": 2,
+    "look": "site",
+    "view": "slice",
+    "side": "right"
+   },
+   {
+    "scene": "s6",
+    "atWord": 9,
+    "look": "site",
+    "view": "slice",
+    "side": "left"
+   },
+   {
+    "scene": "s7",
+    "atWord": 3,
+    "look": "site",
+    "view": "result",
+    "side": "right"
+   },
+   {
+    "scene": "s7",
+    "atWord": 9,
+    "look": "deck-long",
+    "view": "act",
+    "side": "right"
+   },
+   {
+    "scene": "s7",
+    "atWord": 14,
+    "look": "ben",
+    "view": "detail",
+    "side": "right"
+   },
+   {
+    "scene": "s8",
+    "atWord": 1,
+    "look": "site",
+    "view": "slice",
+    "side": "left"
+   },
+   {
+    "scene": "s8",
+    "atWord": 10,
+    "look": "girder-front",
+    "view": "act",
+    "side": "left"
+   },
+   {
+    "scene": "s9",
+    "atWord": 1,
+    "look": "river",
+    "view": "act",
+    "side": "left"
+   },
+   {
+    "scene": "s9",
+    "atWord": 6,
+    "look": "site",
+    "view": "result",
+    "side": "right"
+   },
+   {
+    "scene": "s10",
+    "atWord": 2,
+    "look": "bench",
+    "view": "detail",
+    "side": "right"
+   },
+   {
+    "scene": "s10",
+    "atWord": 5,
+    "look": "site",
+    "view": "reveal",
+    "side": "right"
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Kapag naglatag ka ng troso sa ilog, may tulay ka na.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Pero dumaan ang mabigat na kariton. Lumundo ang troso, at [danger]*nabali.*",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Kaya nilagyan nila ng *batong* *suporta* sa gitna, at makapal na biga.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s4",
+   "role": "body",
+   "narration": "Tapos [danger]*bumagyo.* Inukit ng agos ang lupa sa ilalim ng bato, at [danger]*gumuho* ang tulay.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s5",
+   "role": "body",
+   "narration": "Silipin natin ang ilalim. Nagbaon sila ng *bakal* *na* *pader,* at binomba ang [water]*tubig.*",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s6",
+   "role": "body",
+   "narration": "Hinukay ang lupa hanggang sa *matigas* na bato, at doon itinayo ang haligi.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s7",
+   "role": "body",
+   "narration": "Inilatag ang mas malapad na daan. Pero dumaan ang mga trak, at [danger]*lumundo* ang mahabang sahig.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s8",
+   "role": "body",
+   "narration": "Kaya dinagdagan ng isa pang *haligi,* at bakal na biga sa ilalim.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s9",
+   "role": "body",
+   "narration": "Bumalik ang [danger]*bagyo,* mas malakas. Pero hindi *natinag* ang tulay.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  },
+  {
+   "id": "s10",
+   "role": "body",
+   "narration": "At yung nabaling troso? *Upuan* na ngayon sa tabi ng tulay.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tulay"
+   }
+  }
+ ],
+ "metadata": {
+  "title": "Draft: tulay sa ilog",
+  "description": "Draft story for checking a living world. Its facts have not been researched.",
+  "hashtags": [
+   "#KahitAnoClips",
+   "#AlamMoBa",
+   "#Tulay"
+  ],
+  "thumbnailText": "Paano nakatayo?"
+ },
+ "characterStyle": "3d"
+}

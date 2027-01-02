@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "slug": "world-react",
+  "channel": "kahit-ano-tl",
+  "topic": "Reaksyon ng mga manggagawa",
+  "mode": "fiction",
+  "ending": "payoff",
+  "overlays": "captions-only",
+  "look": "realistic",
+  "voice": "fil-PH-AngeloNeural",
+  "hook": {
+    "text": "Habang nagtatrabaho sila sa tabi ng ilog, biglang bumagsak ang tulay.",
+    "measuredSeconds": 4
+  },
+  "narrationSeconds": 8,
+  "world": {
+    "place": {
+      "kind": "river",
+      "width": 16,
+      "depth": 3.5,
+      "soil": 4.5
+    },
+    "things": [
+      {
+        "id": "deck",
+        "kind": "deck",
+        "size": [
+          20,
+          0.6,
+          4
+        ],
+        "at": [
+          0,
+          -0.35,
+          0
+        ],
+        "standing": true
+      },
+      {
+        "id": "post",
+        "kind": "pier",
+        "size": [
+          0.16,
+          1,
+          0.16
+        ],
+        "at": [
+          -14.2,
+          0,
+          3.35
+        ],
+        "standing": true
+      },
+      {
+        "id": "ana",
+        "kind": "person",
+        "size": [
+          0.6,
+          1.72,
+          0.6
+        ],
+        "at": [
+          -12,
+          0,
+          2.9
+        ],
+        "standing": true,
+        "gender": "female"
+      },
+      {
+        "id": "ben",
+        "kind": "person",
+        "size": [
+          0.6,
+          1.72,
+          0.6
+        ],
+        "at": [
+          -15,
+          0,
+          3.4
+        ],
+        "standing": true
+      },
+      {
+        "id": "carlo",
+        "kind": "person",
+        "size": [
+          0.6,
+          1.66,
+          0.6
+        ],
+        "at": [
+          -17.5,
+          0,
+          1.2
+        ],
+        "standing": true
+      }
+    ],
+    "events": [
+      {
+        "scene": "s1",
+        "atWord": 0,
+        "do": "work",
+        "thing": "ben",
+        "job": "hammer",
+        "at": [
+          -14.2,
+          1,
+          3.4
+        ],
+        "seconds": 7.5
+      },
+      {
+        "scene": "s1",
+        "atWord": 0,
+        "do": "work",
+        "thing": "carlo",
+        "job": "dig",
+        "at": [
+          -18.4,
+          0,
+          1.6
+        ],
+        "seconds": 7.5
+      },
+      {
+        "scene": "s1",
+        "atWord": 6,
+        "do": "collapse",
+        "thing": "deck",
+        "seconds": 1.4
+      },
+      {
+        "scene": "s1",
+        "atWord": 7,
+        "do": "react",
+        "thing": "ben",
+        "toward": "deck",
+        "expression": "shocked",
+        "seconds": 2.6
+      },
+      {
+        "scene": "s1",
+        "atWord": 7,
+        "do": "react",
+        "thing": "carlo",
+        "toward": "deck",
+        "expression": "scared",
+        "seconds": 2.6
+      },
+      {
+        "scene": "s1",
+        "atWord": 7,
+        "do": "react",
+        "thing": "ana",
+        "toward": "deck",
+        "expression": "worried",
+        "seconds": 3
+      }
+    ],
+    "stops": [
+      {
+        "scene": "s1",
+        "atWord": 0,
+        "look": "ben",
+        "view": "act",
+        "side": "right"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "role": "hook",
+      "narration": "Habang nagtatrabaho sila sa tabi ng ilog, biglang bumagsak ang tulay. Napatigil silang lahat, tapos bumalik ulit sa kanilang trabaho.",
+      "template": "did-you-know",
+      "pose": "talking",
+      "onScreenText": [],
+      "templateProps": {
+        "text": "Tulay"
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Mga galaw ng manggagawa (pagsubok)",
+    "description": "Test clip of the 3D worker. Not for publishing.",
+    "hashtags": [
+      "#KahitAnoClips",
+      "#AlamMoBa",
+      "#Tulay"
+    ],
+    "thumbnailText": "Paano kumilos?"
+  },
+  "characterStyle": "3d"
+}

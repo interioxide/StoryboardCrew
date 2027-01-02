@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "slug": "geo-spreading-ridge",
+ "topic": "geo-spreading-ridge",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Plates pull apart and new rock fills the gap.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-spreading-ridge",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Plates pull apart and new rock fills the gap.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "p",
+     "azimuth": 14,
+     "drift": {
+      "atPct": 0.05,
+      "years": 4000000.0
+     },
+     "labels": [
+      {
+       "part": "plateLeft",
+       "text": "Plate",
+       "atPct": 0.02
+      },
+      {
+       "part": "mantle",
+       "text": "Mantle",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

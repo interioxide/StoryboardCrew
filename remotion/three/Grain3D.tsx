@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 export type GrainStyle = "wheat" | "rye" | "rice" | "ergot-rye";
 
@@ -60,7 +60,6 @@ export const GrainStalk3D: React.FC<{
 }> = ({ size = [0.42, 1.55, 0.42], color = "#D6B254", grainStyle = "wheat" }) => {
   const stemGeo = useMemo(() => getCurvedStemGeo(), []);
   const leafGeo = useMemo(() => getLeafBladeGeo(), []);
-  const grad = useMemo(() => toonGradient(3), []);
 
   const isErgot = grainStyle === "ergot-rye";
   const isRice = grainStyle === "rice";
@@ -91,21 +90,21 @@ export const GrainStalk3D: React.FC<{
     <group scale={[scaleX, size[1], scaleZ]} rotation={[0, 0, isRice ? -0.18 : -0.06]}>
       {/* Gracefully arching straw culm (stem) */}
       <mesh geometry={stemGeo} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={grad} color={stemColor} />
+        <SurfaceMaterial kind="thatch" color={stemColor} />
       </mesh>
       {/* Subtle stem culm nodes */}
       {[-0.22, 0.02].map((ny, i) => (
         <mesh key={i} position={[0.02 + i * 0.012, ny, 0.012]}>
           <cylinderGeometry args={[0.032, 0.032, 0.028, 8]} />
-          <meshToonMaterial gradientMap={grad} color={shadeHex(stemColor, -18)} />
+          <SurfaceMaterial kind="thatch" color={shadeHex(stemColor, -18)} />
         </mesh>
       ))}
       {/* Two narrow arching leaf blades */}
       <mesh geometry={leafGeo} position={[0.015, -0.24, 0.01]} rotation={[0.1, 0.4, 0.22]} scale={[1.15, 0.9, 1]} castShadow>
-        <meshToonMaterial gradientMap={grad} color={leafColor} />
+        <SurfaceMaterial kind="foliage" color={leafColor} />
       </mesh>
       <mesh geometry={leafGeo} position={[0.03, -0.05, 0.015]} rotation={[-0.1, Math.PI + 0.5, 0.18]} scale={[0.95, 0.78, 1]} castShadow>
-        <meshToonMaterial gradientMap={grad} color={leafColor} />
+        <SurfaceMaterial kind="foliage" color={leafColor} />
       </mesh>
 
       {/* Braided spikelet head (ear of grain) */}
@@ -120,7 +119,7 @@ export const GrainStalk3D: React.FC<{
                 <group>
                   <mesh castShadow>
                     <capsuleGeometry args={[0.028, 0.115, 4, 8]} />
-                    <meshToonMaterial gradientMap={grad} color="#3A1D38" />
+                    <SurfaceMaterial kind="foliage" color="#3A1D38" />
                   </mesh>
                   <mesh position={[0, 0.04, 0.018]} scale={[0.5, 0.7, 0.5]}>
                     <sphereGeometry args={[0.024, 6, 6]} />
@@ -132,7 +131,7 @@ export const GrainStalk3D: React.FC<{
                 <group>
                   <mesh castShadow scale={[0.85, 1.35, 0.78]}>
                     <sphereGeometry args={[isRice ? 0.032 : 0.042, 8, 6]} />
-                    <meshToonMaterial gradientMap={grad} color={i % 2 === 0 ? color : kernelLight} />
+                    <SurfaceMaterial kind="thatch" color={i % 2 === 0 ? color : kernelLight} />
                   </mesh>
                   {/* Delicate golden awn bristle fanning upward */}
                   <mesh position={[sp.side * 0.014, 0.125, 0]} rotation={[0, 0, -sp.side * 0.12]}>
@@ -147,7 +146,7 @@ export const GrainStalk3D: React.FC<{
         {/* Crown tip kernel + top awns */}
         <mesh position={[0.01, 0.48, 0]} scale={[0.75, 1.3, 0.75]} castShadow>
           <sphereGeometry args={[0.038, 8, 6]} />
-          <meshToonMaterial gradientMap={grad} color={kernelLight} />
+          <SurfaceMaterial kind="thatch" color={kernelLight} />
         </mesh>
         {[-0.18, 0, 0.18].map((ang, i) => (
           <mesh key={`ta-${i}`} position={[0.01 + ang * 0.12, 0.58, 0]} rotation={[0, 0, -ang]}>
@@ -188,7 +187,6 @@ export const GrainPatch3D: React.FC<{
   const earRef = useRef<THREE.InstancedMesh>(null);
   const awnRef = useRef<THREE.InstancedMesh>(null);
   const ergotRef = useRef<THREE.InstancedMesh>(null);
-  const grad = useMemo(() => toonGradient(3), []);
 
   const stemCol = useMemo(() => shadeHex(color, -22), [color]);
   const leafCol = isRice ? "#789844" : "#9BA055";
@@ -271,19 +269,19 @@ export const GrainPatch3D: React.FC<{
   return (
     <group>
       <instancedMesh ref={stemRef} args={[PATCH_STEM_GEO, undefined, count]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <SurfaceMaterial kind="thatch" color="#FFFFFF" />
       </instancedMesh>
       <instancedMesh ref={leafRef} args={[PATCH_LEAF_GEO, undefined, count]}>
-        <meshToonMaterial gradientMap={grad} />
+        <SurfaceMaterial kind="foliage" color="#FFFFFF" />
       </instancedMesh>
       <instancedMesh ref={earRef} args={[PATCH_EAR_GEO, undefined, count]} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <SurfaceMaterial kind="thatch" color="#FFFFFF" />
       </instancedMesh>
       <instancedMesh ref={awnRef} args={[PATCH_AWN_GEO, undefined, count]}>
-        <meshToonMaterial gradientMap={grad} />
+        <SurfaceMaterial kind="thatch" color="#FFFFFF" />
       </instancedMesh>
       <instancedMesh ref={ergotRef} args={[PATCH_ERGOT_GEO, undefined, count]}>
-        <meshToonMaterial gradientMap={grad} color="#3A1D38" />
+        <SurfaceMaterial kind="foliage" color="#3A1D38" />
       </instancedMesh>
     </group>
   );

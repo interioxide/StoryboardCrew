@@ -51,7 +51,7 @@ export const HeadlineScrim: React.FC<{ band: PlanLayout["headline"]; ink: string
   );
 };
 
-/** Word-by-word captions driven by the channel's style_bible.yaml (channels/<id>/) (Montserrat Black, safe-zoned, *keyword* highlight). */
+/** Word-by-word captions driven by the channel's style_bible.yaml (channels/<id>/) (Poppins Black, safe-zoned, *keyword* highlight). */
 export const Captions: React.FC<{
   scene: ScenePlan;
   style: PlanStyle;
@@ -114,18 +114,21 @@ export const Captions: React.FC<{
             const active = ms >= w.startMs && ms < Math.max(w.endMs, nextStart);
             const spoken = ms >= w.startMs;
             const isEmph = emphSet.has(baseWordIdx + i);
-            const highlighted = active || isEmph;
+            // In a one-take video a colour always means something, so the word being spoken only lifts.
+            const meaning = scene.wordMeanings?.[baseWordIdx + i];
+            const highlighted = scene.wordMeanings ? meaning !== undefined : active || isEmph;
+            const color = meaning === "danger" ? capCfg.danger_color : meaning === "water" ? capCfg.water_color : capCfg.highlight_color;
             return (
               <span
                 key={i}
                 style={{
                   display: "inline-block",
                   padding: "0 2px",
-                  color: highlighted ? capCfg.highlight_color : capCfg.text_color,
+                  color: highlighted ? color : capCfg.text_color,
                   opacity: active ? 1 : spoken ? 0.96 : 0.88,
                   WebkitTextStroke: `${active ? strokePx + 1 : strokePx}px ${capCfg.stroke_color}`,
                   paintOrder: "stroke fill",
-                  textShadow: highlighted
+                  textShadow: highlighted && !scene.wordMeanings
                     ? "0 4px 16px rgba(0,0,0,0.82), 0 0 18px rgba(255,225,77,0.45)"
                     : "0 4px 14px rgba(0,0,0,0.68)",
                   transform: active ? "translateY(-3px) scale(1.06)" : isEmph ? "scale(1.03)" : "scale(1)",

@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "slug": "geo-v-shield",
+ "topic": "geo-v-shield",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Runny magma simply pours out and spreads into a wide shield.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-v-shield",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Runny magma simply pours out and spreads into a wide shield.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "v",
+     "azimuth": 20,
+     "peel": [
+      {
+       "parts": [
+        "skin"
+       ],
+       "atPct": 0.02
+      }
+     ],
+     "erupt": {
+      "atPct": 0.1,
+      "hazards": [
+       "lava"
+      ]
+     },
+     "labels": [
+      {
+       "part": "chamber",
+       "text": "Magma chamber",
+       "atPct": 0.02
+      },
+      {
+       "part": "layer3",
+       "text": "Old lava flows",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,396 @@
+{
+  "summary": "A steep volcano of ash and lava layers in turn; show it in a realistic landscape, whole or cut open, with the `volcano` view.",
+  "realisticView": "volcano",
+  "optional": [
+    "skin"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "ground",
+        "kind": "volcano-ground",
+        "fixed": true,
+        "size": {
+          "depth": "groundDepth"
+        },
+        "values": {
+          "radius": "groundRadius"
+        },
+        "options": {
+          "rock": "granite"
+        }
+      },
+      {
+        "id": "layer1",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "zero",
+          "top": "top1"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "ash"
+        }
+      },
+      {
+        "id": "layer2",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "top1",
+          "top": "top2"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "basalt"
+        }
+      },
+      {
+        "id": "layer3",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "top2",
+          "top": "top3"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "ash"
+        }
+      },
+      {
+        "id": "layer4",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "top3",
+          "top": "top4"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "basalt"
+        }
+      },
+      {
+        "id": "layer5",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "top4",
+          "top": "top5"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "ash"
+        }
+      },
+      {
+        "id": "layer6",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "top5",
+          "top": "top6"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "basalt"
+        }
+      },
+      {
+        "id": "layer7",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "top6",
+          "top": "top7"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "ash"
+        }
+      },
+      {
+        "id": "layer8",
+        "kind": "volcano-layer",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "top7",
+          "top": "top8"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "basalt"
+        }
+      },
+      {
+        "id": "chamber",
+        "kind": "magma-chamber",
+        "size": {
+          "width": "chamberWidth",
+          "height": "chamberHeight"
+        },
+        "values": {
+          "depth": "depth"
+        }
+      },
+      {
+        "id": "conduit",
+        "kind": "conduit",
+        "size": {
+          "width": "pipe"
+        },
+        "values": {
+          "from": "pipeFrom",
+          "to": "pipeTo"
+        }
+      },
+      {
+        "id": "skin",
+        "kind": "volcano-skin",
+        "values": {
+          "radius": "radius",
+          "crater": "crater",
+          "conduit": "conduit",
+          "under": "zero",
+          "top": "height"
+        },
+        "options": {
+          "form": "strato",
+          "rock": "ash"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer1.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer2.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer3.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer4.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer5.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer6.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer7.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "layer8.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "chamber.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "conduit.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "ground.middle",
+        "to": "skin.middle"
+      }
+    ],
+    "volcano": {
+      "conduit": "conduit",
+      "surface": "layer8",
+      "silica": "silica",
+      "gas": "gas",
+      "column": "column"
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Stratovolcano",
+    "values": {
+      "radius": {
+        "value": 5000,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Base radius"
+      },
+      "height": {
+        "value": 2500,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Height"
+      },
+      "crater": {
+        "value": 300,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Crater radius"
+      },
+      "conduit": {
+        "value": 100,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe radius"
+      },
+      "pipe": {
+        "value": 200,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe width"
+      },
+      "zero": {
+        "value": 0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ground"
+      },
+      "chamberWidth": {
+        "value": 3000,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Chamber width"
+      },
+      "chamberHeight": {
+        "value": 1400,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Chamber height"
+      },
+      "depth": {
+        "value": 3500,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Chamber depth"
+      },
+      "groundDepth": {
+        "value": 5500,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Depth shown"
+      },
+      "groundRadius": {
+        "value": 5500,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ground shown"
+      },
+      "pipeFrom": {
+        "value": -3500,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe foot"
+      },
+      "pipeTo": {
+        "value": 2050,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Crater floor"
+      },
+      "silica": {
+        "value": 61,
+        "unit": "percent",
+        "basis": "illustrative",
+        "label": "Silica"
+      },
+      "gas": {
+        "value": 4,
+        "unit": "percent",
+        "basis": "illustrative",
+        "label": "Gas"
+      },
+      "column": {
+        "value": 10000,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Column height"
+      },
+      "top1": {
+        "value": 312,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 1"
+      },
+      "top2": {
+        "value": 625,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 2"
+      },
+      "top3": {
+        "value": 938,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 3"
+      },
+      "top4": {
+        "value": 1250,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 4"
+      },
+      "top5": {
+        "value": 1562,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 5"
+      },
+      "top6": {
+        "value": 1875,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 6"
+      },
+      "top7": {
+        "value": 2188,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 7"
+      },
+      "top8": {
+        "value": 2500,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Summit after eruption 8"
+      }
+    }
+  }
+}

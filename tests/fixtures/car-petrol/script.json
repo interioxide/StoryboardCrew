@@ -1,0 +1,137 @@
+{
+ "version": 1,
+ "slug": "car-petrol",
+ "topic": "Toyota 1.8 petrol (2ZR-FE)",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Four cylinders share one crankshaft, and they take turns.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 10,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Four cylinders share one crankshaft, and they take turns.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Engine",
+    "title": "Four cylinders"
+   },
+   "onScreenText": [
+    "Four cylinders"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Toyota_ZR_engine"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "machine": {
+     "type": "car-engine",
+     "displayScale": 3,
+     "motion": {
+      "shownRpm": 20
+     },
+     "labels": [
+      {
+       "part": "crankshaft",
+       "text": "Crankshaft",
+       "atPct": 0.1
+      },
+      {
+       "part": "flywheel",
+       "text": "Flywheel",
+       "atPct": 0.1
+      },
+      {
+       "part": "oil-pan",
+       "text": "Oil pan",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Sliced open, each piston is at a different step of the same cycle.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Engine",
+    "title": "Inside"
+   },
+   "onScreenText": [
+    "Inside"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Toyota_ZR_engine"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "machine": {
+     "type": "car-engine",
+     "displayScale": 3,
+     "motion": {
+      "shownRpm": 20
+     },
+     "cut": {
+      "parts": [
+       "cylinder-block",
+       "cylinder-head",
+       "water-jacket",
+       "oil-pan"
+      ],
+      "axis": "x",
+      "at": 0,
+      "atPct": 0
+     },
+     "flow": true,
+     "labels": [
+      {
+       "part": "piston",
+       "value": "bore",
+       "atPct": 0.1
+      },
+      {
+       "part": "water-jacket",
+       "text": "Coolant",
+       "atPct": 0.1
+      },
+      {
+       "part": "camshaft",
+       "text": "Two camshafts",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

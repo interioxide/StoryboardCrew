@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "name": "Embankment Dam",
+ "values": {
+  "waterDepth": {
+   "value": 90,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Water depth"
+  },
+  "damWidth": {
+   "value": 60,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Width shown"
+  },
+  "crest": {
+   "value": 12,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Crest width"
+  },
+  "poolLength": {
+   "value": 140,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Reservoir shown"
+  },
+  "top": {
+   "value": 96,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Fullest level"
+  },
+  "reservoirArea": {
+   "value": 2000000,
+   "unit": "m2",
+   "basis": "illustrative",
+   "label": "Reservoir area"
+  },
+  "inflow": {
+   "value": 400,
+   "unit": "m3/s",
+   "basis": "illustrative",
+   "label": "Inflow"
+  },
+  "gateFlow": {
+   "value": 3000,
+   "unit": "m3/s",
+   "basis": "illustrative",
+   "label": "Gate flow"
+  },
+  "turbineFlow": {
+   "value": 400,
+   "unit": "m3/s",
+   "basis": "illustrative",
+   "label": "Turbine flow"
+  },
+  "push": {
+   "unit": "MN",
+   "basis": "derived",
+   "label": "Water push",
+   "formula": "waterPush"
+  },
+  "bottom": {
+   "unit": "kPa",
+   "basis": "derived",
+   "label": "Pressure at the bottom",
+   "formula": "bottomPressure"
+  },
+  "base": {
+   "value": 320,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Base width"
+  },
+  "sill": {
+   "value": 98,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Dam height"
+  },
+  "coreBase": {
+   "value": 50,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Core base"
+  },
+  "coreCrest": {
+   "value": 6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Core top"
+  },
+  "rockDepth": {
+   "value": 12,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Rock"
+  },
+  "rockLength": {
+   "value": 640,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Rock shown"
+  },
+  "poolAt": {
+   "value": -230.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Reservoir position"
+  },
+  "run": {
+   "value": 141.43,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Face run"
+  }
+ }
+}

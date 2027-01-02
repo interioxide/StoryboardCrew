@@ -1,0 +1,476 @@
+{
+ "version": 1,
+ "slug": "realistic-look",
+ "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Why did London's great fire spread so fast across the timber city?",
+  "measuredSeconds": 3.8
+ },
+ "narrationSeconds": 18,
+ "scenes": [
+  {
+   "id": "surfaces",
+   "role": "hook",
+   "narration": "Every surface has its own grain and wear.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "lighting": "day",
+    "ground": {
+     "kind": "grass"
+    },
+    "camera": "static",
+    "setPieces": [
+     {
+      "name": "samples",
+      "pos": [
+       0,
+       -0.2,
+       4.2
+      ],
+      "parts": [
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         -0.475,
+         2.55,
+         0
+        ],
+        "color": "#9A6B42",
+        "material": "wood"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         0.475,
+         2.55,
+         0
+        ],
+        "color": "#8E979E",
+        "material": "metal"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         -0.475,
+         1.8699999999999997,
+         0
+        ],
+        "color": "#8B8780",
+        "material": "stone"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         0.475,
+         1.8699999999999997,
+         0
+        ],
+        "color": "#D9CDB8",
+        "material": "plaster"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         -0.475,
+         1.1899999999999997,
+         0
+        ],
+        "color": "#8C3B3B",
+        "material": "fabric"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         0.475,
+         1.1899999999999997,
+         0
+        ],
+        "color": "#E6D8BD",
+        "material": "bark"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         -0.475,
+         0.5099999999999998,
+         0
+        ],
+        "color": "#9C5440",
+        "material": "brick"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         0.55,
+         0.4
+        ],
+        "pos": [
+         0.475,
+         0.5099999999999998,
+         0
+        ],
+        "color": "#A9C9CF",
+        "material": "glass"
+       }
+      ]
+     }
+    ]
+   },
+   "characters": [],
+   "onScreenText": [
+    "Look"
+   ]
+  },
+  {
+   "id": "day",
+   "role": "hook",
+   "narration": "A worker stands outside on a bright morning.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "lighting": "day",
+    "ground": {
+     "kind": "grass"
+    },
+    "backdrop": "mountains",
+    "setPieces": [
+     {
+      "name": "shed",
+      "pos": [
+       1.5,
+       0,
+       -2.6
+      ],
+      "parts": [
+       {
+        "shape": "box",
+        "size": [
+         2.6,
+         2.2,
+         2.2
+        ],
+        "pos": [
+         0,
+         1.1,
+         0
+        ],
+        "color": "#A9825A",
+        "material": "wood"
+       },
+       {
+        "shape": "gable-roof",
+        "size": [
+         3.0,
+         0.9,
+         2.6
+        ],
+        "pos": [
+         0,
+         2.65,
+         0
+        ],
+        "color": "#7B4A38",
+        "material": "metal"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         1.6,
+         0.06
+        ],
+        "pos": [
+         -0.4,
+         0.8,
+         1.12
+        ],
+        "color": "#5B4634",
+        "material": "wood"
+       }
+      ]
+     },
+     {
+      "name": "bench",
+      "pos": [
+       -1.3,
+       0,
+       -0.9
+      ],
+      "parts": [
+       {
+        "shape": "box",
+        "size": [
+         1.5,
+         0.09,
+         0.42
+        ],
+        "pos": [
+         0,
+         0.5,
+         0
+        ],
+        "color": "#A47B50",
+        "material": "wood"
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.09,
+         0.48,
+         0.09
+        ],
+        "pos": [
+         -0.62,
+         0.24,
+         0
+        ],
+        "color": "#7C868D",
+        "material": "metal",
+        "mirrorX": true
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.42,
+         0.3,
+         0.3
+        ],
+        "pos": [
+         0.35,
+         0.7,
+         0
+        ],
+        "color": "#8D8880",
+        "material": "stone"
+       }
+      ]
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "mia",
+     "role": "worker",
+     "expression": "happy",
+     "action": "presenting",
+     "prop": "none",
+     "x": -0.5,
+     "z": 0.5,
+     "facing": "front"
+    }
+   ],
+   "onScreenText": [
+    "Look"
+   ]
+  },
+  {
+   "id": "night",
+   "role": "hook",
+   "narration": "At night the same worker waits near the city lights.",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "scene3d": {
+    "lighting": "night",
+    "ground": {
+     "kind": "asphalt"
+    },
+    "backdrop": "skyline",
+    "setPieces": [
+     {
+      "name": "shed",
+      "pos": [
+       1.5,
+       0,
+       -2.6
+      ],
+      "parts": [
+       {
+        "shape": "box",
+        "size": [
+         2.6,
+         2.2,
+         2.2
+        ],
+        "pos": [
+         0,
+         1.1,
+         0
+        ],
+        "color": "#A9825A",
+        "material": "wood"
+       },
+       {
+        "shape": "gable-roof",
+        "size": [
+         3.0,
+         0.9,
+         2.6
+        ],
+        "pos": [
+         0,
+         2.65,
+         0
+        ],
+        "color": "#7B4A38",
+        "material": "metal"
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.8,
+         1.6,
+         0.06
+        ],
+        "pos": [
+         -0.4,
+         0.8,
+         1.12
+        ],
+        "color": "#5B4634",
+        "material": "wood"
+       }
+      ]
+     },
+     {
+      "name": "bench",
+      "pos": [
+       -1.3,
+       0,
+       -0.9
+      ],
+      "parts": [
+       {
+        "shape": "box",
+        "size": [
+         1.5,
+         0.09,
+         0.42
+        ],
+        "pos": [
+         0,
+         0.5,
+         0
+        ],
+        "color": "#A47B50",
+        "material": "wood"
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.09,
+         0.48,
+         0.09
+        ],
+        "pos": [
+         -0.62,
+         0.24,
+         0
+        ],
+        "color": "#7C868D",
+        "material": "metal",
+        "mirrorX": true
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.42,
+         0.3,
+         0.3
+        ],
+        "pos": [
+         0.35,
+         0.7,
+         0
+        ],
+        "color": "#8D8880",
+        "material": "stone"
+       }
+      ]
+     }
+    ],
+    "practicals": [
+     {
+      "type": "lamp",
+      "pos": [
+       0.5,
+       2.3,
+       -1.2
+      ],
+      "color": "#FFC27A",
+      "intensity": 2.2
+     }
+    ]
+   },
+   "characters": [
+    {
+     "id": "mia",
+     "role": "worker",
+     "expression": "happy",
+     "action": "presenting",
+     "prop": "none",
+     "x": -0.5,
+     "z": 0.5,
+     "facing": "front"
+    }
+   ],
+   "onScreenText": [
+    "Look"
+   ]
+  }
+ ],
+ "metadata": {
+  "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+  "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+  "hashtags": [
+   "#history",
+   "#london",
+   "#GreatFireOfLondon"
+  ],
+  "thumbnailText": "Four days burning",
+  "heroSceneId": "s1"
+ }
+}

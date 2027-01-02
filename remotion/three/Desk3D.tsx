@@ -1,8 +1,14 @@
 import React, { useMemo } from "react";
+import { GLOWS, SCREEN } from "./finish/lights";
 import * as THREE from "three";
 import type { SceneEra } from "../../src/script/scriptJson.js";
-import { getScreenTexture } from "./screenTextures";
-import { toonGradient } from "./toon";
+import { getBeveledBoxGeometry } from "../lib/bevelGeo";
+import { getScreenTexture, type ScreenMotif, type ScreenSubject } from "./screenTextures";
+import { buildDesk } from "../lib/realisticFurniture";
+import { BuiltParts } from "./realistic/House";
+import { ContactShadow } from "./ContactShadow";
+import { useRenderStyle } from "./RenderStyleContext";
+import { SurfaceMaterial, type SurfaceMaterialKind } from "./materials";
 
 export type DeskStyle = "executive" | "modern-table" | "study" | "conference";
 
@@ -11,6 +17,11 @@ interface Desk3DProps {
   era?: SceneEra;
   deskStyle?: DeskStyle;
   hasComputer?: boolean;
+  screenMotif?: ScreenMotif;
+  screenSubject?: ScreenSubject;
+  screenTitle?: string;
+  screenLines?: string[];
+  screenAccent?: string;
 }
 
 const METAL_DARK = "#262B36";
@@ -34,12 +45,17 @@ const Part: React.FC<{
   pos: [number, number, number];
   rot?: [number, number, number];
   color: string;
-}> = ({ size, pos, rot, color }) => (
-  <mesh position={pos} rotation={rot} castShadow receiveShadow>
-    <boxGeometry args={size} />
-    <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
-  </mesh>
-);
+  kind?: SurfaceMaterialKind;
+}> = ({ size, pos, rot, color, kind = "wood" }) => {
+  const { shadingMode } = useRenderStyle();
+  const useBevel = shadingMode === "pbr" && Math.min(size[0], size[1], size[2]) >= 0.03;
+  return (
+    <mesh position={pos} rotation={rot} geometry={useBevel ? getBeveledBoxGeometry(size[0], size[1], size[2]) : undefined} castShadow receiveShadow>
+      {!useBevel && <boxGeometry args={size} />}
+      <SurfaceMaterial color={color} kind={kind} />
+    </mesh>
+  );
+};
 
 /** 3-drawer cabinet pedestal with recessed drawer fronts, shadow reveals, and metallic pulls. */
 const DrawerPedestal: React.FC<{
@@ -57,26 +73,35 @@ const DrawerPedestal: React.FC<{
     {[0.28, 0.61, 0.94].map((dy, i) => (
       <group key={i} position={[0, dy, 0]}>
         <Part size={[0.52, 0.25, 0.04]} pos={[0, 0, 0.55]} color={drawerColor} />
-        <Part size={[0.16, 0.035, 0.04]} pos={[0, 0.02, 0.585]} color={pullColor} />
+        <Part size={[0.16, 0.035, 0.04]} pos={[0, 0.02, 0.585]} color={pullColor} kind="metal" />
       </group>
     ))}
   </group>
 );
 
 /** Optional desktop computer workstation (modern widescreen or vintage CRT). */
-const ComputerWorkstation: React.FC<{ era?: SceneEra }> = ({ era }) => {
+const ComputerWorkstation: React.FC<{
+  era?: SceneEra;
+  screenMotif?: ScreenMotif;
+  screenSubject?: ScreenSubject;
+  screenTitle?: string;
+  screenLines?: string[];
+  screenAccent?: string;
+}> = ({ era, screenMotif, screenSubject, screenTitle, screenLines, screenAccent }) => {
   const isVintage = era === "vintage";
+  const linesKey = screenLines?.join("||") ?? "";
   const screenTex = useMemo(
     () =>
       getScreenTexture(
-        isVintage ? "terminal" : "code",
+        screenMotif ?? (isVintage ? "terminal" : "code"),
         isVintage ? "#0B1F14" : "#0F172A",
-        isVintage ? "#4ADE80" : "#38BDF8",
-        isVintage ? "SYSTEM TERMINAL" : "WORKSPACE",
-        isVintage ? ["> READY_", "> LOAD RECORD", "> OK"] : ["DASHBOARD // LIVE", "ACTIVE SESSION", "SYNC: COMPLETE"],
+        screenAccent ?? (isVintage ? "#4ADE80" : "#38BDF8"),
+        screenTitle ?? (screenLines?.length ? "" : (isVintage ? "OFFICE RECORDS" : "OFFICE DESK")),
+        screenLines?.length ? screenLines : (isVintage ? ["LEDGER OPEN", "FILE READY", "SAVED"] : ["DAILY REPORT", "SCHEDULE", "FILES READY"]),
         isVintage ? 1.25 : 1.65,
+        screenSubject,
       ),
-    [isVintage],
+    [isVintage, screenMotif, screenSubject, screenTitle, linesKey, screenAccent],
   );
 
   if (isVintage) {
@@ -86,7 +111,7 @@ const ComputerWorkstation: React.FC<{ era?: SceneEra }> = ({ era }) => {
         <Part size={[0.78, 0.14, 0.56]} pos={[0, 0.07, -0.04]} color="#DDD6C7" />
         <Part size={[0.18, 0.02, 0.04]} pos={[0.22, 0.08, 0.25]} color="#334155" />
         <Part size={[0.62, 0.52, 0.48]} pos={[0, 0.4, -0.04]} color="#E7E1D3" />
-        <mesh position={[0, 0.41, 0.205]}>
+        <mesh position={[0, 0.41, 0.205]} userData={SCREEN}>
           <planeGeometry args={[0.48, 0.38]} />
           <meshBasicMaterial map={screenTex} />
         </mesh>
@@ -107,7 +132,7 @@ const ComputerWorkstation: React.FC<{ era?: SceneEra }> = ({ era }) => {
       {/* Thin-bezel widescreen monitor housing */}
       <Part size={[0.98, 0.58, 0.045]} pos={[0, 0.48, -0.15]} color="#1E293B" />
       {/* Illuminated illustrated UI screen */}
-      <mesh position={[0, 0.485, -0.124]}>
+      <mesh position={[0, 0.485, -0.124]} userData={SCREEN}>
         <planeGeometry args={[0.9, 0.5]} />
         <meshBasicMaterial map={screenTex} />
       </mesh>
@@ -117,7 +142,7 @@ const ComputerWorkstation: React.FC<{ era?: SceneEra }> = ({ era }) => {
       {/* Ergonomic wireless mouse */}
       <mesh position={[0.42, 0.028, 0.22]} scale={[0.9, 0.5, 1.35]} castShadow>
         <sphereGeometry args={[0.052, 10, 8]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+        <SurfaceMaterial kind="metal" color="#475569" />
       </mesh>
     </group>
   );
@@ -133,6 +158,11 @@ export const Desk3D: React.FC<Desk3DProps> = ({
   era,
   deskStyle,
   hasComputer = false,
+  screenMotif,
+  screenSubject,
+  screenTitle,
+  screenLines,
+  screenAccent,
 }) => {
   const isHistorical = era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern";
   const isVintage = era === "vintage";
@@ -141,6 +171,8 @@ export const Desk3D: React.FC<Desk3DProps> = ({
   const resolvedStyle: DeskStyle =
     deskStyle ?? (isModern ? "modern-table" : isHistorical ? "conference" : "executive");
 
+  /** The realistic look builds the desks with drawers in full; the plain tables already have their true shape. */
+  const built = useRenderStyle().look === "realistic" && (resolvedStyle === "executive" || resolvedStyle === "study");
   const topColor = color ?? (isModern ? "#C89D6C" : isHistorical ? "#7C4A22" : "#8B4513");
   const edgeColor = shadeHex(topColor, -20);
   const bodyColor = shadeHex(topColor, -14);
@@ -150,6 +182,9 @@ export const Desk3D: React.FC<Desk3DProps> = ({
 
   return (
     <group>
+      <ContactShadow width={2.9} depth={1.4} opacity={0.44} />
+      {built && <BuiltParts built={buildDesk(topColor, [2.86, 1.32, 1.34])} indoors />}
+      {!built && (<>
       {/* Beveled tabletop slab + recessed under-apron lip (top surface at y = 1.32) */}
       <Part size={[2.86, 0.11, 1.34]} pos={[0, 1.265, 0]} color={topColor} />
       <Part size={[2.76, 0.07, 1.24]} pos={[0, 1.18, 0]} color={edgeColor} />
@@ -218,27 +253,36 @@ export const Desk3D: React.FC<Desk3DProps> = ({
         </group>
       )}
 
+      </>)}
+
       {/* Optional computer workstation — ONLY when storyline sets hasComputer: true */}
       {hasComputer ? (
-        <ComputerWorkstation era={era} />
+        <ComputerWorkstation
+          era={era}
+          screenMotif={screenMotif}
+          screenSubject={screenSubject}
+          screenTitle={screenTitle}
+          screenLines={screenLines}
+          screenAccent={screenAccent}
+        />
       ) : isHistorical ? (
         /* Historical desk surface: parchment scroll, open folio, brass inkwell & warm candle */
         <group position={[0, 1.32, 0]}>
-          <mesh position={[-0.65, 0.07, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow>
+          <mesh position={[-0.65, 0.07, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow receiveShadow>
             <cylinderGeometry args={[0.065, 0.065, 0.68, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#EAD9B7" />
+            <SurfaceMaterial kind="paper" color="#EAD9B7" />
           </mesh>
           <Part size={[0.56, 0.025, 0.44]} pos={[0.05, 0.015, 0.1]} color="#F5EBD4" />
           {/* Brass candle holder + wax taper + warm flame */}
-          <mesh position={[0.88, 0.07, -0.18]} castShadow>
+          <mesh position={[0.88, 0.07, -0.18]} castShadow receiveShadow>
             <cylinderGeometry args={[0.09, 0.14, 0.14, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={BRASS} />
+            <SurfaceMaterial kind="metal" color={BRASS} />
           </mesh>
-          <mesh position={[0.88, 0.28, -0.18]} castShadow>
+          <mesh position={[0.88, 0.28, -0.18]} castShadow receiveShadow>
             <cylinderGeometry args={[0.045, 0.05, 0.28, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FFF8E7" />
+            <SurfaceMaterial kind="paper" color="#FFF8E7" />
           </mesh>
-          <mesh position={[0.88, 0.47, -0.18]}>
+          <mesh position={[0.88, 0.47, -0.18]} userData={GLOWS}>
             <sphereGeometry args={[0.052, 8, 8]} />
             <meshBasicMaterial color="#FFD86B" />
           </mesh>
@@ -249,9 +293,9 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           <Part size={[1.05, 0.012, 0.62]} pos={[-0.1, 0.006, 0.08]} color="#1E3A2F" />
           <Part size={[0.52, 0.05, 0.66]} pos={[-0.78, 0.025, 0.06]} color="#E6C994" />
           <Part size={[0.48, 0.05, 0.62]} pos={[-0.75, 0.075, 0.04]} rot={[0, 0.14, 0]} color="#F7F4EC" />
-          <mesh position={[0.82, 0.16, -0.2]} castShadow>
+          <mesh position={[0.82, 0.16, -0.2]} castShadow receiveShadow>
             <cylinderGeometry args={[0.04, 0.13, 0.32, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={BRASS} />
+            <SurfaceMaterial kind="metal" color={BRASS} />
           </mesh>
           <Part size={[0.42, 0.14, 0.22]} pos={[0.82, 0.38, -0.2]} color="#15803D" />
         </group>
@@ -262,13 +306,13 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           <Part size={[0.44, 0.035, 0.58]} pos={[-0.86, 0.018, 0.08]} color="#E2E8F0" />
           <Part size={[0.4, 0.03, 0.54]} pos={[-0.84, 0.048, 0.06]} rot={[0, 0.1, 0]} color="#F8FAFC" />
           {/* Ceramic coffee mug */}
-          <mesh position={[0.82, 0.09, 0.12]} castShadow>
+          <mesh position={[0.82, 0.09, 0.12]} castShadow receiveShadow>
             <cylinderGeometry args={[0.075, 0.068, 0.18, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F8FAFC" />
+            <SurfaceMaterial kind="ceramic" color="#F8FAFC" />
           </mesh>
-          <mesh position={[0.9, 0.09, 0.12]}>
+          <mesh position={[0.9, 0.09, 0.12]} receiveShadow>
             <torusGeometry args={[0.045, 0.015, 6, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F8FAFC" />
+            <SurfaceMaterial kind="ceramic" color="#F8FAFC" />
           </mesh>
         </group>
       )}

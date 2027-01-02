@@ -1,4 +1,5 @@
 import { RenderFailedError, ToolUnavailableError } from "./errors.js";
+import { tempBundle } from "./tempBundle.js";
 import type { RenderPlan } from "./types.js";
 
 export type RenderOpts = {
@@ -15,16 +16,17 @@ export type RenderOpts = {
 
 /** Bundle the Remotion project and render the Short (MP4) and the Thumbnail (PNG) from the plan. */
 export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void> {
-  const { bundle } = await import("@remotion/bundler");
   const { ensureBrowser, renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");
   try {
     await ensureBrowser();
   } catch (e) {
     throw new ToolUnavailableError(`Remotion browser unavailable: ${(e as Error).message} (run npm run setup-render)`);
   }
+  let made: Awaited<ReturnType<typeof tempBundle>> | undefined;
   try {
     o.log("render: bundling…");
-    const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: o.publicDir });
+    made = await tempBundle({ entryPoint: "remotion/index.ts", publicDir: o.publicDir });
+    const { serveUrl } = made;
     const inputProps = plan as unknown as Record<string, unknown>;
     const chromiumOptions = { gl: "angle" as const };
     if (!o.thumbnailOnly) {
@@ -43,5 +45,7 @@ export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void
     await renderStill({ composition: thumb, serveUrl, output: o.outPng, inputProps, chromiumOptions });
   } catch (e) {
     throw new RenderFailedError(`Remotion render failed: ${(e as Error).message}`);
+  } finally {
+    made?.remove();
   }
 }

@@ -2,6 +2,9 @@ import { test, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadChannel } from "../../src/config/channel.js";
+import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
+import { worldErrors } from "../../src/script/worldChecks.js";
+import { WorldSchema } from "../../src/script/worldSchema.js";
 
 const read = (p: string) => readFileSync(p, "utf8");
 function frontmatter(md: string): Record<string, string> {
@@ -10,7 +13,7 @@ function frontmatter(md: string): Record<string, string> {
   return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
 }
 
-const agents = ["researcher", "scriptwriter", "script-auditor", "art-director", "scene-director", "visual-auditor", "scene-reviewer", "publisher"];
+const agents = ["researcher", "scriptwriter", "script-auditor", "art-director", "scene-director", "world-director", "visual-auditor", "scene-reviewer", "publisher"];
 const SKILL = ".agents/skills/make-video/SKILL.md";
 const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
@@ -19,6 +22,7 @@ const expectedTools: Record<string, string[]> = {
   "script-auditor": ["Read", "Write"],
   "art-director": ["Read", "Write", "Edit"],
   "scene-director": ["Read", "Write", "Edit", "Bash"],
+  "world-director": ["Read", "Write", "Edit", "Bash"],
   "visual-auditor": ["WebSearch", "WebFetch", "Read", "Write"],
   "scene-reviewer": ["Read", "Write"],
   publisher: ["Read", "Write", "Edit"],
@@ -31,13 +35,13 @@ test.each(agents)("%s has name, description, tools frontmatter", a => {
   expect(fm.tools.split(/,\s*/).sort()).toEqual([...expectedTools[a]].sort());
 });
 
-test("only the scriptwriter and scene-director may run shell commands", () => {
-  for (const a of agents.filter(a => a !== "scriptwriter" && a !== "scene-director"))
+test("only the scriptwriter and the two directors may run shell commands", () => {
+  for (const a of agents.filter(a => !["scriptwriter", "scene-director", "world-director"].includes(a)))
     expect(frontmatter(read(`.claude/agents/${a}.md`)).tools).not.toMatch(/Bash/);
 });
 
 test("roles that change script.json patch it instead of rewriting it", () => {
-  for (const a of ["scene-director", "art-director", "publisher"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/never write (the whole|either) file again/i);
+  for (const a of ["scene-director", "world-director", "art-director", "publisher"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/never write (the whole|either) file again/i);
   const sd = read(".claude/agents/scene-director.md");
   for (const s of ["npm run -s format-script", "npm run -s validate"]) expect(sd).toContain(s);
 });
@@ -368,6 +372,17 @@ test("make-video angle selection lets the owner keep the original topic", () => 
   expect(t).toContain("--structure story|explainer|top-n|versus|mystery|then-vs-now");
 });
 
+test("make-video shows 5-7 angles with short titles and honest scores", () => {
+  const skill = read(SKILL);
+  expect(skill).toContain("**5–7 candidates**");
+  expect(skill).toContain("Short title");
+  expect(skill).toContain("Show more angles");
+  const researcher = read(".claude/agents/researcher.md");
+  expect(researcher).toContain("never fewer than 5");
+  expect(researcher).toContain("Short: <3–8 everyday words>");
+  expect(researcher).toContain("Score honestly");
+});
+
 test("scriptwriter and script-auditor enforce plain-language anti-jargon rules", () => {
   const sw = read(".claude/agents/scriptwriter.md");
   expect(sw).toMatch(/Anti-Jargon Rule/i);
@@ -378,6 +393,17 @@ test("scriptwriter and script-auditor enforce plain-language anti-jargon rules",
   expect(sa).toMatch(/Low-Jargon/i);
   expect(sa).toContain("## Easy-to-Understand Gate");
   expect(sa).toContain("## Retell test");
+});
+
+test("scriptwriter and script-auditor ban awkward phrasing and require direct, simple everyday words", () => {
+  const sw = read(".claude/agents/scriptwriter.md");
+  expect(sw).toMatch(/Get straight to the point/i);
+  expect(sw).toMatch(/Zero awkward phrases or unnatural wording/i);
+  expect(sw).toMatch(/Simple words everyone already knows/i);
+  expect(sw).toMatch(/Read-aloud naturalness test/i);
+  const sa = read(".claude/agents/script-auditor.md");
+  expect(sa).toMatch(/Awkward phrasing or roundabout explanation/i);
+  expect(sa).toMatch(/Every suggested replacement must itself use simple, natural everyday speech/i);
 });
 
 test("scriptwriter and script-auditor enforce strict chronology and ban skip-bridging", () => {
@@ -404,4 +430,61 @@ test("make-video runs the audio-engineer before validating", () => {
   expect(t.indexOf("6c. Audio check")).toBeGreaterThan(-1);
   expect(t.indexOf("6c. Audio check")).toBeLessThan(t.indexOf("## 7. Validate"));
   expect(read(".claude/commands/make-video.md")).toContain("`audio-engineer`");
+});
+
+test("the world-director's example is a world the schema and the checks accept", () => {
+  const t = read(".claude/agents/world-director.md");
+  const example = JSON.parse(t.match(/```json\n([\s\S]*?)\n```/)![1]!.replace(/<Checks \w+>/g, "3"));
+  const world = WorldSchema.parse(example.world);
+  const scenes = [["s1", "Kapag naglatag ka ng troso sa ilog, may tulay ka na."], ["s2", "Pero dumaan ang mabigat na kariton. Lumundo ang troso, at nabali."]].map(([id, narration]) => ({ id, narration, role: "body" }));
+  expect(worldErrors({ ...example, world, scenes, format: "short-9x16" } as never, DEFAULT_STYLE_BIBLE)).toEqual([]);
+});
+test("a one-take goes to the world-director only when its place changes", () => {
+  expect(read(SKILL)).toMatch(/step 4w \(world-director\)/);
+  expect(read(".claude/agents/scene-director.md")).toMatch(/`Shot: world`.*: stop and report/);
+  for (const a of ["scriptwriter", "art-director", "scene-director", "scene-reviewer", "script-auditor"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/one shot through (several places|ordinary)/i);
+  expect(read(".claude/agents/scriptwriter.md")).toContain("npm run -s world-places");
+});
+
+test("every story gets the three camera options, and the screen shape stays", () => {
+  const t = read(SKILL);
+  for (const o of ["`One-take`", "`One-take with a few cuts`", "`Separate scenes`", "`Shot: world`", "`Shot: places`"]) expect(t).toContain(o);
+  expect(t).not.toMatch(/in vertical|becomes 9:16|No ready place fits/);
+});
+
+test("make-video knows the Characters question, where it belongs, and that it is asked", () => {
+  const t = read(SKILL), at = (s: string) => { const i = t.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
+  expect(at("**Camera** (header `Camera`")).toBeLessThan(at("**Characters** (header `Characters`"));
+  // The camera comes first after the channel, then the people, then everything else.
+  const order = ["Which channel is this video for?", "How should the camera move?", "Is this video about real events", "Which voice should narrate", "What should the people look like?", "How should the story be laid out?", "How long should the video be?", "How should the narrator tell it?"].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(at("`(Recommended) 3D characters` —")).toBeLessThan(at("`2D characters` —"));
+  expect(at("`2D characters` —")).toBeLessThan(at("`2D with cutout photo heads` —"));
+  at("[--characters 2d|3d] [--photo-heads]"); at("cutouts are `--characters 2d --photo-heads`");
+  expect(t).not.toMatch(/header `Photo heads`|Real photo heads|Should the characters be 2D or 3D/);
+  for (const f of [".claude/commands/make-video.md", ".agents/workflows/make-video.md"]) {
+    const c = read(f), q = ["Which channel", "How should the camera move?", "What should the people look like?"].map(s => c.indexOf(s));
+    expect(q[0], f).toBeGreaterThan(-1);
+    expect(q, f).toEqual([...q].sort((a, b) => a - b));
+  }
+  expect(read(".claude/commands/make-video.md")).toContain("[--characters 2d|3d|cutout]");
+  // The question recommends 3D, so 3D is every channel's default.
+  for (const c of readdirSync("channels", { withFileTypes: true }).filter(d => d.isDirectory())) expect(/^  characters: (\w+)/m.exec(read(`channels/${c.name}/style_bible.yaml`))?.[1] === "3d", c.name).toBe(true);
+  expect(t).not.toContain("SWITCHED OFF");
+});
+
+test("make-video asks about the people for one-takes too, and keeps the pick when the camera changes", () => {
+  const t = read(SKILL);
+  expect(t).toContain("before you ask **Characters**");
+  expect(t).toContain("This video will use separate scenes instead of a one-take.");
+  expect(t).toMatch(/If the owner picks one, the camera is `scenes`.*next ask what the one-take had skipped \(\*\*Target duration\*\*/);
+  expect(t).toContain("works only with 3D people. Which do you prefer?");
+  expect(t).toMatch(/tell the owner in one line and skip \*\*Target duration\*\*/);
+  expect(t.match(/`Characters:` and `PhotoHeads:` stay as the owner chose them/g)).toHaveLength(2);
+  for (const a of ["scene-director", "scene-reviewer"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/2D people.*facingMode/);
+});
+
+test("the roles know 3D people", () => {
+  for (const [a, words] of Object.entries({ researcher: ["### People", "never from where the person comes from"], "art-director": ["likeness table", "uniform", "newLook", "gender"], "scene-director": ["\"gender\"", "newLook", "uniform", "warn characters:"], "visual-auditor": ["Every slot of every person"], "scene-reviewer": ["Likeness", "Poke-through", "Plain or alike"] }))
+    for (const w of words) expect(read(`.claude/agents/${a}.md`), a).toContain(w);
 });

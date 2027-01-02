@@ -1,0 +1,156 @@
+{
+ "version": 1,
+ "slug": "civil-gravity-dam",
+ "topic": "civil-gravity-dam",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Water pushes harder the deeper it gets.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "civil-gravity-dam",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Water pushes harder the deeper it gets.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "dam",
+     "azimuth": 14,
+     "pressure": {
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "dam",
+       "text": "Dam",
+       "atPct": 0.02
+      },
+      {
+       "part": "reservoir",
+       "text": "Water",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "A gravity dam holds that push with its own weight.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "dam",
+     "azimuth": 14,
+     "pressure": {
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "dam",
+       "text": "Concrete weight",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "In floods the gate lifts and water pours over.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "dam",
+     "azimuth": 26,
+     "water": {
+      "atPct": 0.15,
+      "gates": true,
+      "turbines": true,
+      "hoursPerSecond": 0.4
+     },
+     "labels": [
+      {
+       "part": "gate",
+       "text": "Gate",
+       "atPct": 0.02
+      },
+      {
+       "part": "powerhouse",
+       "text": "Turbines",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

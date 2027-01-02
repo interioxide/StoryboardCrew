@@ -1,102 +1,100 @@
+/** timeline: an axis line draws on through 2–5 dated events; each marker pops as the line reaches it (or on its word). */
 import React from "react";
-import type { Region } from "../../src/render/types.js";
-import { abs, Content, FitText, frameOf, hasVisual, INK, Pop, type TemplateProps } from "./common";
+import { springIn } from "../infographics/motion";
+import { InfographicFrame, depthShadow, rgba } from "../infographics/stage";
+import { fitFont, seriesColor } from "../infographics/ui";
+import { FONT } from "../theme";
+import { type TemplateProps } from "./common";
+import { timelineReach } from "../infographics/templateMath";
 
-type Event = { date?: unknown; label?: unknown };
 
-/** 16:9: events on one horizontal line across the box, labels alternating above (even) and below (odd) the line. */
-const WideTimeline: React.FC<TemplateProps & { events: Event[]; box: Region; slots: Region[]; visual: boolean; s: number }> = ({
-  scene, plan, events, box, slots, visual, s,
-}) => {
-  const line = (visual ? 10 : 14) * s, dot = (visual ? 34 : 52) * s, gap = (visual ? 10 : 24) * s;
-  const mid = box.height / 2;
-  const half = mid - dot / 2 - gap;
+export const Timeline: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const events = (Array.isArray(scene.templateProps.events) ? scene.templateProps.events : []) as { date: string; label: string }[];
   return (
-    <div style={abs(box)}>
-      <div style={{ position: "absolute", top: mid - line / 2, left: 0, right: 0, height: line, borderRadius: line / 2, backgroundColor: INK }} />
-      {events.map((e, i) => {
-        const r = slots[i]!;
-        const above = i % 2 === 0;
-        const date = (
-          <FitText text={String(e.date ?? "")} width={r.width - 16} max={(visual ? 64 : 84) * s} min={(visual ? 26 : 34) * s} lines={1} color={plan.style.textColor}
-            style={{ WebkitTextStroke: `${(visual ? 8 : 10) * s}px ${plan.style.textOutline}`, paintOrder: "stroke fill" }} />
-        );
-        const label = visual ? (
-          <div style={{ boxSizing: "border-box", maxWidth: r.width - 10, backgroundColor: "rgba(255,255,255,0.92)", padding: `${5 * s}px ${10 * s}px`, borderRadius: 14 * s, border: `${4 * s}px solid ${INK}` }}>
-            <FitText text={String(e.label ?? "")} width={r.width - 38} max={40 * s} min={18 * s} lines={2} weight={800} />
-          </div>
-        ) : (
-          <FitText text={String(e.label ?? "")} width={r.width - 16} max={52 * s} min={28 * s} lines={2} weight={800} />
-        );
+    <InfographicFrame scene={scene} plan={plan} bare>
+      {ctx => {
+        const { ig, s, frame, fps, w, h, wide } = ctx;
+        const n = Math.max(1, events.length);
+        const ef = events.map((_, i) => ctx.at(`event:${i}`));
+        const reach = timelineReach(frame, ctx.timing.reveal, ef, ig.enter_frames + 6);
+        const lineW = 8 * s;
+        const vStep = Math.min(200 * s, (h - 24 * s) / n);
+        const vSpan = vStep * n;
+        const vY0 = (h - vSpan) / 2 + 12 * s;
+        const axis = wide ? { x0: 30 * s, x1: w - 30 * s, y: h / 2 } : { x: 66 * s, y0: vY0, y1: vY0 + vSpan - 24 * s };
         return (
-          <Pop key={i} at={scene.revealFrames[i] ?? scene.revealFrames[0]!}
-            style={{ position: "absolute", left: r.left - box.left, top: 0, width: r.width, height: box.height }}>
-            <div style={{ position: "absolute", top: mid - dot / 2, left: (r.width - dot) / 2, width: dot, height: dot, borderRadius: "50%", backgroundColor: "#fff", border: `${(visual ? 7 : 10) * s}px solid ${INK}`, boxSizing: "border-box" }} />
-            <div style={{ position: "absolute", left: 0, width: r.width, height: half, top: above ? 0 : mid + dot / 2 + gap, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: above ? "flex-end" : "flex-start", gap: 8 * s }}>
-              {date}
-              {label}
-            </div>
-          </Pop>
+          <>
+            {wide ? (
+              <>
+                <div style={{ position: "absolute", left: axis.x0, top: (axis.y as number) - lineW / 2, height: lineW, width: (axis.x1 as number) - (axis.x0 as number), borderRadius: lineW, background: "rgba(255,255,255,0.22)" }} />
+                <div style={{ position: "absolute", left: axis.x0, top: (axis.y as number) - lineW / 2, height: lineW, width: ((axis.x1 as number) - (axis.x0 as number)) * reach, borderRadius: lineW, background: ig.card.fill, boxShadow: "0 0 18px rgba(255,255,255,0.4)" }} />
+              </>
+            ) : (
+              <>
+                <div style={{ position: "absolute", left: (axis.x as number) - lineW / 2, top: axis.y0, width: lineW, height: (axis.y1 as number) - (axis.y0 as number), borderRadius: lineW, background: "rgba(255,255,255,0.22)" }} />
+                <div style={{ position: "absolute", left: (axis.x as number) - lineW / 2, top: axis.y0, width: lineW, height: ((axis.y1 as number) - (axis.y0 as number)) * reach, borderRadius: lineW, background: ig.card.fill, boxShadow: "0 0 18px rgba(255,255,255,0.4)" }} />
+              </>
+            )}
+            {events.map((ev, i) => {
+              const sp = springIn(frame, ef[i]!, fps, ig.spring.pop);
+              const cp = springIn(frame, ef[i]! + 3, fps, ig.spring.enter);
+              const color = seriesColor(ig, i);
+              const pos = (i + 0.5) / n;
+              const dot = 36 * s;
+              if (wide) {
+                const x = (axis.x0 as number) + ((axis.x1 as number) - (axis.x0 as number)) * pos;
+                const up = i % 2 === 0;
+                const cardW = Math.min(((axis.x1 as number) - (axis.x0 as number)) / n - 16 * s, 340 * s);
+                const cardH = Math.min(h / 2 - 56 * s, 180 * s);
+                return (
+                  <React.Fragment key={i}>
+                    <div style={{ position: "absolute", left: x - dot / 2, top: (axis.y as number) - dot / 2, width: dot, height: dot, borderRadius: "50%", background: color, border: `${5 * s}px solid ${ig.card.fill}`, boxSizing: "border-box", boxShadow: `0 0 0 ${6 * s}px ${rgba(color, 0.25)}`, transform: `scale(${sp.toFixed(4)})` }} />
+                    <EventCard ev={ev} color={color} ctx={{ ig, s, overVisual: ctx.overVisual }} p={cp} style={{ left: x - cardW / 2, top: up ? (axis.y as number) - 34 * s - cardH : (axis.y as number) + 34 * s, width: cardW, height: cardH, justifyContent: up ? "flex-end" : "flex-start" }} dir={up ? 1 : -1} />
+                  </React.Fragment>
+                );
+              }
+              const y = (axis.y0 as number) + ((axis.y1 as number) - (axis.y0 as number)) * pos;
+              const cardH = Math.min(vStep - 20 * s, 156 * s);
+              const cardX = (axis.x as number) + 46 * s;
+              return (
+                <React.Fragment key={i}>
+                  <div style={{ position: "absolute", left: (axis.x as number) - dot / 2, top: y - dot / 2, width: dot, height: dot, borderRadius: "50%", background: color, border: `${5 * s}px solid ${ig.card.fill}`, boxSizing: "border-box", boxShadow: `0 0 0 ${6 * s}px ${rgba(color, 0.25)}`, transform: `scale(${sp.toFixed(4)})` }} />
+                  <EventCard ev={ev} color={color} ctx={{ ig, s, overVisual: ctx.overVisual }} p={cp} style={{ left: cardX, top: y - cardH / 2, width: w - cardX, height: cardH, justifyContent: "center" }} dir={0} />
+                </React.Fragment>
+              );
+            })}
+          </>
         );
-      })}
-    </div>
+      }}
+    </InfographicFrame>
   );
 };
 
-export const Timeline: React.FC<TemplateProps> = ({ scene, plan }) => {
-  const events = (Array.isArray(scene.templateProps.events) ? scene.templateProps.events : []) as Event[];
-  const { boxes: b, wide, s } = frameOf(scene, plan, Math.max(1, events.length));
-  const slot = b.track!.width / Math.max(1, events.length);
-
-  if (wide) {
-    const visual = hasVisual(scene);
-    const slots = events.map((_, i) => b[`${visual ? "bandEvent" : "event"}${i}`]!);
-    return <WideTimeline scene={scene} plan={plan} events={events} box={visual ? b.band! : b.track!} slots={slots} visual={visual} s={s} />;
-  }
-
-  if (hasVisual(scene)) {
-    const band = b.band!;
-    return (
-      <div style={{ position: "absolute", top: band.top, left: band.left, width: band.width, height: band.height }}>
-        <div style={{ position: "absolute", top: 108, left: 0, right: 0, height: 10, borderRadius: 5, backgroundColor: INK }} />
-        {events.map((e, i) => {
-          const itemSlot = band.width / Math.max(1, events.length);
-          return (
-            <Pop key={i} at={scene.revealFrames[i] ?? scene.revealFrames[0]!}
-              style={{ position: "absolute", left: i * itemSlot, width: itemSlot, top: 0, height: band.height, display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <div style={{ height: 82, display: "flex", alignItems: "flex-end" }}>
-                <FitText text={String(e.date ?? "")} width={itemSlot - 16} max={52} min={26} lines={1} color={plan.style.textColor}
-                  style={{ WebkitTextStroke: `8px ${plan.style.textOutline}`, paintOrder: "stroke fill" }} />
-              </div>
-              <div style={{ marginTop: 9, width: 34, height: 34, borderRadius: "50%", backgroundColor: "#fff", border: `7px solid ${INK}`, boxSizing: "border-box" }} />
-              <div style={{ marginTop: 10, boxSizing: "border-box", maxWidth: itemSlot - 10, backgroundColor: "rgba(255,255,255,0.92)", padding: "5px 10px", borderRadius: 14, border: `4px solid ${INK}` }}>
-                <FitText text={String(e.label ?? "")} width={itemSlot - 38} max={28} min={18} lines={2} weight={800} />
-              </div>
-            </Pop>
-          );
-        })}
-      </div>
-    );
-  }
-
+const EventCard: React.FC<{
+  ev: { date: string; label: string };
+  color: string;
+  ctx: { ig: import("../../src/config/styleBibleTypes.js").InfographicsStyle; s: number; overVisual?: boolean };
+  p: number;
+  style: React.CSSProperties;
+  dir: number;
+}> = ({ ev, color, ctx: { ig, s, overVisual }, p, style, dir }) => {
+  if (p <= 0) return null;
+  const width = Number(style.width);
   return (
-    <Content region={b.content}>
-      <div style={{ position: "relative", width: b.track!.width, height: b.track!.height }}>
-        <div style={{ position: "absolute", top: 250, left: 0, right: 0, height: 14, borderRadius: 7, backgroundColor: INK }} />
-        {events.map((e, i) => (
-          <Pop key={i} at={scene.revealFrames[i] ?? scene.revealFrames[0]!}
-            style={{ position: "absolute", left: i * slot, width: slot, top: 0, height: b.track!.height, display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <div style={{ height: 200, display: "flex", alignItems: "flex-end" }}>
-              <FitText text={String(e.date ?? "")} width={slot - 16} max={84} min={34} lines={1} color={plan.style.textColor}
-                style={{ WebkitTextStroke: `10px ${plan.style.textOutline}`, paintOrder: "stroke fill" }} />
-            </div>
-            <div style={{ marginTop: 26, width: 52, height: 52, borderRadius: "50%", backgroundColor: "#fff", border: `10px solid ${INK}` }} />
-            <div style={{ marginTop: 24 }}>
-              <FitText text={String(e.label ?? "")} width={slot - 16} max={52} min={28} lines={3} weight={800} />
-            </div>
-          </Pop>
-        ))}
+    <div style={{ position: "absolute", display: "flex", flexDirection: "column", ...style }}>
+      <div
+        style={{
+          background: overVisual ? rgba(ig.card.fill, 0.94) : ig.card.fill,
+          backdropFilter: overVisual ? "blur(10px)" : undefined, WebkitBackdropFilter: overVisual ? "blur(10px)" : undefined,
+          borderRadius: 20 * s, padding: `${12 * s}px ${20 * s}px`, boxShadow: depthShadow(ig.depth * 0.7),
+          border: `${Math.max(1.5, Math.round(2 * s))}px solid ${rgba(ig.card.ink, 0.08)}`,
+          transform: dir === 0 ? `translateX(${((1 - p) * 44 * s).toFixed(2)}px)` : `translateY(${((1 - p) * 36 * s * dir).toFixed(2)}px)`,
+          opacity: Math.min(1, p * 2.2), borderLeft: dir === 0 ? `${8 * s}px solid ${color}` : undefined, borderTop: dir !== 0 ? `${8 * s}px solid ${color}` : undefined,
+        }}
+      >
+        <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: fitFont(ev.date, width - 48 * s, 48 * s, 26 * s), color, lineHeight: 1.05 }}>{ev.date}</div>
+        <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: Math.min(38 * s, fitFont(ev.label, (width - 48 * s) * 2, 38 * s, 22 * s)), color: ig.card.ink, lineHeight: 1.15, marginTop: 4 * s }}>{ev.label}</div>
       </div>
-    </Content>
+    </div>
   );
 };

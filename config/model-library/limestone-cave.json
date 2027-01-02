@@ -1,0 +1,249 @@
+{
+  "summary": "Limestone with a cave in it, the water table, and ground that can fall in as a sinkhole.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "layer0",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t0",
+          "depth": "width"
+        },
+        "values": {
+          "bottom": "b0",
+          "from": "left",
+          "to": "right",
+          "faultAt": "zero",
+          "dip": "upright",
+          "foldHeight": "zero",
+          "foldLength": "span",
+          "trench": "zero",
+          "dive": "none",
+          "floor": "zero"
+        },
+        "options": {
+          "rock": "shale",
+          "side": "whole"
+        },
+        "fixed": true
+      },
+      {
+        "id": "layer1",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t1",
+          "depth": "width"
+        },
+        "values": {
+          "bottom": "b1",
+          "from": "left",
+          "to": "right",
+          "faultAt": "zero",
+          "dip": "upright",
+          "foldHeight": "zero",
+          "foldLength": "span",
+          "trench": "zero",
+          "dive": "none",
+          "floor": "zero"
+        },
+        "options": {
+          "rock": "limestone",
+          "side": "whole"
+        }
+      },
+      {
+        "id": "layer2",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t2",
+          "depth": "width"
+        },
+        "values": {
+          "bottom": "b2",
+          "from": "left",
+          "to": "right",
+          "faultAt": "zero",
+          "dip": "upright",
+          "foldHeight": "zero",
+          "foldLength": "span",
+          "trench": "zero",
+          "dive": "none",
+          "floor": "zero"
+        },
+        "options": {
+          "rock": "soil",
+          "side": "whole"
+        }
+      },
+      {
+        "id": "cave",
+        "kind": "cave",
+        "size": {
+          "width": "caveWidth",
+          "height": "caveHeight"
+        },
+        "values": {
+          "x": "caveX",
+          "y": "caveY",
+          "front": "front"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "layer0.middle",
+        "to": "layer1.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "layer0.middle",
+        "to": "layer2.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "layer0.middle",
+        "to": "cave.middle"
+      }
+    ],
+    "karst": {
+      "cave": "cave",
+      "layers": [
+        "layer0",
+        "layer1",
+        "layer2"
+      ],
+      "table": [
+        "tableLeft",
+        "tableRight"
+      ]
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Limestone Cave",
+    "values": {
+      "left": {
+        "value": -100,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Left end"
+      },
+      "right": {
+        "value": 100,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Right end"
+      },
+      "width": {
+        "value": 60,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Block width"
+      },
+      "zero": {
+        "value": 0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Unused"
+      },
+      "upright": {
+        "value": 90,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Upright"
+      },
+      "span": {
+        "value": 200,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Span"
+      },
+      "b0": {
+        "value": -40,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Shale base"
+      },
+      "t0": {
+        "value": 18,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Shale"
+      },
+      "b1": {
+        "value": -22,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Limestone base"
+      },
+      "t1": {
+        "value": 34,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Limestone"
+      },
+      "b2": {
+        "value": 12,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Soil base"
+      },
+      "t2": {
+        "value": 6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Soil"
+      },
+      "caveWidth": {
+        "value": 44,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cave width"
+      },
+      "caveHeight": {
+        "value": 16,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cave height"
+      },
+      "caveX": {
+        "value": 10,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cave place"
+      },
+      "caveY": {
+        "value": -6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cave depth"
+      },
+      "front": {
+        "value": 30.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cut face"
+      },
+      "tableLeft": {
+        "value": 4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Water table high"
+      },
+      "tableRight": {
+        "value": -14,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Water table low"
+      },
+      "none": {
+        "value": 0,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "No slab"
+      }
+    }
+  }
+}

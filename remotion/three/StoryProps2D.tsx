@@ -22,6 +22,45 @@ const Phone: React.FC<{ live?: boolean }> = ({ live }) => (
   </group>
 );
 
+/**
+ * A swaddled newborn lying along the arm, head toward +x: a wrapped cloth bundle with folds, a hood framing a round
+ * face with closed sleeping eyes, a button nose, soft cheeks, a tuft of hair and one tiny hand peeking out.
+ * Proportions follow a real newborn (head about a quarter of its length); it breathes gently.
+ */
+export const SwaddledInfant2D: React.FC<{ t: number; skin?: string }> = ({ t, skin = "#F1CBA8" }) => {
+  const breathe = 1 + Math.sin(t * 2.6) * 0.02;
+  const cloth = "#F3E8D6";
+  const fold = "#E0CFB4";
+  const ink = "#3A2A22";
+  return (
+    <group>
+      <group scale={[1, breathe, 1]}>
+        <Flat2DPart w={0.46} h={0.22} r={0.11} color={cloth} position={[-0.05, -0.005, 0]} rotationZ={0.06} />
+        <Flat2DPart w={0.3} h={0.055} r={0.027} color={fold} outline={false} castShadow={false} position={[-0.03, 0.015, 0.004]} rotationZ={-0.55} />
+        <Flat2DPart w={0.22} h={0.045} r={0.022} color={fold} outline={false} castShadow={false} position={[-0.16, -0.035, 0.004]} rotationZ={0.4} />
+        <Flat2DPart w={0.1} h={0.035} r={0.017} color={fold} outline={false} castShadow={false} position={[-0.24, 0.03, 0.004]} rotationZ={-0.3} />
+      </group>
+      {/* Hood framing the face */}
+      <Flat2DPart w={0.26} h={0.25} r={0.125} color={cloth} position={[0.165, 0.04, 0.003]} />
+      {/* Face */}
+      <Flat2DPart w={0.18} h={0.175} r={0.087} color={skin} position={[0.175, 0.035, 0.008]} />
+      <Flat2DPart w={0.07} h={0.026} r={0.013} color="#3B2A22" outline={false} castShadow={false} position={[0.18, 0.112, 0.012]} rotationZ={-0.18} />
+      {/* Closed sleeping eyes, nose, mouth, cheeks */}
+      <Flat2DPart w={0.036} h={0.009} r={0.0045} color={ink} outline={false} castShadow={false} position={[0.148, 0.045, 0.013]} rotationZ={0.18} />
+      <Flat2DPart w={0.036} h={0.009} r={0.0045} color={ink} outline={false} castShadow={false} position={[0.208, 0.045, 0.013]} rotationZ={-0.18} />
+      <Flat2DPart w={0.016} h={0.013} r={0.0065} color="#D79C7E" outline={false} castShadow={false} position={[0.18, 0.022, 0.013]} />
+      <Flat2DPart w={0.024} h={0.008} r={0.004} color="#B4645A" outline={false} castShadow={false} position={[0.18, 0.0, 0.013]} />
+      <Flat2DPart w={0.034} h={0.024} r={0.012} color="#EFA493" outline={false} castShadow={false} position={[0.135, 0.017, 0.012]} />
+      <Flat2DPart w={0.034} h={0.024} r={0.012} color="#EFA493" outline={false} castShadow={false} position={[0.225, 0.017, 0.012]} />
+      {/* A tiny hand peeking out of the wrap */}
+      <Flat2DPart w={0.052} h={0.046} r={0.023} color={skin} position={[0.065, 0.05, 0.011]} />
+    </group>
+  );
+};
+
+/** A newborn is roughly 30% of an adult's height; the drawing is 0.5 long, so it scales up to about 0.68 rig units. */
+const INFANT_SCALE = 1.35;
+
 const Seedlings: React.FC = () => (
   <group position={[0, 0.02, 0]}>
     {[-0.35, 0, 0.35].map(r => (
@@ -36,7 +75,7 @@ const Seedlings: React.FC = () => (
  * Props that belong to a story action, drawn in upper-body space. `acting` is the hand on the side the character
  * acts toward, `other` the opposite one; `dir` mirrors one-sided props.
  */
-const PropsFor: React.FC<{ action: ActorAction; amount: number; t: number; dir: -1 | 1; acting: Point; other: Point; uprightRot: number; held: boolean }> = ({ action, amount, t, dir, acting, other, uprightRot, held }) => {
+const PropsFor: React.FC<{ action: ActorAction; amount: number; t: number; dir: -1 | 1; acting: Point; other: Point; uprightRot: number; held: boolean; babyHand?: Point }> = ({ action, amount, t, dir, acting, other, uprightRot, held, babyHand }) => {
   if (amount <= 0.01) return null;
   const at = (p: Point, children: React.ReactNode, z = 0.13) => (
     <group position={[p[0], p[1], z]} scale={[dir * amount, amount, 1]} rotation={[0, 0, uprightRot]}>{children}</group>
@@ -48,6 +87,35 @@ const PropsFor: React.FC<{ action: ActorAction; amount: number; t: number; dir: 
         {at([x, y], <Flat2DPart w={Math.max(0.08, Math.round(Math.abs(acting[0] - other[0]) * 50) / 50)} h={0.03} r={0.012} color="#94A3B8" />)}
         {[acting, other].map((p, i) => <React.Fragment key={i}>{at([p[0], p[1] + 0.07], <Flat2DPart w={0.17} h={0.07} r={0.03} color="#CBD5E1" />)}</React.Fragment>)}
       </group>
+    );
+  }
+  // The one-arm guard cradle keeps the baby even though the other hand holds a weapon.
+  if (action === "cradle_baby_guard") {
+    const arm = babyHand ?? acting;
+    return (
+      <group position={[arm[0] + dir * 0.12, arm[1] + 0.1, 0.1]} scale={[dir * amount * INFANT_SCALE, amount * INFANT_SCALE, 1]} rotation={[0, 0, dir * 0.1]}>
+        <SwaddledInfant2D t={t} />
+      </group>
+    );
+  }
+  if (action === "eat_fruit") {
+    const u = t % 2.6;
+    const bitten = u > 0.95;
+    return (
+      <>
+        {at([acting[0], acting[1] + 0.02], (
+          <group>
+            {/* Lush round peach / forbidden fruit cradled directly in the acting hand */}
+            <Flat2DPart w={0.3} h={0.28} r={0.14} color="#FF9E8A" />
+            <Flat2DPart w={0.15} h={0.15} r={0.075} color="#FFE4A8" outline={false} position={[-0.04, 0.03, 0.008]} />
+            <Flat2DPart w={0.12} h={0.06} r={0.03} color="#4CAF50" position={[0.05, 0.145, 0.01]} rotationZ={0.38} />
+            {bitten && (
+              <Flat2DPart w={0.12} h={0.12} r={0.06} color="#FFF4D6" outline={false} position={[0.085, 0.02, 0.012]} />
+            )}
+          </group>
+        ), 0.13)}
+        <FoodResidue2D origin={acting} dir={dir} t={t} crumbColor="#FFE4A8" juiceColor="#FF7B5C" />
+      </>
     );
   }
   if (held) return null;
@@ -87,11 +155,8 @@ const PropsFor: React.FC<{ action: ActorAction; amount: number; t: number; dir: 
     case "cradle_baby": {
       const c = mid(acting, other);
       return (
-        <group position={[c[0], c[1] + 0.08, 0.1]} scale={[dir * amount, amount, 1]}>
-          <Flat2DPart w={0.5} h={0.26} r={0.12} color="#F3D9A4" rotationZ={0.16} />
-          <Flat2DPart w={0.2} h={0.2} r={0.1} color="#C98B62" position={[0.16, 0.06, 0.006]} />
-          <Flat2DPart w={0.04} h={0.012} r={0.005} color="#1D1D1F" outline={false} castShadow={false} position={[0.12, 0.07, 0.012]} />
-          <Flat2DPart w={0.04} h={0.012} r={0.005} color="#1D1D1F" outline={false} castShadow={false} position={[0.2, 0.08, 0.012]} />
+        <group position={[c[0], c[1] + 0.08, 0.1]} scale={[dir * amount * INFANT_SCALE, amount * INFANT_SCALE, 1]} rotation={[0, 0, 0.12]}>
+          <SwaddledInfant2D t={t} />
         </group>
       );
     }
@@ -117,6 +182,7 @@ const PropsFor: React.FC<{ action: ActorAction; amount: number; t: number; dir: 
             const bite = storyPropAmount((u - 0.35) / 0.2) * (1 - storyPropAmount((u - 1.1) / 0.2));
             return bite > 0.01 ? at([acting[0], acting[1] + 0.05], <group scale={[bite, bite, 1]}><Flat2DPart w={0.1} h={0.09} r={0.04} color="#FFFDF5" /></group>, 0.14) : null;
           })()}
+          <FoodResidue2D origin={acting} dir={dir} t={t} crumbColor="#FFFDF5" juiceColor="#D9A438" />
         </>
       );
     case "plant_rice":
@@ -171,10 +237,40 @@ function phases(s: Blend): { action: ActorAction; amount: number; t: number }[] 
 }
 
 /** Hand-held props of a story action (upper-body space). */
-export const StoryHandProps2D: React.FC<{ state: Blend; dir: -1 | 1; left: Point; right: Point; torsoTilt: number; held: boolean }> = ({ state, dir, left, right, torsoTilt, held }) => (
+/** Deterministic animated food residue (crumbs & juice flecks) bursting and falling with gravity on every bite. */
+const FoodResidue2D: React.FC<{ origin: [number, number]; dir: -1 | 1; t: number; crumbColor: string; juiceColor: string }> = ({ origin, dir, t, crumbColor, juiceColor }) => {
+  const u = t % 2.6;
+  const dt = u - 0.88;
+  if (dt <= 0 || dt > 0.95) return null;
+  const fade = Math.max(0, 1 - dt / 0.95);
+  const specks = [
+    { vx: 0.24, vy: 0.22, r: 0.036, col: crumbColor },
+    { vx: -0.18, vy: 0.26, r: 0.03, col: juiceColor },
+    { vx: 0.34, vy: 0.12, r: 0.028, col: juiceColor },
+    { vx: -0.08, vy: 0.3, r: 0.032, col: crumbColor },
+    { vx: 0.14, vy: 0.16, r: 0.026, col: crumbColor },
+    { vx: -0.26, vy: 0.14, r: 0.024, col: juiceColor },
+  ];
+  return (
+    <group position={[origin[0] + dir * 0.05, origin[1] + 0.06, 0.18]}>
+      {specks.map((sp, i) => {
+        const px = sp.vx * dir * dt;
+        const py = sp.vy * dt - 0.5 * 1.15 * dt * dt;
+        const sc = Math.max(0.01, fade);
+        return (
+          <group key={i} position={[px, py, 0]} scale={[sc, sc, 1]}>
+            <Flat2DPart w={sp.r} h={sp.r} r={sp.r * 0.5} color={sp.col} outline={false} castShadow={false} />
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+export const StoryHandProps2D: React.FC<{ state: Blend; dir: -1 | 1; left: Point; right: Point; torsoTilt: number; held: boolean; weaponRight?: boolean }> = ({ state, dir, left, right, torsoTilt, held, weaponRight = false }) => (
   <>
     {phases(state).map(p => (
-      <PropsFor key={p.action} {...p} dir={dir} acting={dir === 1 ? right : left} other={dir === 1 ? left : right} uprightRot={-torsoTilt} held={held} />
+      <PropsFor key={p.action} {...p} dir={dir} acting={dir === 1 ? right : left} other={dir === 1 ? left : right} uprightRot={-torsoTilt} held={held} {...(weaponRight ? { babyHand: left } : {})} />
     ))}
   </>
 );

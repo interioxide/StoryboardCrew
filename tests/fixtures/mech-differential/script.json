@@ -1,0 +1,182 @@
+{
+ "version": 1,
+ "slug": "mech-differential",
+ "topic": "Differential",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Between the driving wheels sits the differential.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 15,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Between the driving wheels sits the differential.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Differential"
+   },
+   "onScreenText": [
+    "Differential"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "diff",
+     "labels": [
+      {
+       "part": "ring",
+       "text": "Ring gear",
+       "atPct": 0.1
+      },
+      {
+       "part": "pinion",
+       "text": "Pinion",
+       "atPct": 0.1
+      },
+      {
+       "part": "leftWheel",
+       "text": "Wheel",
+       "atPct": 0.1
+      }
+     ],
+     "azimuth": 35
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "On a straight road both wheels turn together, and the small gears stay still on their pin.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Straight"
+   },
+   "onScreenText": [
+    "Straight"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "diff",
+     "states": [
+      {
+       "state": "straight",
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "spider",
+       "text": "Small gear",
+       "atPct": 0.1
+      },
+      {
+       "part": "left",
+       "text": "Side gear",
+       "atPct": 0.1
+      }
+     ],
+     "azimuth": 48,
+     "seeThrough": {
+      "parts": [
+       "ring"
+      ],
+      "atPct": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "In a corner the inner wheel slows, and the outer wheel speeds up by the same amount.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Cornering"
+   },
+   "onScreenText": [
+    "Cornering"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "diff",
+     "states": [
+      {
+       "state": "straight",
+       "atPct": 0
+      },
+      {
+       "state": "leftTurn",
+       "atPct": 0.3
+      }
+     ],
+     "labels": [
+      {
+       "part": "leftWheel",
+       "text": "Inner wheel",
+       "atPct": 0.3
+      },
+      {
+       "part": "rightWheel",
+       "text": "Outer wheel",
+       "atPct": 0.3
+      }
+     ],
+     "azimuth": 48,
+     "seeThrough": {
+      "parts": [
+       "ring"
+      ],
+      "atPct": 0
+     }
+    }
+   }
+  }
+ ]
+}

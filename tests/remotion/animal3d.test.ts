@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ANIMAL_PRESETS, asymmetricWingCycle, avoidCharacterCollisions, evaluateAnimal3d, expandAnimalFlock } from "../../remotion/lib/animal3d.js";
+import { selectHorseClipName } from "../../remotion/lib/animal3d.js";
+import { ANIMAL_PRESETS, asymmetricWingCycle, avoidCharacterCollisions, equineGaitKinematics, evaluateAnimal3d, expandAnimalFlock, mountRiderTransform } from "../../remotion/lib/animal3d.js";
 import { ANIMAL_SPECIES, AnimalSpecSchema, SetPieceSchema } from "../../src/script/scriptJson.js";
 
 describe("animal3d kinematics & schema", () => {
@@ -139,5 +140,34 @@ describe("animal3d kinematics & schema", () => {
     const snoutDist = Math.hypot(snoutX - (-0.95), snoutZ - 1.85);
     expect(bodyDist).toBeGreaterThanOrEqual(1.09);
     expect(snoutDist).toBeGreaterThanOrEqual(0.83);
+  });
+
+  it("computes asymmetric equine gallop gait and synchronized mounted rider transform", () => {
+    const g = equineGaitKinematics("gallop", 0.25, 0);
+    expect(Math.abs(g.legFL - g.legFR)).toBeGreaterThan(0.05);
+    expect(Math.abs(g.legFL + g.legFR)).toBeGreaterThan(0.05);
+    expect(g.bounceY).toBeGreaterThanOrEqual(0);
+
+    const idle = equineGaitKinematics("stand", 0.42, 0);
+    expect(idle.legFL).toBe(0);
+    expect(idle.bounceY).toBe(0);
+
+    const mountR = mountRiderTransform(1.48, g, 1);
+    const mountL = mountRiderTransform(1.48, g, -1);
+    expect(mountR.riderOffsetY).toBeGreaterThan(0.5);
+    expect(mountR.horseYaw).toBeCloseTo(Math.PI / 2, 5);
+    expect(mountL.horseYaw).toBeCloseTo(-Math.PI / 2, 5);
+    expect(mountR.riderPitchZ).toBeCloseTo(-mountL.riderPitchZ, 5);
+  });
+
+  it("maps horse behaviors to Quaternius skeletal animation clips", () => {
+    const clips = ["Idle", "Walk", "Gallop", "Eating", "Gallop_Jump"];
+    expect(selectHorseClipName("gallop", clips)).toBe("Gallop");
+    expect(selectHorseClipName("cavalry_charge", clips)).toBe("Gallop");
+    expect(selectHorseClipName("trot", clips)).toBe("Walk");
+    expect(selectHorseClipName("walk", clips)).toBe("Walk");
+    expect(selectHorseClipName("graze", clips)).toBe("Eating");
+    expect(selectHorseClipName("stand", clips)).toBe("Idle");
+    expect(selectHorseClipName("gallop", ["AnimalArmature|Gallop", "AnimalArmature|Idle"])).toBe("AnimalArmature|Gallop");
   });
 });

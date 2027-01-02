@@ -1,0 +1,176 @@
+{
+  "summary": "A cylindrical cell and its wound layers; state `open` lifts the can off.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "can",
+        "kind": "casing",
+        "size": {
+          "width": "canWidth",
+          "height": "canHeight"
+        },
+        "options": {
+          "form": "cylindrical"
+        },
+        "fixed": true
+      },
+      {
+        "id": "copper",
+        "kind": "roll",
+        "size": {
+          "width": "canWidth",
+          "height": "canHeight"
+        },
+        "options": {
+          "layer": "copper"
+        }
+      },
+      {
+        "id": "anode",
+        "kind": "roll",
+        "size": {
+          "width": "canWidth",
+          "height": "canHeight"
+        },
+        "options": {
+          "layer": "anode"
+        }
+      },
+      {
+        "id": "separator",
+        "kind": "roll",
+        "size": {
+          "width": "canWidth",
+          "height": "canHeight"
+        },
+        "options": {
+          "layer": "separator"
+        }
+      },
+      {
+        "id": "cathode",
+        "kind": "roll",
+        "size": {
+          "width": "canWidth",
+          "height": "canHeight"
+        },
+        "options": {
+          "layer": "cathode"
+        }
+      },
+      {
+        "id": "aluminium",
+        "kind": "roll",
+        "size": {
+          "width": "canWidth",
+          "height": "canHeight"
+        },
+        "options": {
+          "layer": "aluminium"
+        }
+      },
+      {
+        "id": "wrap",
+        "kind": "roll",
+        "size": {
+          "width": "canWidth",
+          "height": "canHeight"
+        },
+        "options": {
+          "layer": "separator",
+          "wrap": "outer"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "can.middle",
+        "to": "copper.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "can.middle",
+        "to": "anode.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "can.middle",
+        "to": "separator.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "can.middle",
+        "to": "cathode.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "can.middle",
+        "to": "aluminium.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "can.middle",
+        "to": "wrap.middle",
+        "offset": "level",
+        "rise": "level"
+      }
+    ],
+    "states": [
+      {
+        "id": "closed",
+        "set": {
+          "can.open": false
+        }
+      },
+      {
+        "id": "open",
+        "set": {
+          "can.open": true
+        }
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Cylindrical cell",
+    "values": {
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      },
+      "wire": {
+        "value": 6,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "canWidth": {
+        "value": 210,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawn width"
+      },
+      "canHeight": {
+        "value": 300,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawn height"
+      }
+    }
+  }
+}

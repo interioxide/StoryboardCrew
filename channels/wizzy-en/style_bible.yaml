@@ -1,4 +1,4 @@
-# Single Source of Truth — 2D Art Direction, Motion, Captions & Audio Standards
+# Single Source of Truth — Art Direction, Motion, Captions & Audio Standards
 # Code and agents MUST read from this file instead of hardcoding colors, timings, or audio levels.
 
 canvas:
@@ -100,17 +100,28 @@ transitions:
   max_showy: 2 # whips, sky vault, slides, wipes, iris, speed zoom per video
   max_emotional: 3 # memory fade, color drain, heartbeat and the other emotional transitions per video
 
+passages: # how a one-take gets from one place into another
+  lead_s: 0.9 # the camera gathers speed before the place changes
+  over_s: 0.7 # both places are in the picture
+  settle_s: 0.9 # it brakes in the new place
+  dark_color: "#07080B"
+  cloud_color: "#DDE3EA"
+  near_color: "#15130F" # something that passes close to the lens
+  frame_color: "#4A3526" # the frame round a doorway
+
 staging:
   min_set_items: 8 # lived-in sets: set pieces + dressing + props + practicals + animals + crowds per scene
 
 captions:
-  font: "Montserrat Black" # Google Fonts, OFL free (@fontsource/montserrat)
+  font: "Poppins Black" # Google Fonts, OFL free (@fontsource/poppins)
   max_words_on_screen: 5
   position_y_pct: 0.62 # mid-screen, strictly above bottom safe zone
   stroke_px: 8
   text_color: "#F7F4EC"
   stroke_color: "#121318"
   highlight_color: "#FFE14D" # TODO(Mac): confirm caption highlight accent hex
+  danger_color: "#FF5A4A" # one-take videos: words marked [danger]
+  water_color: "#5CC8FF" # one-take videos: words marked [water]
 
 audio:
   sample_rate: 48000
@@ -130,6 +141,9 @@ audio:
   voice_profile_note: "TODO(Mac): lock final voice choice in channels/wizzy-en/channel.json (currently Kokoro am_fenrir @ 1.0x)"
 
 render_flags: # CPU-only safety toggles
+  look: realistic # look given to new videos: "realistic" or "illustrated"; each video keeps the one it was made with
+  finish: cinematic # finish given to new realistic videos: "cinematic" (glow, beams, mirrors, ground detail, film grade; settings in `finish_3d`) or "standard"; each video keeps the one it was made with
+  characters: 3d # people in new realistic videos: "3d" or "2d" (3D settings in `people_3d`); each video keeps the one it was made with
   film_grain_overlay: true
   grain_opacity: 0.035 # 3-5% subtle paper/film grain
   motion_blur_whip: true
@@ -137,11 +151,103 @@ render_flags: # CPU-only safety toggles
   voice_chain_enabled: true
   two_pass_loudnorm: true
   depth_of_field: true # background blur behind the framed subject (close-ups strongest)
-  dof_strength: 1
+  dof_strength: 0.35
   bloom: true # glow on lamps, neon, fire, screens
-  bloom_strength: 0.06 # subtle; reduced so light never washes out readable signs/boards
-  bloom_threshold: 0.97 # only real light sources bloom, never white cloth, flags or paper
+  bloom_strength: 0.02 # subtle; reduced so light never washes out readable signs/boards
+  bloom_threshold: 1.25 # only real HDR/emissive light sources bloom, never white cloth, walls, or paper
   practical_glow: 0.18 # halo/beam/light-pool strength of practical lights (keeps boards legible)
+  shading_mode: pbr # "pbr" (stylized PBR diorama) or "toon" (legacy 3-band cel shading)
+  ink_outlines: subtle # "off", "subtle" (light creases, no heavy hulls), or "toon" (full silhouettes)
+  contact_shadows: true # lightweight radial contact shadows grounding furniture, props and characters
+  ambient_occlusion: false # opt-in half-res screen-space crevice AO (GTAO); off by default for fast CPU renders
+  ao_intensity: 0.45 # crevice darkening strength when ambient_occlusion is true (0..1.5)
+  world_uv_scale: true # scale procedural UVs by physical dimensions in meters
+  camera_relative_rim: true # keep rim light opposite camera view direction on orbits/reverse shots
+  glb_harmonize: true # clamp imported CC0 .glb roughness/metalness into stylized-PBR range
+  architectural_trim: true # auto-add baseboards, crown molding and casings to procedural rooms
+  surface_wear: 0.65 # era-driven patina/wear strength on procedural PBR materials (0..1)
+  crt_finish: false # opt-in retro CRT broadcast overlay (scanlines, chromatic edge tint, bezel, cut twitch)
+
+infographics: # infographic scene templates (charts, stats, pictograms, flows); frames at canvas.fps
+  series_palette: ["#2A9D8F", "#FF6B4A", "#E9C46A", "#5B8DEF", "#B07CC6"] # series / category colors, in order
+  positive: "#2A9D8F" # growth, filled pictograms, gauges
+  negative: "#E63946" # decline, myths
+  card:
+    fill: "#F7F4EC"
+    ink: "#1D1D1F"
+    muted: "#C9C3B6" # gridlines, empty pictogram cells, secondary text
+    radius: 36
+  backdrop: ["#1E2A33", "#0F171D"] # stage gradient, top -> bottom
+  depth: 0.7 # parallax strength (0 = flat)
+  drift_pct_per_s: 1.2 # slow stage drift; never-still frame
+  stagger_frames: 5 # between staggered element entrances
+  enter_frames: 14 # one element entrance
+  count_up_frames: 30 # numbers count up over this
+  exit_frames: 8 # exit before the scene's last frame (0 = none)
+  spring:
+    enter: { damping: 16, stiffness: 140, mass: 0.8 }
+    pop: { damping: 12, stiffness: 260, mass: 0.6 }
+  sweep: true # diagonal light sweep across a card on reveal
+  mid_layer: true # soft noise layer behind the card
+  min_icon_px: 26 # pictogram icons smaller than this (9:16) trigger a validation warning
+engineering: # engineering scenes (enclosure.type: engineering)
+  backdrop: "#E7EAEF"
+  floor: "#D8DCE2"
+  grid_major: "#7A8594"
+  grid_minor: "#A7B0BC"
+  lens_fov_deg: 15 # low-distortion lens
+  camera_drift_deg: 18 # how far the camera swings around the machine over one scene
+  camera_push_pct: 12 # how much the machine grows over one scene
+  cut_face: "#C9CFD8"
+  cut_hatch: "#1D1D1F"
+  ao_intensity: 0.9 # crevice shading (0 = off)
+  edge_samples: 4 # multisampling; drop to 2 if software-only renders are too slow
+  heat_stops: ["#20114B", "#5B1A6E", "#A52C60", "#E45A31", "#F9A31B", "#F7E85C"] # lightness rises with heat
+  intake_flow: "#2F80ED"
+  exhaust_flow: "#C0561B"
+  force_arrow: "#E63946"
+  torque_arrow: "#2A9D8F"
+  # pulled and pushed parts of a structure
+  # Rock and ground: each also has its own pattern.
+  rock_soil: "#6B4F35"
+  rock_sandstone: "#D9A25B"
+  rock_limestone: "#D8D4C0"
+  rock_shale: "#6E6A78"
+  rock_basalt: "#3B3B40"
+  rock_granite: "#C98F8F"
+  rock_mantle: "#7A3B2E"
+  rock_sediment: "#B9A27C"
+  rock_ash: "#9A9590"
+  rock_magma: "#E8541E"
+  sea: "#2E86C1"
+  rock_pattern: "#1F1B16"
+  wave_p: "#7B2FBE"
+  wave_s: "#D7263D"
+  force_pull: "#1565D8"
+  force_push: "#F07C00"
+  water_push: "#FFD91A" # a dam cut open: the water\'s push
+  uplift: "#E5262B" # seepage lifting the dam from below
+  # electrical colours (generic; a home scene's insulation follows its region's sheet)
+  insulation_brown: "#7A4A2B"
+  insulation_blue: "#2A6FDB"
+  insulation_black: "#24272C"
+  insulation_white: "#F2F0EA"
+  insulation_red: "#C0282D"
+  insulation_green: "#1F8A4C"
+  insulation_green_yellow: "#8DB600"
+  wire_live: "#B23A0E"
+  wire_neutral: "#2A6FDB"
+  wire_earth: "#E5C100"
+  current_marker: "#00707A"
+  pole_north: "#D62839"
+  pole_south: "#1D4E9E"
+  charge_positive: "#E8590C"
+  charge_negative: "#1C6DD0"
+  label_fill: "#F7F4EC"
+  label_ink: "#1D1D1F"
+  dimension_line: "#1D1D1F"
+  read_wps: 3.5 # words per second a label stays readable at
+  max_labels: { portrait: 4, landscape: 8 }
 
 export:
   video_codec: "h264"
@@ -154,6 +260,147 @@ export:
     instagram_reels: { max_seconds: 90, aspect: "9:16" }
     tiktok: { max_seconds: 60, aspect: "9:16" }
     youtube_long: { max_seconds: 3600, aspect: "16:9" }
+
+world: # living worlds: one 3D place for the whole video (script.json "world")
+  lens_fov_deg: 50
+  drift_deg_per_s: 4 # how far the camera keeps swinging while it stays on a stop
+  push_pct_per_s: 2.5 # how fast it keeps closing in while it stays
+  travel_s: [0.8, 2.2] # shortest and longest move between two stops
+  travel_far_s: 3.2 # longest move when the next stop is more than 40 m away
+  min_stop_gap_s: 1.2
+  clearance_m: 1.2 # camera height above ground and water
+  max_still_s: 3 # longest stretch in which nothing in the world changes
+  max_cuts: 5 # in a one-take video with a few cuts
+  seconds: # how long each action takes when the script does not say
+    drop: 0.9
+    crane-in: 1.8
+    stack: 1.6
+    pour: 1.8
+    dig: 1.4
+    scour: 2.2
+    fill: 1.4
+    water: 2
+    pump-out: 2
+    bend: 1.4
+    crack: 0.8
+    collapse: 1.4
+    wash-away: 2.4
+    slice: 1.4
+    close-slice: 1.4
+    arrow: 1.6
+    gauge: 2
+    daylight: 2.5
+    rain: 1.5
+    lift: 1.6
+    wave: 6
+    shake: 2.5
+    cross: 3
+    work: 3
+    react: 2.4
+    remove: 0.8
+  views: # degrees round and above; room = space around the subject; most_m and least_m limit half the width shown
+    act: { azimuth: 20, elevation: 12, room: 1.25, most_m: 5, least_m: 2.4 }
+    result: { azimuth: 56, elevation: 22, room: 1.2, most_m: 8, least_m: 5 }
+    slice: { azimuth: 14, elevation: 7, room: 1.05, most_m: 14, least_m: 5 }
+    reveal: { azimuth: 50, elevation: 32, room: 1.1, most_m: 16, least_m: 10 }
+    detail: { azimuth: 22, elevation: 8, room: 1.3, most_m: 2.4, least_m: 1.4 }
+  shake: # the most a shake moves the ground, in metres, and the camera, as a share of its distance
+    ground_m: 0.12
+    camera: 0.006
+  ground: # what covers a described place and what lies under it
+    grass: "#6C8C3C"
+    dry-grass: "#A09A55"
+    sand: "#D8C08C"
+    snow: "#EEF3F7"
+    mud: "#6B5138"
+    asphalt: "#4A4C50"
+    concrete: "#BDB8AC"
+    topsoil: "#5F4632"
+    clay: "#A5714A"
+    gravel: "#9A9284"
+    rock: "#8A8780"
+    basalt: "#4C4D54"
+  colours:
+    sky: "#A9D4EE"
+    sunset: "#F6B26B"
+    storm: "#6F7E8C"
+    grass: "#86B36B"
+    hill: "#9DB8A0"
+    bed: "#B79B74"
+    soil: "#8C6A48"
+    rock: "#7C7F86"
+    water: "#4C9CC4"
+    foam: "#EAF6FA"
+    tree: "#5C8F58"
+    wood: "#A9713F"
+    steel: "#5E7285"
+    thing: "#C4C2BA"
+    dark: "#2C3138"
+    vehicle: "#D9822B"
+    load: "#D8D2C4"
+    mark: "#FFD91A"
+    danger: "#C8281E"
+    dust: "#C9B797"
+  finish: # the finished look; `colours` above is for drafts, marks and people's tools
+    grass: "#6C8C3C"
+    dry_grass: "#A09A55"
+    soil: "#6F5540"
+    clay: "#9C7A58"
+    bed: "#A08C66"
+    rock: "#8A8780"
+    leaf: "#7DA045"
+    bark: "#6B5540"
+    cut_wood: "#D9B47C"
+    timber: "#A97B4C"
+    concrete: "#BDB8AC"
+    steel: "#7C5A48"
+    paint: "#5A7078"
+    water_clear: "#5FB3A8"
+    water_deep: "#1F6A78"
+    water_flood: "#6E4F30"
+    sand: "#D9C296"
+    snow: "#E6EDF4"
+    mud: "#5E4936"
+    asphalt: "#4B4C4F"
+    gravel: "#938B7D"
+    basalt: "#4A4A50"
+    needles: "#4F7046"
+    sea_clear: "#4FB8B4"
+    sea_deep: "#0F4C6B"
+    foam: "#EEF3F2"
+    plaster: "#D9CDB4"
+    roof: "#A4553F"
+    hull: "#2F6F86"
+    glass: "#33444C"
+  sound: # how loud the world is, 0 to 1; everything is also scaled by the channel's sfxVolume
+    near_m: 16 # nearer than this a sound is at its full level; further off it fades
+    far_least: 0.55 # the least that is left of a sound far away
+    under_voice: 0.6 # what is left of the background loops while someone speaks
+    levels:
+      steps: 0.6
+      work: 0.85
+      landings: 1
+      breaking: 0.9
+      water: 0.85
+      ground: 0.8
+      machines: 0.7
+      river: 0.45
+      flood: 0.6
+      rain: 0.45
+      engine: 0.55
+      wheels: 0.55
+      sea: 0.35
+      surge: 0.8
+  worker:
+    walk_m_per_s_max: 2.2 # faster than this no longer looks like walking
+    colours: # what people wear when the script does not say; boots also colours the gloves
+      clothes: "#D9A02B"
+      band: "#EDEAD8"
+      trousers: "#2F4A52"
+      skin: "#B97F56"
+      hair: "#2B1D16"
+      hat: "#F2F1EC"
+      boots: "#6B4A32"
 
 accessibility:
   max_flashes_per_second: 3

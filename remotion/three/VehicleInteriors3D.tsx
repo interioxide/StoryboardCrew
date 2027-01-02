@@ -1,3 +1,4 @@
+import { made } from "./realistic/made";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
@@ -252,7 +253,7 @@ export const CarInterior3D: React.FC<{
             <group key={i} position={[px, 0, -1.2]}>
               <mesh position={[0, 2.2, 0]}>
                 <cylinderGeometry args={[0.055, 0.075, 4.4, 8]} />
-                <meshStandardMaterial color={isNight ? "#334155" : "#475569"} roughness={0.6} />
+                <meshStandardMaterial {...made("plaster")} color={isNight ? "#334155" : "#475569"} roughness={0.6} />
               </mesh>
               {isNight ? (
                 <group position={[0, 4.15, 0.2]}>
@@ -268,7 +269,7 @@ export const CarInterior3D: React.FC<{
               ) : (
                 <mesh position={[0, 3.6, 0]}>
                   <sphereGeometry args={[0.95, 12, 10]} />
-                  <meshStandardMaterial color={isGolden ? "#3F6212" : "#2E7D32"} roughness={0.85} />
+                  <meshStandardMaterial {...made("foliage")} color={isGolden ? "#3F6212" : "#2E7D32"} roughness={0.85} />
                 </mesh>
               )}
             </group>
@@ -283,26 +284,26 @@ export const CarInterior3D: React.FC<{
       {/* Cabin floor & center console tunnel */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 1.5]} receiveShadow>
         <planeGeometry args={[7.2, 16]} />
-        <meshStandardMaterial color="#0F172A" roughness={0.92} />
+        <meshStandardMaterial {...made("fabric")} color="#0F172A" roughness={0.92} />
       </mesh>
       <mesh position={[0, 0.34, -0.6]}>
         <boxGeometry args={[0.42, 0.68, 6.4]} />
-        <meshStandardMaterial color={wallColor} roughness={0.52} metalness={0.18} />
+        <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.52} metalness={0.18} />
       </mesh>
       {/* Metallic gear shifter on console */}
       <mesh position={[0, 0.78, 0.15]} rotation={[0.18, 0, 0]}>
         <cylinderGeometry args={[0.025, 0.03, 0.28, 8]} />
-        <meshStandardMaterial color="#CBD5E1" metalness={0.8} roughness={0.2} />
+        <meshStandardMaterial {...made("brushed-metal")} color="#CBD5E1" metalness={0.8} roughness={0.2} />
       </mesh>
       <mesh position={[0, 0.92, 0.2]}>
         <sphereGeometry args={[0.065, 10, 8]} />
-        <meshStandardMaterial color="#0F172A" roughness={0.3} metalness={0.4} />
+        <meshStandardMaterial {...made("plastic")} color="#0F172A" roughness={0.3} metalness={0.4} />
       </mesh>
 
       {/* Cozy intimate cabin roof headliner + interior dome light (clean headroom above hair) */}
       <mesh position={[0, 3.35, 0.8]}>
         <boxGeometry args={[6.4, 0.24, 12]} />
-        <meshStandardMaterial color="#CBD5E1" roughness={0.85} />
+        <meshStandardMaterial {...made("fabric")} color="#CBD5E1" roughness={0.85} />
       </mesh>
       <mesh position={[0, 3.22, -0.6]}>
         <boxGeometry args={[0.52, 0.04, 0.26]} />
@@ -312,21 +313,21 @@ export const CarInterior3D: React.FC<{
       {/* Rear deck & side door panels + A/B/C pillars (cozy car width x = ±2.15) */}
       <mesh position={[0, 0.82, -3.4]}>
         <boxGeometry args={[5.4, 1.64, 0.4]} />
-        <meshStandardMaterial color={wallColor} roughness={0.58} />
+        <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.58} />
       </mesh>
       {[-2.15, 2.15].map((px, i) => (
         <group key={i}>
           <mesh position={[px, 0.9, -0.8]}>
             <boxGeometry args={[0.32, 1.8, 6.4]} />
-            <meshStandardMaterial color={wallColor} roughness={0.54} />
+            <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.54} />
           </mesh>
           <mesh position={[px * 0.95, 2.48, -3.2]} rotation={[0.16, 0, px < 0 ? -0.14 : 0.14]}>
             <boxGeometry args={[0.32, 1.95, 0.4]} />
-            <meshStandardMaterial color={trimColor} roughness={0.48} />
+            <meshStandardMaterial {...made("plastic")} color={trimColor} roughness={0.48} />
           </mesh>
           <mesh position={[px, 2.45, -1.0]}>
             <boxGeometry args={[0.26, 1.85, 0.3]} />
-            <meshStandardMaterial color={trimColor} roughness={0.48} />
+            <meshStandardMaterial {...made("plastic")} color={trimColor} roughness={0.48} />
           </mesh>
         </group>
       ))}
@@ -336,29 +337,29 @@ export const CarInterior3D: React.FC<{
         <group key={i} position={[sx, 0, -1.05]}>
           <mesh position={[0, 0.46, 0.32]}>
             <boxGeometry args={[1.05, 0.24, 1.05]} />
-            <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.62} />
+            <meshStandardMaterial {...made("matte")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.62} />
           </mesh>
           <mesh position={[0, 1.32, -0.22]} rotation={[-0.12, 0, 0]} castShadow>
             <boxGeometry args={[1.02, 1.48, 0.22]} />
-            <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.62} />
+            <meshStandardMaterial {...made("matte")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.62} />
           </mesh>
           {/* Side seat bolsters */}
           {[-0.48, 0.48].map((bx, bi) => (
             <mesh key={bi} position={[bx, 1.28, -0.1]} rotation={[-0.12, 0, 0]}>
               <capsuleGeometry args={[0.095, 1.18, 6, 10]} />
-              <meshStandardMaterial color={wallColor} roughness={0.55} />
+              <meshStandardMaterial {...made("matte")} color={wallColor} roughness={0.55} />
             </mesh>
           ))}
           {/* Chrome headrest posts + contoured headrest */}
           {[-0.14, 0.14].map((hx, hi) => (
             <mesh key={hi} position={[hx, 2.08, -0.29]}>
               <cylinderGeometry args={[0.022, 0.022, 0.22, 8]} />
-              <meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.2} />
+              <meshStandardMaterial {...made("brushed-metal")} color="#CBD5E1" metalness={0.85} roughness={0.2} />
             </mesh>
           ))}
           <mesh position={[0, 2.28, -0.3]}>
             <boxGeometry args={[0.52, 0.38, 0.2]} />
-            <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.58} />
+            <meshStandardMaterial {...made("matte")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.58} />
           </mesh>
         </group>
       ))}
@@ -367,7 +368,7 @@ export const CarInterior3D: React.FC<{
       <group position={[0, 0.72, 0.85]}>
         <mesh>
           <boxGeometry args={[4.6, 0.56, 0.5]} />
-          <meshStandardMaterial color="#0F172A" roughness={0.48} metalness={0.22} />
+          <meshStandardMaterial {...made("plastic")} color="#0F172A" roughness={0.48} metalness={0.22} />
         </mesh>
         <mesh position={[0, 0.08, -0.26]} rotation={[0, Math.PI, 0]}>
           <planeGeometry args={[2.6, 0.38]} />
@@ -377,11 +378,11 @@ export const CarInterior3D: React.FC<{
         <group position={[-0.82, 0.44, -0.2]} rotation={[0.25, 0, 0]}>
           <mesh>
             <torusGeometry args={[0.34, 0.038, 10, 28]} />
-            <meshStandardMaterial color="#0F172A" roughness={0.35} metalness={0.35} />
+            <meshStandardMaterial {...made("matte")} color="#0F172A" roughness={0.35} metalness={0.35} />
           </mesh>
           <mesh>
             <cylinderGeometry args={[0.1, 0.1, 0.06, 14]} />
-            <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.5} />
+            <meshStandardMaterial {...made("plastic")} color="#334155" roughness={0.4} metalness={0.5} />
           </mesh>
         </group>
       </group>
@@ -390,11 +391,11 @@ export const CarInterior3D: React.FC<{
       <group position={[0, 2.96, 0.9]}>
         <mesh position={[0, 0.18, 0]}>
           <cylinderGeometry args={[0.025, 0.025, 0.28, 8]} />
-          <meshStandardMaterial color="#0F172A" />
+          <meshStandardMaterial {...made("plastic")} color="#0F172A" />
         </mesh>
         <mesh>
           <boxGeometry args={[0.64, 0.17, 0.07]} />
-          <meshStandardMaterial color="#1E293B" roughness={0.28} metalness={0.48} />
+          <meshStandardMaterial {...made("plastic")} color="#1E293B" roughness={0.28} metalness={0.48} />
         </mesh>
       </group>
 
@@ -424,21 +425,21 @@ export const AircraftInterior3D: React.FC<{
       {/* Carpeted cabin floor + center aisle runner */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 1.5]} receiveShadow>
         <planeGeometry args={[12, 26]} />
-        <meshStandardMaterial color="#1E293B" roughness={0.95} />
+        <meshStandardMaterial {...made("fabric")} color="#1E293B" roughness={0.95} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 1.5]}>
         <planeGeometry args={[1.6, 26]} />
-        <meshStandardMaterial color="#334155" roughness={0.92} />
+        <meshStandardMaterial {...made("fabric")} color="#334155" roughness={0.92} />
       </mesh>
 
       {/* Curved fuselage ceiling & rear bulkhead (generous headroom above seated passengers) */}
       <mesh position={[0, 4.3, 1.5]}>
         <boxGeometry args={[8.4, 0.35, 24]} />
-        <meshStandardMaterial color={wallColor} roughness={0.58} />
+        <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.58} />
       </mesh>
       <mesh position={[0, 2.2, -7.8]}>
         <boxGeometry args={[7.2, 4.6, 0.4]} />
-        <meshStandardMaterial color="#CBD5E1" roughness={0.68} />
+        <meshStandardMaterial {...made("plastic")} color="#CBD5E1" roughness={0.68} />
       </mesh>
 
       {/* Left & Right cabin walls + high overhead bins + oval porthole windows (x = ±3.05) */}
@@ -446,16 +447,16 @@ export const AircraftInterior3D: React.FC<{
         <group key={side}>
           <mesh position={[wx, 2.2, -1.5]}>
             <boxGeometry args={[0.32, 4.5, 16]} />
-            <meshStandardMaterial color={wallColor} roughness={0.56} />
+            <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.56} />
           </mesh>
           <mesh position={[wx * 0.72, 3.78, -1.5]} rotation={[0, 0, side === 0 ? -0.24 : 0.24]}>
             <boxGeometry args={[1.45, 0.68, 15]} />
-            <meshStandardMaterial color="#F1F5F9" roughness={0.44} />
+            <meshStandardMaterial {...made("plastic")} color="#F1F5F9" roughness={0.44} />
           </mesh>
           {/* Bin latch strip + warm LED cabin cove light */}
           <mesh position={[wx * 0.56, 3.55, -1.5]}>
             <boxGeometry args={[0.07, 0.07, 15]} />
-            <meshStandardMaterial color="#94A3B8" metalness={0.6} roughness={0.3} />
+            <meshStandardMaterial {...made("brushed-metal")} color="#94A3B8" metalness={0.6} roughness={0.3} />
           </mesh>
           <mesh position={[wx * 0.45, 4.08, -1.5]}>
             <boxGeometry args={[0.12, 0.07, 15]} />
@@ -465,7 +466,7 @@ export const AircraftInterior3D: React.FC<{
             <group key={wi} position={[wx + (side === 0 ? 0.18 : -0.18), 1.85, wz]} rotation={[0, side === 0 ? Math.PI / 2 : -Math.PI / 2, 0]}>
               <mesh scale={[0.78, 1.15, 1]}>
                 <circleGeometry args={[0.42, 24]} />
-                <meshStandardMaterial color="#94A3B8" roughness={0.38} metalness={0.25} />
+                <meshStandardMaterial {...made("plastic")} color="#94A3B8" roughness={0.38} metalness={0.25} />
               </mesh>
               <mesh position={[0, 0, 0.015]} scale={[0.7, 1.05, 1]}>
                 <circleGeometry args={[0.35, 24]} />
@@ -489,16 +490,16 @@ export const AircraftInterior3D: React.FC<{
             <group key={si} position={[sx, 0, sz]}>
               <mesh position={[0, 0.46, 0.15]}>
                 <boxGeometry args={[1.85, 0.22, 0.85]} />
-                <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.75} />
+                <meshStandardMaterial {...made("fabric")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.75} />
               </mesh>
               <mesh position={[0, 1.22, -0.22]} rotation={[-0.1, 0, 0]} castShadow>
                 <boxGeometry args={[1.85, 1.42, 0.2]} />
-                <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.75} />
+                <meshStandardMaterial {...made("fabric")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.75} />
               </mesh>
               {[-0.45, 0.45].map((hx, hi) => (
                 <mesh key={hi} position={[hx, 1.76, -0.15]}>
                   <boxGeometry args={[0.48, 0.32, 0.07]} />
-                  <meshStandardMaterial color="#F8FAFC" roughness={0.88} />
+                  <meshStandardMaterial {...made("fabric")} color="#F8FAFC" roughness={0.88} />
                 </mesh>
               ))}
             </group>
@@ -543,18 +544,18 @@ export const Cockpit3D: React.FC<{
       {/* Flight deck floor & tight overhead ceiling */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 1.5]} receiveShadow>
         <planeGeometry args={[8.4, 18]} />
-        <meshStandardMaterial color="#0F172A" roughness={0.9} />
+        <meshStandardMaterial {...made("fabric")} color="#0F172A" roughness={0.9} />
       </mesh>
       <mesh position={[0, 3.55, 1.5]}>
         <boxGeometry args={[8.4, 0.28, 12]} />
-        <meshStandardMaterial color="#1E293B" roughness={0.65} />
+        <meshStandardMaterial {...made("plastic")} color="#1E293B" roughness={0.65} />
       </mesh>
 
       {/* Cozy side cockpit bulkheads (x = ±2.65) */}
       {[-2.65, 2.65].map((sx, i) => (
         <mesh key={i} position={[sx, 1.85, 1.5]}>
           <boxGeometry args={[0.3, 3.8, 16]} />
-          <meshStandardMaterial color={wallColor} roughness={0.58} metalness={0.22} />
+          <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.58} metalness={0.22} />
         </mesh>
       ))}
 
@@ -562,7 +563,7 @@ export const Cockpit3D: React.FC<{
       <group position={[0, 3.3, -2.0]} rotation={[0.35, 0, 0]}>
         <mesh>
           <boxGeometry args={[4.8, 0.22, 1.8]} />
-          <meshStandardMaterial color="#334155" roughness={0.52} metalness={0.3} />
+          <meshStandardMaterial {...made("plastic")} color="#334155" roughness={0.52} metalness={0.3} />
         </mesh>
         <mesh position={[0, -0.115, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <planeGeometry args={[4.5, 1.55]} />
@@ -574,7 +575,7 @@ export const Cockpit3D: React.FC<{
       {[-2.35, 0, 2.35].map((mx, i) => (
         <mesh key={i} position={[mx, 2.25, -3.2]} rotation={[0.24, 0, 0]}>
           <boxGeometry args={[i === 1 ? 0.14 : 0.28, 1.9, 0.2]} />
-          <meshStandardMaterial color="#0F172A" roughness={0.4} metalness={0.55} />
+          <meshStandardMaterial {...made("metal")} color="#0F172A" roughness={0.4} metalness={0.55} />
         </mesh>
       ))}
 
@@ -582,11 +583,11 @@ export const Cockpit3D: React.FC<{
       <group position={[0, 0.85, -2.9]}>
         <mesh>
           <boxGeometry args={[5.4, 1.7, 0.95]} />
-          <meshStandardMaterial color={wallColor} roughness={0.52} metalness={0.32} />
+          <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.52} metalness={0.32} />
         </mesh>
         <mesh position={[0, 0.89, 0.14]}>
           <boxGeometry args={[5.4, 0.12, 1.25]} />
-          <meshStandardMaterial color="#0F172A" roughness={0.6} />
+          <meshStandardMaterial {...made("matte")} color="#0F172A" roughness={0.6} />
         </mesh>
         {[
           [-1.55, pfdTex],
@@ -604,11 +605,11 @@ export const Cockpit3D: React.FC<{
           <group key={i} position={[yx, 0.22, 0.78]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.04, 0.04, 0.48, 10]} />
-              <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.3} />
+              <meshStandardMaterial {...made("brushed-metal")} color="#334155" metalness={0.7} roughness={0.3} />
             </mesh>
             <mesh position={[0, 0, 0.22]}>
               <torusGeometry args={[0.22, 0.032, 8, 20, Math.PI * 1.15]} />
-              <meshStandardMaterial color="#0F172A" roughness={0.4} metalness={0.35} />
+              <meshStandardMaterial {...made("plastic")} color="#0F172A" roughness={0.4} metalness={0.35} />
             </mesh>
           </group>
         ))}
@@ -618,17 +619,17 @@ export const Cockpit3D: React.FC<{
       <group position={[0, 0.52, -1.75]}>
         <mesh>
           <boxGeometry args={[0.68, 1.04, 1.8]} />
-          <meshStandardMaterial color="#334155" roughness={0.5} metalness={0.3} />
+          <meshStandardMaterial {...made("plastic")} color="#334155" roughness={0.5} metalness={0.3} />
         </mesh>
         {[-0.12, 0.12].map((tx, i) => (
           <group key={i} position={[tx, 0.68, -0.25]} rotation={[-0.35, 0, 0]}>
             <mesh>
               <cylinderGeometry args={[0.03, 0.03, 0.42, 8]} />
-              <meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.2} />
+              <meshStandardMaterial {...made("brushed-metal")} color="#CBD5E1" metalness={0.85} roughness={0.2} />
             </mesh>
             <mesh position={[0, 0.22, 0]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.045, 0.045, 0.12, 10]} />
-              <meshStandardMaterial color="#0F172A" roughness={0.4} />
+              <meshStandardMaterial {...made("plastic")} color="#0F172A" roughness={0.4} />
             </mesh>
           </group>
         ))}
@@ -663,18 +664,18 @@ export const TrainInterior3D: React.FC<{
       {/* Non-slip speckled train floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 1.5]} receiveShadow>
         <planeGeometry args={[8.4, 26]} />
-        <meshStandardMaterial color="#334155" roughness={0.88} />
+        <meshStandardMaterial {...made("plastic")} color="#334155" roughness={0.88} />
       </mesh>
       {/* Center aisle tactile strip */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 1.5]}>
         <planeGeometry args={[1.5, 26]} />
-        <meshStandardMaterial color="#475569" roughness={0.9} />
+        <meshStandardMaterial {...made("matte")} color="#475569" roughness={0.9} />
       </mesh>
 
       {/* High ceiling (y = 4.35) + recessed bright ceiling light panels */}
       <mesh position={[0, 4.35, 1.5]}>
         <boxGeometry args={[8.4, 0.3, 26]} />
-        <meshStandardMaterial color="#F1F5F9" roughness={0.55} />
+        <meshStandardMaterial {...made("plastic")} color="#F1F5F9" roughness={0.55} />
       </mesh>
       {[-5.2, -1.6, 2.0].map((lz, i) => (
         <mesh key={i} position={[0, 4.18, lz]}>
@@ -686,11 +687,11 @@ export const TrainInterior3D: React.FC<{
       {/* End gangway bulkhead wall with sliding vestibule door */}
       <mesh position={[0, 2.2, -8.2]}>
         <boxGeometry args={[7.2, 4.5, 0.38]} />
-        <meshStandardMaterial color="#CBD5E1" roughness={0.65} />
+        <meshStandardMaterial {...made("plastic")} color="#CBD5E1" roughness={0.65} />
       </mesh>
       <mesh position={[0, 1.65, -7.98]}>
         <boxGeometry args={[1.65, 3.1, 0.08]} />
-        <meshStandardMaterial color="#94A3B8" roughness={0.42} metalness={0.35} />
+        <meshStandardMaterial {...made("brushed-metal")} color="#94A3B8" roughness={0.42} metalness={0.35} />
       </mesh>
       <mesh position={[0, 2.25, -7.92]}>
         <planeGeometry args={[0.92, 1.25]} />
@@ -703,18 +704,18 @@ export const TrainInterior3D: React.FC<{
           {/* Lower side wall panel below windows */}
           <mesh position={[wx, 0.72, -1.5]}>
             <boxGeometry args={[0.32, 1.44, 18]} />
-            <meshStandardMaterial color={wallColor} roughness={0.55} />
+            <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.55} />
           </mesh>
           {/* Upper header beam above panoramic windows */}
           <mesh position={[wx, 3.68, -1.5]}>
             <boxGeometry args={[0.32, 1.4, 18]} />
-            <meshStandardMaterial color={wallColor} roughness={0.55} />
+            <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.55} />
           </mesh>
           {/* Window mullions */}
           {[-7.2, -4.6, -2.0, 0.6, 3.2].map((mz, mi) => (
             <mesh key={mi} position={[wx, 2.2, mz]}>
               <boxGeometry args={[0.34, 1.75, 0.28]} />
-              <meshStandardMaterial color="#94A3B8" roughness={0.42} metalness={0.3} />
+              <meshStandardMaterial {...made("brushed-metal")} color="#94A3B8" roughness={0.42} metalness={0.3} />
             </mesh>
           ))}
           {/* Wide panoramic window panes with scrolling exterior lights/scenery */}
@@ -738,13 +739,13 @@ export const TrainInterior3D: React.FC<{
           {/* High brushed-steel overhead luggage rack (y = 3.68, well above heads) */}
           <mesh position={[wx * 0.78, 3.68, -1.5]}>
             <boxGeometry args={[1.15, 0.07, 16]} />
-            <meshStandardMaterial color="#CBD5E1" metalness={0.75} roughness={0.28} />
+            <meshStandardMaterial {...made("brushed-metal")} color="#CBD5E1" metalness={0.75} roughness={0.28} />
           </mesh>
 
           {/* Overhead stainless handrail bar + gently swaying commuter hand-straps */}
           <mesh position={[wx * 0.52, 3.74, -1.5]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.032, 0.032, 16, 10]} />
-            <meshStandardMaterial color="#E2E8F0" metalness={0.85} roughness={0.2} />
+            <meshStandardMaterial {...made("brushed-metal")} color="#E2E8F0" metalness={0.85} roughness={0.2} />
           </mesh>
           {[-5.4, -3.4, -1.4, 0.6].map((hz, hi) => {
             const sway = Math.sin(frame * 0.08 + hi * 1.1 + side) * 0.12;
@@ -752,11 +753,11 @@ export const TrainInterior3D: React.FC<{
               <group key={hi} position={[wx * 0.52, 3.74, hz]} rotation={[0, 0, sway]}>
                 <mesh position={[0, -0.22, 0]}>
                   <boxGeometry args={[0.04, 0.42, 0.02]} />
-                  <meshStandardMaterial color="#334155" roughness={0.7} />
+                  <meshStandardMaterial {...made("fabric")} color="#334155" roughness={0.7} />
                 </mesh>
                 <mesh position={[0, -0.46, 0]}>
                   <torusGeometry args={[0.085, 0.02, 8, 16]} />
-                  <meshStandardMaterial color="#F8FAFC" roughness={0.4} />
+                  <meshStandardMaterial {...made("plastic")} color="#F8FAFC" roughness={0.4} />
                 </mesh>
               </group>
             );
@@ -766,7 +767,7 @@ export const TrainInterior3D: React.FC<{
           {[-4.2, -0.2].map((pz, pi) => (
             <mesh key={pi} position={[wx * 0.52, 2.15, pz]}>
               <cylinderGeometry args={[0.036, 0.036, 4.3, 10]} />
-              <meshStandardMaterial color="#E2E8F0" metalness={0.85} roughness={0.2} />
+              <meshStandardMaterial {...made("brushed-metal")} color="#E2E8F0" metalness={0.85} roughness={0.2} />
             </mesh>
           ))}
         </group>
@@ -779,11 +780,11 @@ export const TrainInterior3D: React.FC<{
             <group key={si} position={[sx, 0, sz]}>
               <mesh position={[0, 0.46, 0.14]}>
                 <boxGeometry args={[1.75, 0.22, 0.86]} />
-                <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.72} />
+                <meshStandardMaterial {...made("fabric")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.72} />
               </mesh>
               <mesh position={[0, 1.24, -0.22]} rotation={[-0.08, 0, 0]} castShadow>
                 <boxGeometry args={[1.75, 1.44, 0.2]} />
-                <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.72} />
+                <meshStandardMaterial {...made("fabric")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.72} />
               </mesh>
             </group>
           ))}
@@ -820,7 +821,7 @@ export const BusInterior3D: React.FC<{
       {/* Ribbed rubber transit bus floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 1.5]} receiveShadow>
         <planeGeometry args={[8.4, 26]} />
-        <meshStandardMaterial color="#1E293B" roughness={0.92} />
+        <meshStandardMaterial {...made("matte")} color="#1E293B" roughness={0.92} />
       </mesh>
       {/* Yellow safety aisle edge lines */}
       {[-0.78, 0.78].map((ax, i) => (
@@ -833,7 +834,7 @@ export const BusInterior3D: React.FC<{
       {/* High ceiling (y = 4.35) + dual fluorescent ceiling light strips */}
       <mesh position={[0, 4.35, 1.5]}>
         <boxGeometry args={[8.4, 0.28, 26]} />
-        <meshStandardMaterial color="#F1F5F9" roughness={0.6} />
+        <meshStandardMaterial {...made("plastic")} color="#F1F5F9" roughness={0.6} />
       </mesh>
       {[-1.1, 1.1].map((lx, i) => (
         <mesh key={i} position={[lx, 4.19, -1.2]}>
@@ -845,7 +846,7 @@ export const BusInterior3D: React.FC<{
       {/* Rear emergency-exit bus wall + rear window */}
       <mesh position={[0, 2.2, -7.8]}>
         <boxGeometry args={[7.0, 4.5, 0.36]} />
-        <meshStandardMaterial color="#CBD5E1" roughness={0.68} />
+        <meshStandardMaterial {...made("plastic")} color="#CBD5E1" roughness={0.68} />
       </mesh>
       <mesh position={[0, 2.35, -7.58]}>
         <planeGeometry args={[3.8, 1.55]} />
@@ -856,7 +857,7 @@ export const BusInterior3D: React.FC<{
       <group position={[0, 3.85, -4.6]}>
         <mesh>
           <boxGeometry args={[2.1, 0.34, 0.16]} />
-          <meshStandardMaterial color="#0F172A" roughness={0.5} />
+          <meshStandardMaterial {...made("plastic")} color="#0F172A" roughness={0.5} />
         </mesh>
         <mesh position={[0, 0, 0.09]}>
           <planeGeometry args={[1.85, 0.18]} />
@@ -869,17 +870,17 @@ export const BusInterior3D: React.FC<{
         <group key={side}>
           <mesh position={[wx, 0.72, -1.5]}>
             <boxGeometry args={[0.3, 1.44, 18]} />
-            <meshStandardMaterial color={wallColor} roughness={0.58} />
+            <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.58} />
           </mesh>
           <mesh position={[wx, 3.68, -1.5]}>
             <boxGeometry args={[0.3, 1.38, 18]} />
-            <meshStandardMaterial color={wallColor} roughness={0.58} />
+            <meshStandardMaterial {...made("plastic")} color={wallColor} roughness={0.58} />
           </mesh>
           {/* Window pillar mullions */}
           {[-6.8, -4.4, -2.0, 0.4, 2.8].map((mz, mi) => (
             <mesh key={mi} position={[wx, 2.2, mz]}>
               <boxGeometry args={[0.32, 1.72, 0.24]} />
-              <meshStandardMaterial color="#475569" roughness={0.45} />
+              <meshStandardMaterial {...made("metal")} color="#475569" roughness={0.45} />
             </mesh>
           ))}
           {/* Wide bus windows with scrolling city silhouette / night lights */}
@@ -902,7 +903,7 @@ export const BusInterior3D: React.FC<{
           {/* Signature yellow powder-coated overhead handrail bar */}
           <mesh position={[wx * 0.52, 3.74, -1.5]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.036, 0.036, 16, 10]} />
-            <meshStandardMaterial color="#FACC15" roughness={0.32} metalness={0.35} />
+            <meshStandardMaterial {...made("plastic")} color="#FACC15" roughness={0.32} metalness={0.35} />
           </mesh>
           {/* Swaying yellow-accented transit hand-loops */}
           {[-5.0, -3.0, -1.0, 1.0].map((hz, hi) => {
@@ -911,11 +912,11 @@ export const BusInterior3D: React.FC<{
               <group key={hi} position={[wx * 0.52, 3.74, hz]} rotation={[0, 0, sway]}>
                 <mesh position={[0, -0.2, 0]}>
                   <boxGeometry args={[0.04, 0.38, 0.02]} />
-                  <meshStandardMaterial color="#1E293B" roughness={0.7} />
+                  <meshStandardMaterial {...made("fabric")} color="#1E293B" roughness={0.7} />
                 </mesh>
                 <mesh position={[0, -0.42, 0]}>
                   <torusGeometry args={[0.08, 0.022, 8, 16]} />
-                  <meshStandardMaterial color="#FACC15" roughness={0.35} />
+                  <meshStandardMaterial {...made("plastic")} color="#FACC15" roughness={0.35} />
                 </mesh>
               </group>
             );
@@ -926,12 +927,12 @@ export const BusInterior3D: React.FC<{
             <group key={pi} position={[wx * 0.52, 0, pz]}>
               <mesh position={[0, 2.15, 0]}>
                 <cylinderGeometry args={[0.04, 0.04, 4.3, 10]} />
-                <meshStandardMaterial color="#FACC15" roughness={0.32} metalness={0.35} />
+                <meshStandardMaterial {...made("plastic")} color="#FACC15" roughness={0.32} metalness={0.35} />
               </mesh>
               {/* Red STOP button housing */}
               <mesh position={[0, 1.65, 0.045]}>
                 <boxGeometry args={[0.09, 0.14, 0.05]} />
-                <meshStandardMaterial color="#DC2626" emissive="#EF4444" emissiveIntensity={0.25} roughness={0.4} />
+                <meshStandardMaterial {...made("plastic")} color="#DC2626" emissive="#EF4444" emissiveIntensity={0.25} roughness={0.4} />
               </mesh>
             </group>
           ))}
@@ -945,16 +946,16 @@ export const BusInterior3D: React.FC<{
             <group key={si} position={[sx, 0, sz]}>
               <mesh position={[0, 0.46, 0.14]}>
                 <boxGeometry args={[1.68, 0.22, 0.84]} />
-                <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.78} />
+                <meshStandardMaterial {...made("fabric")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.78} />
               </mesh>
               <mesh position={[0, 1.22, -0.22]} rotation={[-0.08, 0, 0]} castShadow>
                 <boxGeometry args={[1.68, 1.4, 0.18]} />
-                <meshStandardMaterial color="#FFFFFF" map={seatTex ?? undefined} roughness={0.78} />
+                <meshStandardMaterial {...made("fabric")} color="#FFFFFF" map={seatTex ?? undefined} roughness={0.78} />
               </mesh>
               {/* Yellow top seat grab handle */}
               <mesh position={[0, 1.94, -0.26]} rotation={[0, 0, Math.PI / 2]}>
                 <cylinderGeometry args={[0.025, 0.025, 1.4, 8]} />
-                <meshStandardMaterial color="#FACC15" roughness={0.35} />
+                <meshStandardMaterial {...made("plastic")} color="#FACC15" roughness={0.35} />
               </mesh>
             </group>
           ))}

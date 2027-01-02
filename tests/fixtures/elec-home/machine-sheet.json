@@ -1,0 +1,127 @@
+{
+ "version": 1,
+ "name": "Home circuit",
+ "wiring": {
+  "region": "Example region",
+  "live": "brown",
+  "neutral": "blue",
+  "earth": "green-yellow",
+  "source": "https://example.org/wiring"
+ },
+ "values": {
+  "panel": {
+   "value": 90,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Panel width"
+  },
+  "device": {
+   "value": 60,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Device width"
+  },
+  "load": {
+   "value": 90,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Load width"
+  },
+  "wire": {
+   "value": 7,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Wire"
+  },
+  "mainsVoltage": {
+   "value": 230,
+   "unit": "V",
+   "basis": "illustrative",
+   "label": "Mains voltage"
+  },
+  "mainsFrequency": {
+   "value": 50,
+   "unit": "Hz",
+   "basis": "illustrative",
+   "label": "Mains frequency"
+  },
+  "rating": {
+   "value": 16,
+   "unit": "A",
+   "basis": "illustrative",
+   "label": "Breaker rating"
+  },
+  "instant": {
+   "value": 5,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Instant trip multiple"
+  },
+  "tripSeconds": {
+   "value": 10,
+   "unit": "s",
+   "basis": "illustrative",
+   "label": "Trip time at double"
+  },
+  "lampPower": {
+   "value": 60,
+   "unit": "W",
+   "basis": "illustrative",
+   "label": "Lamp"
+  },
+  "kettlePower": {
+   "value": 2000,
+   "unit": "W",
+   "basis": "illustrative",
+   "label": "Kettle"
+  },
+  "faultOhms": {
+   "value": 0.5,
+   "unit": "ohm",
+   "basis": "illustrative",
+   "label": "Fault resistance"
+  },
+  "o1": {
+   "value": 130,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Spacing 1"
+  },
+  "o2": {
+   "value": 260,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Spacing 2"
+  },
+  "o3": {
+   "value": 390,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Spacing 3"
+  },
+  "o4": {
+   "value": 330,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Spacing 4"
+  },
+  "high": {
+   "value": 130,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Upper row"
+  },
+  "low": {
+   "value": -90,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Lower row"
+  },
+  "level": {
+   "value": 0.001,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Level"
+  }
+ }
+}

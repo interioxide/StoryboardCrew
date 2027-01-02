@@ -27,6 +27,16 @@ export function getTissueTexture(color: string, repeat?: [number, number]): THRE
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, size, size);
 
+  // Repeat each mark across the tile's edges so neighbouring tiles join without a seam.
+  const wrapped = (draw: () => void) => {
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+      ctx.save();
+      ctx.translate(dx, dy);
+      draw();
+      ctx.restore();
+    }
+  };
+
   // Soft overlapping organic cell-like cushions
   for (let i = 0; i < 36; i++) {
     const cx = hash2(i, 71) * size;
@@ -37,9 +47,11 @@ export function getTissueTexture(color: string, repeat?: [number, number]): THRE
     grad.addColorStop(0.65, "rgba(255,220,220,0.03)");
     grad.addColorStop(1, "rgba(60,10,20,0.18)");
     ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    wrapped(() => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
 
   // Subtle branching micro-capillary lines
@@ -53,10 +65,12 @@ export function getTissueTexture(color: string, repeat?: [number, number]): THRE
     const my = sy + (hash2(i, 84) - 0.5) * 90;
     const ex = mx + (hash2(i, 85) - 0.5) * 70;
     const ey = my + (hash2(i, 86) - 0.5) * 70;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.quadraticCurveTo(mx, my, ex, ey);
-    ctx.stroke();
+    wrapped(() => {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(mx, my, ex, ey);
+      ctx.stroke();
+    });
   }
 
   const tex = new THREE.CanvasTexture(c);

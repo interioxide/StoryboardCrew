@@ -1,0 +1,159 @@
+{
+ "version": 1,
+ "slug": "geo-motion",
+ "topic": "geo-motion",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "s1",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-motion",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "s1",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "q",
+     "azimuth": 30,
+     "quake": {
+      "strainAt": 0.1,
+      "breakAt": 0.99
+     },
+     "exaggerate": {
+      "of": "slip",
+      "times": 1000
+     },
+     "labels": [
+      {
+       "part": "focus",
+       "text": "Where it breaks",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "s2",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "q",
+     "azimuth": 30,
+     "quake": {
+      "strainAt": 0.1,
+      "breakAt": 0.99
+     },
+     "exaggerate": {
+      "of": "slip",
+      "times": 1000
+     },
+     "labels": [
+      {
+       "part": "focus",
+       "text": "Where it breaks",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "s3",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "q",
+     "azimuth": 12,
+     "waves": {
+      "atPct": 0.05,
+      "secondsPerSecond": 10
+     },
+     "labels": [
+      {
+       "part": "focus",
+       "text": "Focus",
+       "atPct": 0.02
+      },
+      {
+       "part": "station",
+       "text": "Town",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

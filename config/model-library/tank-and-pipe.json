@@ -1,0 +1,181 @@
+{
+  "summary": "A tank feeding the open top of a chamber through a pipe, on a base, with optional mounting bolts.",
+  "optional": [
+    "bolt"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "base",
+        "kind": "block",
+        "size": {
+          "length": "baseLength",
+          "height": "baseHeight",
+          "width": "baseWidth"
+        },
+        "fixed": true
+      },
+      {
+        "id": "chamber",
+        "kind": "housing",
+        "options": {
+          "axis": "y"
+        },
+        "size": {
+          "diameter": "chamberDiameter",
+          "length": "chamberHeight",
+          "wall": "chamberWall"
+        }
+      },
+      {
+        "id": "tank",
+        "kind": "block",
+        "size": {
+          "length": "tankSide",
+          "height": "tankHeight",
+          "width": "tankSide"
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "pipe",
+        "kind": "pipe",
+        "ends": [
+          "tank.top",
+          "chamber.output"
+        ],
+        "size": {
+          "diameter": "pipeDiameter",
+          "wall": "pipeWall"
+        }
+      },
+      {
+        "id": "bolt",
+        "kind": "bolt",
+        "size": {
+          "diameter": "boltDiameter",
+          "length": "boltLength"
+        },
+        "repeat": 3
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "base.top",
+        "to": "chamber.input"
+      },
+      {
+        "kind": "fixed",
+        "from": "base.left",
+        "to": "tank.right"
+      },
+      {
+        "kind": "fixed",
+        "from": "base.face",
+        "to": "bolt.head",
+        "offset": "boltPitch"
+      }
+    ],
+    "defining": [
+      "chamberDiameter"
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Example values",
+    "values": {
+      "baseLength": {
+        "value": 420,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Base length"
+      },
+      "baseHeight": {
+        "value": 30,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Base height"
+      },
+      "baseWidth": {
+        "value": 220,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Base width"
+      },
+      "chamberDiameter": {
+        "value": 160,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Chamber diameter"
+      },
+      "chamberHeight": {
+        "value": 140,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Chamber height"
+      },
+      "chamberWall": {
+        "value": 12,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Wall"
+      },
+      "tankSide": {
+        "value": 130,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Tank side"
+      },
+      "tankHeight": {
+        "value": 460,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Tank height"
+      },
+      "pipeDiameter": {
+        "value": 40,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Pipe diameter"
+      },
+      "pipeWall": {
+        "value": 5,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Pipe wall"
+      },
+      "boltDiameter": {
+        "value": 18,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Bolt"
+      },
+      "boltLength": {
+        "value": 44,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Bolt length"
+      },
+      "boltPitch": {
+        "value": 140,
+        "unit": "mm",
+        "basis": "sourced",
+        "source": "https://example.com/replace-with-a-published-page",
+        "label": "Bolt spacing"
+      }
+    }
+  }
+}

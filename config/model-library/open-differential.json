@@ -1,0 +1,463 @@
+{
+  "summary": "An open differential with its ring and pinion, two small gears, side gears, axles and wheels. States straight, leftTurn and rightTurn (how much the inner wheel slows is illustrative).",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "axleBearing",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "sideModule",
+            "times": 9
+          },
+          "length": {
+            "ref": "sideModule",
+            "times": 3
+          },
+          "wall": {
+            "ref": "sideModule",
+            "times": 1.5
+          }
+        },
+        "fixed": true
+      },
+      {
+        "id": "ring",
+        "kind": "crown-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth",
+          "bore": {
+            "ref": "sideModule",
+            "times": 24
+          }
+        },
+        "values": {
+          "teeth": "ringTeeth",
+          "pressureAngle": "pressureAngle"
+        },
+        "material": "brass"
+      },
+      {
+        "id": "pinion",
+        "kind": "bevel-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "pinionTeeth",
+          "pressureAngle": "pressureAngle"
+        },
+        "options": {
+          "axis": "z"
+        }
+      },
+      {
+        "id": "propShaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "sideModule",
+            "times": 6
+          },
+          "length": {
+            "ref": "sideModule",
+            "times": 20
+          }
+        },
+        "options": {
+          "axis": "z"
+        }
+      },
+      {
+        "id": "pin",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "sideModule",
+            "times": 3
+          },
+          "length": {
+            "ref": "sideModule",
+            "times": 20
+          }
+        },
+        "options": {
+          "axis": "y"
+        }
+      },
+      {
+        "id": "spider",
+        "kind": "bevel-gear",
+        "size": {
+          "module": "sideModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "spiderTeeth",
+          "pressureAngle": "pressureAngle"
+        },
+        "options": {
+          "axis": "y"
+        }
+      },
+      {
+        "id": "spider2",
+        "kind": "bevel-gear",
+        "size": {
+          "module": "sideModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "spiderTeeth",
+          "pressureAngle": "pressureAngle"
+        },
+        "options": {
+          "axis": "y"
+        }
+      },
+      {
+        "id": "left",
+        "kind": "bevel-gear",
+        "size": {
+          "module": "sideModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "sideTeeth",
+          "pressureAngle": "pressureAngle"
+        }
+      },
+      {
+        "id": "right",
+        "kind": "bevel-gear",
+        "size": {
+          "module": "sideModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "sideTeeth",
+          "pressureAngle": "pressureAngle"
+        }
+      },
+      {
+        "id": "leftAxle",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "sideModule",
+            "times": 5
+          },
+          "length": {
+            "ref": "sideModule",
+            "times": 36
+          }
+        }
+      },
+      {
+        "id": "rightAxle",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "sideModule",
+            "times": 5
+          },
+          "length": {
+            "ref": "sideModule",
+            "times": 36
+          }
+        }
+      },
+      {
+        "id": "leftWheel",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "sideModule",
+            "times": 26
+          },
+          "length": {
+            "ref": "sideModule",
+            "times": 5
+          }
+        }
+      },
+      {
+        "id": "rightWheel",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "sideModule",
+            "times": 26
+          },
+          "length": {
+            "ref": "sideModule",
+            "times": 5
+          }
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "bearing",
+        "from": "axleBearing.axis",
+        "to": "ring.middle",
+        "offset": {
+          "ref": "sideModule",
+          "times": 10
+        }
+      },
+      {
+        "kind": "bevel-mesh",
+        "from": "ring.middle",
+        "to": "pinion.middle",
+        "options": {
+          "apex": "+",
+          "side": "+"
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "pinion.middle",
+        "to": "propShaft.middle",
+        "offset": {
+          "ref": "sideModule",
+          "times": -13
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "ring.middle",
+        "to": "pin.middle",
+        "offset": {
+          "ref": "gearModule",
+          "times": 5.5
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "pin.middle",
+        "to": "spider.middle",
+        "rise": {
+          "ref": "sideModule",
+          "times": -8
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "pin.middle",
+        "to": "spider2.middle",
+        "rise": {
+          "ref": "sideModule",
+          "times": 8
+        }
+      },
+      {
+        "kind": "carried",
+        "from": "ring.middle",
+        "to": "spider.middle"
+      },
+      {
+        "kind": "carried",
+        "from": "ring.middle",
+        "to": "spider2.middle"
+      },
+      {
+        "kind": "bevel-mesh",
+        "from": "left.middle",
+        "to": "spider.middle",
+        "options": {
+          "apex": "+",
+          "side": "+"
+        }
+      },
+      {
+        "kind": "bevel-mesh",
+        "from": "right.middle",
+        "to": "spider.middle",
+        "options": {
+          "apex": "-",
+          "side": "+"
+        }
+      },
+      {
+        "kind": "bevel-mesh",
+        "from": "left.middle",
+        "to": "spider2.middle",
+        "options": {
+          "apex": "+",
+          "side": "-"
+        }
+      },
+      {
+        "kind": "bevel-mesh",
+        "from": "right.middle",
+        "to": "spider2.middle",
+        "options": {
+          "apex": "-",
+          "side": "-"
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "left.middle",
+        "to": "leftAxle.middle",
+        "offset": {
+          "ref": "sideModule",
+          "times": -19
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "right.middle",
+        "to": "rightAxle.middle",
+        "offset": {
+          "ref": "sideModule",
+          "times": 19
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "leftAxle.start",
+        "to": "leftWheel.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "rightAxle.end",
+        "to": "rightWheel.middle"
+      },
+      {
+        "kind": "rolls",
+        "from": "ring.middle",
+        "to": "left.middle",
+        "options": {
+          "ratio": "1"
+        }
+      }
+    ],
+    "drives": [
+      {
+        "id": "engine",
+        "part": "pinion",
+        "action": "turn",
+        "value": "pinionSpeed"
+      }
+    ],
+    "defining": [
+      "axleRatio",
+      "ringDiameter"
+    ],
+    "states": [
+      {
+        "id": "straight",
+        "set": {
+          "ring.ratio": 1
+        }
+      },
+      {
+        "id": "leftTurn",
+        "set": {
+          "ring.ratio": 0.7
+        }
+      },
+      {
+        "id": "rightTurn",
+        "set": {
+          "ring.ratio": 1.3
+        }
+      }
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Ford 8.8 open differential",
+    "values": {
+      "axleRatio": {
+        "value": 3.73,
+        "unit": "ratio",
+        "basis": "sourced",
+        "label": "Axle ratio",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle"
+      },
+      "ringDiameter": {
+        "value": 223.5,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Ring gear",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle"
+      },
+      "ringTeeth": {
+        "value": 41,
+        "unit": "count",
+        "basis": "typical",
+        "label": "Ring gear teeth",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "pinionTeeth": {
+        "value": 11,
+        "unit": "count",
+        "basis": "typical",
+        "label": "Pinion teeth",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "sideTeeth": {
+        "value": 16,
+        "unit": "count",
+        "basis": "typical",
+        "label": "Side gear teeth",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "spiderTeeth": {
+        "value": 10,
+        "unit": "count",
+        "basis": "typical",
+        "label": "Small gear teeth",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "gearModule": {
+        "value": 5.2,
+        "unit": "mm",
+        "basis": "typical",
+        "label": "Ring tooth size",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "sideModule": {
+        "value": 5,
+        "unit": "mm",
+        "basis": "typical",
+        "label": "Small tooth size",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "pressureAngle": {
+        "value": 20,
+        "unit": "deg",
+        "basis": "typical",
+        "label": "Pressure angle",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "faceWidth": {
+        "value": 32,
+        "unit": "mm",
+        "basis": "typical",
+        "label": "Gear width",
+        "source": "https://en.wikipedia.org/wiki/Ford_8.8_axle",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "pinionSpeed": {
+        "value": 1000,
+        "unit": "rpm",
+        "basis": "illustrative",
+        "label": "Pinion speed"
+      }
+    }
+  }
+}

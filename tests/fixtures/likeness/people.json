@@ -1,0 +1,23 @@
+[
+  {
+    "id": "jose_rizal", "photo": "https://commons.wikimedia.org/wiki/File:Jose_Rizal_full.jpg",
+    "features": ["long oval face with a firm jaw", "wavy black hair with a side parting", "thin moustache", "almond eyes", "full lips", "young"],
+    "character": { "id": "jose_rizal", "role": "leader", "gender": "male", "age": "young", "build": "slim", "appearance": {
+      "hairStyle": { "style": "side-part", "color": "#17110E", "length": 1.35 },
+      "facialFeatures": { "heritage": "southeast-asian", "faceShape": "long", "jaw": "strong", "lips": "full", "eyeShape": "almond", "noseShape": "broad", "brows": "normal", "skinTone": "#B98A66", "facialHair": "mustache", "ageLines": "none" } } }
+  },
+  {
+    "id": "corazon_aquino", "photo": "https://commons.wikimedia.org/wiki/File:Corazon_Aquino_1986.jpg",
+    "features": ["short, full black hair brushed up and back", "large square glasses", "full cheeks", "pink lips", "gold earrings", "middle-aged"],
+    "character": { "id": "corazon_aquino", "role": "leader", "gender": "female", "age": "middle", "build": "average", "appearance": {
+      "hairStyle": { "style": "pompadour", "color": "#1A1412", "length": 1.4 },
+      "facialFeatures": { "heritage": "southeast-asian", "faceShape": "oval", "cheeks": "full", "lips": "medium", "eyeShape": "almond", "noseShape": "broad", "brows": "arched", "skinTone": "#CFA07E", "lipColor": "#B4485A", "ageLines": "light", "eyewear": "square" } } }
+  },
+  {
+    "id": "mahatma_gandhi", "photo": "https://commons.wikimedia.org/wiki/File:Mahatma-Gandhi,_studio,_1931.jpg",
+    "features": ["shaved grey head", "round wire glasses", "grey moustache", "deep lines", "hollow cheeks", "brown skin", "elderly and slim"],
+    "character": { "id": "mahatma_gandhi", "role": "leader", "gender": "male", "age": "elder", "build": "slim", "appearance": {
+      "hairStyle": { "style": "buzz", "color": "#8F8B86" },
+      "facialFeatures": { "heritage": "south-asian", "faceShape": "oval", "cheeks": "hollow", "lips": "medium", "noseShape": "broad", "brows": "normal", "skinTone": "#8A5D40", "facialHair": "mustache", "facialHairColor": "#8F8B86", "ageLines": "deep", "eyewear": "round" } } }
+  }
+]

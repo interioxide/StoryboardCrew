@@ -28,6 +28,9 @@ test("sfxForCameraMove maps camera movements to appropriate SFX and ignores stat
   expect(sfxForCameraMove("snap-zoom")).toBe("zoom_punch");
   expect(sfxForCameraMove("crash-zoom")).toBe("zoom_punch");
   expect(sfxForCameraMove("dolly-in")).toBe("zoom_swish");
+  expect(sfxForCameraMove("whip-push-in")).toBe("zoom_swish");
+  expect(sfxForCameraMove("whip-pull-out")).toBe("zoom_swish");
+  expect(sfxForCameraMove("portal-push-through")).toBe("whip_whoosh");
   expect(sfxForCameraMove("macro-prop-orbit")).toBe("zoom_swish");
   expect(sfxForCameraMove("orbit-left")).toBe("glide_whoosh");
   expect(sfxForCameraMove("drone-reveal")).toBe("glide_whoosh");

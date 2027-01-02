@@ -1,14 +1,15 @@
-import { test, expect } from "vitest";
+import { test, expect, onTestFinished } from "vitest";
+import { tempBundle } from "../../src/render/tempBundle.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import { buildPlan } from "../../src/render/plan.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
 import type { SceneAudio } from "../../src/render/types.js";
 import { tmp } from "./helpers.js";
+import { parseScript } from "../scriptHelpers.js";
 
 const FIXTURE_DIR = "tests/fixtures/video-16x9";
 
@@ -20,7 +21,7 @@ function pngDimensions(file: string): { width: number; height: number } {
 
 test("16:9 Three.js + GeoMap fixture parses and builds a 1920×1080 landscape plan", () => {
   const raw = JSON.parse(readFileSync(join(FIXTURE_DIR, "script.json"), "utf8"));
-  const script = ScriptJsonSchema.parse(raw);
+  const script = parseScript(raw);
   expect(script.format).toBe("landscape-16x9");
   expect(script.scenes[0]!.scene3d?.setPieces).toHaveLength(1);
   expect(script.scenes[1]!.geoMap?.highlightCountries).toEqual(["United Kingdom"]);
@@ -42,11 +43,10 @@ test("16:9 Three.js + GeoMap fixture parses and builds a 1920×1080 landscape pl
 });
 
 test.skipIf(process.env.RENDER_E2E !== "1")("16:9 and 9:16 Three.js + GeoMap fixtures render exact frame dimensions", async () => {
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
 
-  const script16 = ScriptJsonSchema.parse(JSON.parse(readFileSync(join(FIXTURE_DIR, "script.json"), "utf8")));
-  const script9 = ScriptJsonSchema.parse({ ...script16, format: "short-9x16" });
+  const script16 = parseScript(JSON.parse(readFileSync(join(FIXTURE_DIR, "script.json"), "utf8")));
+  const script9 = parseScript({ ...script16, format: "short-9x16" });
   const styleBible = loadStyleBible("channels/wizzy-en/style_bible.yaml");
 
   const pub = tmp();
@@ -63,7 +63,8 @@ test.skipIf(process.env.RENDER_E2E !== "1")("16:9 and 9:16 Three.js + GeoMap fix
 
   const plan16 = buildPlan(script16, DEFAULT_STYLE, audio, null, {}, null, styleBible);
   const plan9 = buildPlan(script9, DEFAULT_STYLE, audio, null, {}, null, styleBible);
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: pub });
+  const { serveUrl, remove } = await tempBundle({ entryPoint: "remotion/index.ts", publicDir: pub });
+  onTestFinished(remove);
   const out = tmp();
   const chromiumOptions = { gl: "angle" as const };
 

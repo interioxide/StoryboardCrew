@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "models": {
+  "tbm": {
+   "use": "tunnel-boring-machine"
+  }
+ }
+}

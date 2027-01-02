@@ -1,3 +1,6 @@
+import { stagePeople } from "../people/crowds.js";
+import { readMachineSheet } from "../script/engineeringChecks.js";
+import { readModelFile } from "../script/modelChecks.js";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -5,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { ConfigError } from "../config/errors.js";
 import type { ChannelConfig } from "../config/channel.js";
 import { framesAtFps, type StyleBible } from "../config/styleBible.js";
+import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
@@ -22,7 +26,14 @@ import { createWhisperTranscribe, ensureWhisper, type Transcribe } from "../rend
 import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
 import { ensureExtendedSfx, type ExtendedSfxName } from "../render/sfx.js";
+import { ensureWorldSfx } from "../render/worldSfx.js";
+import { soundFiles } from "../../remotion/lib/world/sounds.js";
 import { buildPlan } from "../render/plan.js";
+import { worldLens } from "../script/worldChecks.js";
+import { pathHits } from "../../remotion/lib/world/path.js";
+import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
+import { stageShoutoutImages } from "../render/shoutoutAssets.js";
+import { stagePhotoHeads } from "../render/photoHeadAssets.js";
 import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
 import { buildHeadAccentBob, expressionToMouthSet, fallbackPrestonBlair, postProcessMouthCues, runRhubarbCli } from "../render/rhubarb.js";
 import { FORMAT } from "../render/format.js";
@@ -118,10 +129,14 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       errs.forEach(e => deps.err(e));
       throw new RenderInputError(`script.json doesn't validate; fix it (npm run validate -- ${path}) before rendering`);
     }
-    const script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
     const channel = deps.channel();
     const styleBible = deps.styleBible ? deps.styleBible() : undefined;
-    const pronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
+    const { script } = resolveAutoCameras(ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8"))), styleBible?.camera);
+    const channelPronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
+    const pronunciation =
+      channelPronunciation || script.pronunciation
+        ? { ...(channelPronunciation ?? {}), ...(script.pronunciation ?? {}) }
+        : undefined;
     const drawable = new Set<string>(DRAWABLE_POSES);
     for (const pose of new Set([...channel.narrator.poses, ...script.scenes.map(s => s.pose)]))
       if (!drawable.has(pose))
@@ -143,6 +158,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       dir: r, voice: channel.voice, synth: deps.synth(channel.voice), run: deps.run, seconds: deps.seconds, force, log,
       ...(pronunciation ? { pronunciation } : {}),
       ...(voiceChain ? { voiceChain } : {}),
+      // Tagalog channels pronounce calendar day numbers as cardinals ("December 1" -> "December one").
+      ...(channel.channel.language === "tl" ? { cardinalDates: true } : {}),
       // A Tagalog ElevenLabs voice reads "March twenty twenty five" as "Marso dalawang libo...": voice dates as English pieces.
       ...(channel.voice.engine === "elevenlabs" && channel.channel.language === "tl" ? { englishDates: true } : {}),
     };
@@ -212,19 +229,54 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const sfx = await deps.sfx();
     mkdirSync(join(pub, "sfx"), { recursive: true });
     for (const [name, file] of Object.entries(sfx)) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
+    const autoModels = new Set<string>();
+    const screenImages = new Set<string>();
     for (const s of script.scenes) {
+      const isHistoric =
+        s.scene3d?.era === "ancient" ||
+        s.scene3d?.era === "medieval" ||
+        s.scene3d?.era === "renaissance" ||
+        s.scene3d?.era === "early-modern";
       for (const prop of s.scene3d?.props ?? []) {
-        if (prop.type === "model" && prop.model) {
-          const src = join("assets/models", `${prop.model}.glb`);
-          if (existsSync(src)) {
-            mkdirSync(join(pub, "models"), { recursive: true });
-            copyFileSync(src, join(pub, "models", `${prop.model}.glb`));
-          }
+        if (prop.type === "model" && prop.model) autoModels.add(prop.model);
+        if (prop.screenImage) screenImages.add(prop.screenImage);
+        if (prop.type === "wooden-skiff") autoModels.add("wooden-boat");
+        if (prop.type === "car") autoModels.add("sedan-car");
+        if (prop.type === "ship") autoModels.add(isHistoric ? "sail-ship" : "cruise-ship");
+        if (prop.type === "warship") autoModels.add(isHistoric ? "galleon-ship" : "battleship");
+      }
+      for (const sp of s.scene3d?.setPieces ?? []) {
+        for (const part of sp.parts ?? []) {
+          if (part.image) screenImages.add(part.image);
         }
+      }
+      if (
+        (s.characters ?? []).some(c => Boolean(c.mount)) ||
+        (s.scene3d?.animals ?? []).some(a => a.species === "horse")
+      ) {
+        autoModels.add("horse-animated");
+      }
+    }
+    for (const modelId of autoModels) {
+      const src = join("assets/models", `${modelId}.glb`);
+      if (existsSync(src)) {
+        mkdirSync(join(pub, "models"), { recursive: true });
+        copyFileSync(src, join(pub, "models", `${modelId}.glb`));
+      }
+    }
+    for (const imgFile of screenImages) {
+      const src = join("assets/images", imgFile);
+      if (existsSync(src)) {
+        mkdirSync(join(pub, "images"), { recursive: true });
+        copyFileSync(src, join(pub, "images", imgFile));
       }
     }
     // Overlays are per video only; a per-video ending overrides the channel's (channel.json ending).
-    const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled });
+    const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, models: readModelFile(dir).file, imperial: channel.units.imperial, notes: channel.engineeringNotes });
+    stagePeople(plan, pub);
+    if (plan.world) for (const [name, file] of Object.entries(await ensureWorldSfx(deps.run, soundFiles([...plan.sfx, ...(plan.loops ?? [])])))) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
+    // Checked again here, as real speech moves the camera's stops.
+    if (plan.world) for (const h of pathHits(plan.world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE, plan.format))) deps.log(`warning: with this voice the camera passes through "${h.thing}" after the stop on "${h.stop.look}" (scene ${h.stop.scene})`);
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {
@@ -239,6 +291,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";
     }
+    stageShoutoutImages(plan, dir, pub);
+    stagePhotoHeads(plan, dir, pub);
     const planPath = join(r, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan, null, 2));
     log(`plan: ${plan.scenes.length} scenes, ${(plan.durationFrames / plan.fps).toFixed(1)} s`);
@@ -285,17 +339,18 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const usedAssets = [
       ...(track ? [`assets/music/${track}`] : []),
       ...(script.scenes.some(s => (s.characters?.length ?? 0) > 0) ? ["config/rig.json"] : []),
-      "@fontsource/montserrat",
+      "@fontsource/poppins",
       ".cache/sfx/pop.wav",
     ];
     const ledger = styleBible ? loadLicenseLedger() : [];
     const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
     const briefPath = join(dir, "brief.md");
-    const hideNames = existsSync(briefPath) && /^Names:\s*hide-all\b/im.test(readFileSync(briefPath, "utf8"));
+    // The raw topic may hold a name or a year, so these modes use the publisher's title instead.
+    const hideTopic = existsSync(briefPath) && /^Names:\s*hide-(all|dates)\b/im.test(readFileSync(briefPath, "utf8"));
     const hookProps = (script.scenes[0]?.templateProps ?? {}) as Record<string, unknown>;
-    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? (hideNames ? script.metadata.title : script.topic);
+    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? (hideTopic ? script.metadata.title : script.topic);
     const chapters = chaptersBlock(plan.scenes, plan.fps, introTitle, plan.durationFrames);
-    writeFileSync(upload, uploadText(script.metadata, attributionBlock, hideNames ? undefined : script.topic, chapters));
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock, hideTopic ? undefined : script.topic, chapters));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);

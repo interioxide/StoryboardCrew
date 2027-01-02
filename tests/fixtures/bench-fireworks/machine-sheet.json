@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "name": "Aerial shell",
+ "values": {
+  "shell": {
+   "value": 146,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Shell width"
+  },
+  "bore": {
+   "value": 154,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Mortar bore"
+  },
+  "tube": {
+   "value": 900,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Mortar length"
+  },
+  "burstHeight": {
+   "value": 180,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Burst height"
+  },
+  "burstWidth": {
+   "value": 130,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Burst width"
+  }
+ }
+}

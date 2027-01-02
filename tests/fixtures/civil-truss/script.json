@@ -1,0 +1,105 @@
+{
+ "version": 1,
+ "slug": "civil-truss",
+ "topic": "Truss",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "As a truck crosses, each member of the truss is pulled or pushed.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Truss_bridge",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A truss",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "As a truck crosses, each member of the truss is pulled or pushed.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Truss_bridge"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "truss",
+     "azimuth": 6,
+     "forces": {
+      "atPct": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Its sag is tiny, so here it is drawn many times larger than real.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Truss_bridge"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "truss",
+     "azimuth": 6,
+     "forces": {
+      "atPct": 0
+     },
+     "exaggerate": {
+      "of": "bending",
+      "times": 20
+     },
+     "motion": {
+      "holdAtPct": 0.5
+     },
+     "labels": [
+      {
+       "part": "truck",
+       "text": "Truck",
+       "atPct": 0.05
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

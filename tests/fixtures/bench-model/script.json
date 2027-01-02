@@ -1,0 +1,64 @@
+{
+ "version": 1,
+ "slug": "bench-model",
+ "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Why did London's great fire spread so fast across the timber city?",
+  "measuredSeconds": 3.8
+ },
+ "narrationSeconds": 18,
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "The engine turns",
+   "template": "character-bullets",
+   "pose": "surprised",
+   "templateProps": {},
+   "onScreenText": [
+    "Look"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "grid",
+     "cut": {
+      "parts": [
+       "plate"
+      ],
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "shaft",
+       "text": "Shaft"
+      },
+      {
+       "part": "plate",
+       "text": "Plate"
+      }
+     ]
+    }
+   },
+   "characters": []
+  }
+ ],
+ "metadata": {
+  "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+  "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+  "hashtags": [
+   "#history",
+   "#london",
+   "#GreatFireOfLondon"
+  ],
+  "thumbnailText": "Four days burning",
+  "heroSceneId": "s1"
+ }
+}

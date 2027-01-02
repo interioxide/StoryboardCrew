@@ -1,5 +1,11 @@
 import type { CharacterSpec, DressingItemSpec, DressingKind, Scene3dSpec } from "../../src/script/scriptJson.js";
 
+/** Grounding & dimensional specs for sculpted vehicles (bottom of every tire sits exactly at y = 0). */
+export const VEHICLE_SPECS = {
+  sedan: { wheelRadius: 0.44, wheelCenterY: 0.44, length: 4.64, height: 1.96, width: 2.24 },
+  motorcycle: { wheelRadius: 0.42, wheelCenterY: 0.42, length: 2.55, height: 1.42, width: 0.86 },
+} as const;
+
 /** [width, height, depth] in world units at character scale (1 m ≈ 1.5 units). */
 export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> = {
   sofa: [3.2, 1.3, 1.4],
@@ -29,15 +35,27 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
   fence: [3.0, 1.4, 0.1],
   bush: [1.5, 1.1, 1.2],
   flowers: [1.6, 0.72, 1.1],
-  car: [4.5, 2.1, 2.4],
+  car: [4.64, 1.96, 2.24],
+  motorcycle: [2.55, 1.42, 0.86],
   streetlight: [0.4, 6.0, 0.4],
   "trash-can": [0.7, 1.3, 0.7],
   crate: [1.0, 1.0, 1.0],
   "electric-fan": [0.78, 1.88, 0.65],
+  chandelier: [1.85, 2.8, 1.85],
 };
 
-/** Wall-mounted kinds: `pos` is their centre on the wall, not a floor base. */
-export const WALL_DRESSING = new Set<DressingKind>(["poster", "calendar", "wall-phone", "clock", "window", "sticky-note"]);
+/** Wall-mounted or ceiling-hung kinds: `pos` is their anchor height, not a floor base. */
+export const WALL_DRESSING = new Set<DressingKind>(["poster", "calendar", "wall-phone", "clock", "window", "sticky-note", "chandelier"]);
+
+/** Items on or against a room's back wall, as [x, y, half width, half height], so windows are not cut behind them. */
+export function hungOnBackWall(items: Pick<DressingItemSpec, "kind" | "pos" | "scale">[]): [number, number, number, number][] {
+  const tall = new Set<DressingKind>(["door", "bookshelf", "fridge"]);
+  return items.filter(d => d.pos[2] < -7.4 && d.kind !== "chandelier" && (WALL_DRESSING.has(d.kind) || tall.has(d.kind))).map(d => {
+    const [w, h] = DRESSING_FOOTPRINT[d.kind];
+    const sc = d.scale ?? 1;
+    return [d.pos[0], d.pos[1] + (tall.has(d.kind) ? (h * sc) / 2 : 0), (w * sc) / 2, (h * sc) / 2];
+  });
+}
 
 /** Top of the floor dressing item covering ground point (x, z) — e.g. a bed for a character lying in it — else 0. */
 export function surfaceHeightAt(items: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">[], x: number, z: number): number {
@@ -361,4 +379,17 @@ export function hiddenShowcaseDressingIndices(
     if (sightlines.some(s => dressingBlocksSightline(d, s.pos, s.lookAt))) hidden.add(i);
   });
   return hidden;
+}
+
+/**
+ * Which pieces can be drawn together: the same thing in the same colour, two or more of it. `variant` tells apart those
+ * whose shape differs. Answers lists of indices; whatever is in none is drawn on its own.
+ */
+export function repeats(items: readonly DressingItemSpec[], hidden: ReadonlySet<number> | undefined, variant: (index: number) => string | null): number[][] {
+  const same = new Map<string, number[]>();
+  items.forEach((d, i) => {
+    const v = hidden?.has(i) || d.text || d.screenMotif || d.screenSubject || d.screenLines?.length ? null : variant(i);
+    if (v !== null) same.set(`${d.kind}|${d.color ?? ""}|${v}`, [...(same.get(`${d.kind}|${d.color ?? ""}|${v}`) ?? []), i]);
+  });
+  return [...same.values()].filter(own => own.length > 1);
 }

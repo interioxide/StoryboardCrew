@@ -1,0 +1,216 @@
+{
+  "summary": "A thin arch dam curved toward its reservoir, carrying the push into the valley walls.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "rock",
+        "kind": "foundation",
+        "size": {
+          "length": "rockLength",
+          "height": "rockDepth",
+          "width": "damWidth"
+        },
+        "fixed": true
+      },
+      {
+        "id": "dam",
+        "kind": "arch-dam",
+        "size": {
+          "span": "span",
+          "rise": "rise",
+          "thickness": "base",
+          "height": "sill"
+        }
+      },
+      {
+        "id": "wallFar",
+        "kind": "block",
+        "size": {
+          "length": "abutment",
+          "height": "sill",
+          "width": "abutment"
+        },
+        "material": "soil"
+      },
+      {
+        "id": "reservoir",
+        "kind": "arch-water",
+        "size": {
+          "length": "poolLength",
+          "depth": "waterDepth",
+          "width": "span",
+          "rise": "rise"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "rock.top",
+        "to": "dam.base"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.top",
+        "to": "wallFar.base",
+        "forward": "farZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.top",
+        "to": "reservoir.base",
+        "offset": "poolAt"
+      }
+    ],
+    "dam": {
+      "type": "arch",
+      "body": "dam",
+      "water": "reservoir",
+      "depth": "waterDepth",
+      "width": "damWidth",
+      "sill": "sill",
+      "base": "base",
+      "crest": "crest",
+      "flow": {
+        "area": "reservoirArea",
+        "top": "top",
+        "inflow": "inflow",
+        "gates": "gateFlow",
+        "turbines": "turbineFlow"
+      }
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Arch Dam",
+    "values": {
+      "waterDepth": {
+        "value": 90,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Water depth"
+      },
+      "damWidth": {
+        "value": 120,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Valley width"
+      },
+      "crest": {
+        "value": 18,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Crest width"
+      },
+      "poolLength": {
+        "value": 150,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Reservoir shown"
+      },
+      "top": {
+        "value": 96,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Fullest level"
+      },
+      "reservoirArea": {
+        "value": 2000000,
+        "unit": "m2",
+        "basis": "illustrative",
+        "label": "Reservoir area"
+      },
+      "inflow": {
+        "value": 400,
+        "unit": "m3/s",
+        "basis": "illustrative",
+        "label": "Inflow"
+      },
+      "gateFlow": {
+        "value": 3000,
+        "unit": "m3/s",
+        "basis": "illustrative",
+        "label": "Gate flow"
+      },
+      "turbineFlow": {
+        "value": 400,
+        "unit": "m3/s",
+        "basis": "illustrative",
+        "label": "Turbine flow"
+      },
+      "push": {
+        "unit": "MN",
+        "basis": "derived",
+        "label": "Water push",
+        "formula": "waterPush"
+      },
+      "bottom": {
+        "unit": "kPa",
+        "basis": "derived",
+        "label": "Pressure at the bottom",
+        "formula": "bottomPressure"
+      },
+      "base": {
+        "value": 18,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wall thickness"
+      },
+      "sill": {
+        "value": 96,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Crest height"
+      },
+      "span": {
+        "value": 120,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Valley width"
+      },
+      "rise": {
+        "value": 35,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Curve"
+      },
+      "rockDepth": {
+        "value": 12,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Rock"
+      },
+      "rockLength": {
+        "value": 260,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Rock shown"
+      },
+      "abutment": {
+        "value": 30,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Valley wall"
+      },
+      "half": {
+        "value": 68,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wall position"
+      },
+      "poolAt": {
+        "value": -75,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Reservoir position"
+      },
+      "farZ": {
+        "value": -75,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Far wall position"
+      }
+    }
+  }
+}

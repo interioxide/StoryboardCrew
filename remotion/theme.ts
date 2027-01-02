@@ -1,14 +1,19 @@
 import type { PlanLayout, RenderPlan } from "../src/render/types.js";
-import "@fontsource/nunito/800.css";
-import "@fontsource/nunito/900.css";
-import "@fontsource/montserrat/800.css";
-import "@fontsource/montserrat/900.css";
+import "@fontsource/inter/800.css";
+import "@fontsource/inter/900.css";
+import "@fontsource/poppins/400.css";
+import "@fontsource/poppins/700.css";
+import "@fontsource/poppins/800.css";
+import "@fontsource/poppins/900.css";
+import "@fontsource/oswald/700.css";
 import { loadDocFonts } from "./lib/docTexture";
 
-export const FONT = "Nunito, 'Arial Rounded MT Bold', sans-serif";
-export const FONT_FAMILY = "Nunito";
-export const CAPTION_FONT = "'Montserrat', 'Nunito', 'Arial Black', sans-serif";
-export const CAPTION_FONT_FAMILY = "Montserrat";
+export const FONT = "'Inter', 'Helvetica Neue', Arial, sans-serif";
+export const FONT_FAMILY = "Inter";
+export const CAPTION_FONT = "'Poppins', 'Inter', 'Arial Black', sans-serif";
+export const CAPTION_FONT_FAMILY = "Poppins";
+export const THUMBNAIL_FONT = "'Oswald', 'Poppins', 'Arial Narrow', sans-serif";
+export const THUMBNAIL_FONT_FAMILY = "Oswald";
 
 /** Loads the bundled fonts once; components wait for them before measuring text. */
 export const fontsReady: Promise<void> = Promise.all([
@@ -16,6 +21,9 @@ export const fontsReady: Promise<void> = Promise.all([
   document.fonts.load(`800 80px ${FONT_FAMILY}`),
   document.fonts.load(`900 60px ${CAPTION_FONT_FAMILY}`),
   document.fonts.load(`800 60px ${CAPTION_FONT_FAMILY}`),
+  document.fonts.load(`700 24px ${CAPTION_FONT_FAMILY}`),
+  document.fonts.load(`400 24px ${CAPTION_FONT_FAMILY}`),
+  document.fonts.load(`700 80px ${THUMBNAIL_FONT_FAMILY}`),
   // Document-reveal fonts load up front: a 3D canvas frame is drawn before a late font could arrive.
   loadDocFonts(),
 ]).then(() => undefined, () => undefined);

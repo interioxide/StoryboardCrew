@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { dressingBlocksSightline, footprintPush, hiddenShowcaseDressingIndices, layoutDressing, resolveDressingLayout, snapToTabletopY, tabletopSurfaceAt } from "../../remotion/lib/dressing.js";
 import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
-import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
 import type { DressingItemSpec } from "../../src/script/scriptJson.js";
 
 const item = (kind: DressingItemSpec["kind"], pos: [number, number, number], extra: Partial<DressingItemSpec> = {}) => ({ kind, pos, ...extra }) as DressingItemSpec;
@@ -60,7 +60,7 @@ describe("dressing layout", () => {
   });
 
   test("furniture is pushed out of a set piece, and a seated character moves with its chair", () => {
-    const s3 = Scene3dSchema.parse({
+    const s3 = parseScene3d({
       setPieces: [{ name: "counter", pos: [0, 0, 0], parts: [{ shape: "box", size: [2, 1.2, 1], pos: [0, 0.6, 0], color: "#7A4E2D" }] }],
       dressing: [{ kind: "chair", pos: [0, 0, 0.7] }],
     });
@@ -87,6 +87,7 @@ describe("dressing layout", () => {
 
 import { readFileSync } from "node:fs";
 import { sceneWarnings } from "../../src/script/checks.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 describe("layout validation", () => {
   const raw = () => JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));

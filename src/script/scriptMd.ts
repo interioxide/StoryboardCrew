@@ -4,6 +4,7 @@ export class ScriptFormatError extends Error {
   override name = "ScriptFormatError";
 }
 
+import { TURNS, type Turn } from "./markup.js";
 import { ON_SCREEN_KINDS, type OnScreenKind } from "./markup.js";
 export { CTA_KINDS, ON_SCREEN_KINDS, type CtaKind, type OnScreenKind } from "./markup.js";
 
@@ -14,8 +15,9 @@ export type OnScreenItem = { kind: OnScreenKind | ""; text: string };
  * chapter: long-form only — this beat opens a new chapter (a re-hook) with this title.
  * direction: optional non-spoken cinematic note (mood, visual/audio intent) for scene-director & audio-engineer.
  * onScreen: scripted on-screen text for this beat. cta: this beat is a call to action (raw value; checks validate it).
+ * turns: one-take videos — what this beat brings to the chain, in order; an unknown word is kept in badTurns.
  */
-export type Beat = { id: string; text: string; sources: string[]; chapter?: string; direction?: string; onScreen?: OnScreenItem[]; cta?: string };
+export type Beat = { id: string; text: string; sources: string[]; chapter?: string; direction?: string; onScreen?: OnScreenItem[]; cta?: string; turns?: Turn[]; badTurns?: string[] };
 export type ParsedScript = {
   topic: string;
   status: "draft" | "approved";
@@ -23,6 +25,7 @@ export type ParsedScript = {
   /** Not spoken: 3–8 big words shown over the hook (`TitleCard:` line in ## Hook). */
   titleCard?: string;
   beats: Beat[];
+  shoutout?: string | null;
   outro: string | null;
   checks: Record<string, number>;
   narrationHash: string | null;
@@ -53,6 +56,7 @@ function parseBeats(body: string): Beat[] {
       let chapter: string | undefined;
       let direction: string | undefined;
       let cta: string | undefined;
+      const turns: Turn[] = [], badTurns: string[] = [];
       const onScreen: OnScreenItem[] = [];
       for (const line of lines.slice(1)) {
         const m = line.match(/^\s*Sources:\s*(.*)$/i);
@@ -60,7 +64,9 @@ function parseBeats(body: string): Beat[] {
         const dir = line.match(/^\s*Direction:\s*(.*)$/i);
         const os = line.match(/^\s*OnScreen:\s*(.*)$/i);
         const ct = line.match(/^\s*Cta:\s*(.*)$/i);
-        if (m) sources = m[1].split(/[,\s]+/).filter(Boolean);
+        const tn = line.match(/^\s*Turn:\s*(.*)$/i);
+        if (tn) for (const t of tn[1]!.toLowerCase().split(/[,\s]+/).filter(Boolean)) (TURNS as readonly string[]).includes(t) ? turns.push(t as Turn) : badTurns.push(t);
+        else if (m) sources = m[1].split(/[,\s]+/).filter(Boolean);
         else if (ch) chapter = clean(ch[1]) || undefined;
         else if (dir) direction = clean(dir[1]) || undefined;
         else if (os) onScreen.push(parseOnScreen(os[1]));
@@ -75,6 +81,8 @@ function parseBeats(body: string): Beat[] {
         ...(direction ? { direction } : {}),
         ...(onScreen.length ? { onScreen } : {}),
         ...(cta ? { cta } : {}),
+        ...(turns.length ? { turns } : {}),
+        ...(badTurns.length ? { badTurns } : {}),
       };
     });
 }
@@ -115,13 +123,14 @@ export function parseScriptMd(md: string): ParsedScript {
   if (!sec.has("beats")) throw new ScriptFormatError('missing "## Beats" section');
   const beats = parseBeats(sec.get("beats")!);
   if (beats.length === 0) throw new ScriptFormatError('"## Beats" has no "### b1" beats');
+  const shoutoutText = clean(sec.get("shoutout") ?? "");
   const outroText = clean(sec.get("outro") ?? "");
   const tc = titleCard !== undefined ? clean(titleCard) : "";
-  return { topic, status: statusRaw, hook, ...(tc ? { titleCard: tc } : {}), beats, outro: outroText || null, checks: parseChecks(sec.get("checks")), narrationHash: parseHash(sec.get("checks")) };
+  return { topic, status: statusRaw, hook, ...(tc ? { titleCard: tc } : {}), beats, shoutout: shoutoutText || null, outro: outroText || null, checks: parseChecks(sec.get("checks")), narrationHash: parseHash(sec.get("checks")) };
 }
 
 export function narrationParts(s: ParsedScript): string[] {
-  return [s.hook, ...s.beats.map(b => b.text), ...(s.outro ? [s.outro] : [])];
+  return [s.hook, ...s.beats.map(b => b.text), ...(s.shoutout ? [s.shoutout] : []), ...(s.outro ? [s.outro] : [])];
 }
 
 export function computeNarrationHash(s: ParsedScript): string {

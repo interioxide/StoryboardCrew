@@ -1,23 +1,31 @@
+import { shouldSmoothSwoop } from "../../remotion/lib/camera3d.js";
 import { evaluateActor3d, SLOT_X, STAGE_EDGE, TRAVEL_MODES, type Actor3dState } from "../../remotion/lib/actor3d.js";
 import { sceneCamera, type CameraStyle } from "../../remotion/lib/sceneCamera.js";
 import { slowmoFrame } from "../../remotion/lib/slowmo.js";
-import { stageCast, withResolvedDressing } from "../../remotion/lib/stageCast.js";
+import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { collectSceneObstacles, seatHold } from "../../remotion/lib/obstacles3d.js";
+import { seatPlaceOf, stageCast, withResolvedDressing } from "../../remotion/lib/stageCast.js";
 import type { CharacterSpec, Scene3dSpec, ScriptJson } from "./scriptJson.js";
 import { parseTaggedNarration } from "./tags.js";
 
 /** How a character ended the previous scene, for one marked `continues`. */
 export type CarriedState = {
   action: CharacterSpec["action"];
+  gesture?: CharacterSpec["gesture"];
   expression: CharacterSpec["expression"];
   fx?: CharacterSpec["fx"];
   /** Seconds the action had already been playing when this scene starts. */
   elapsedSec: number;
+  /** Seconds the gesture overlay had already been playing when this scene starts. */
+  gestureElapsedSec?: number;
   /** Seconds already played in the scenes before, so steps and swaying cloth don't restart. */
   clockSec?: number;
   /** Where the last scene left them, when this one is in the same place. */
   from?: { x: number; z: number };
   /** Still travelling as this scene starts: world units per second. */
   move?: { vx: number; vz: number; mode: Actor3dState["moveMode"] };
+  /** They were at their seat as the last scene ended, in the same place: standing there, they still belong to it. */
+  seat?: true;
   /** Walking into a new place: how far ahead of them [x, z] the camera first looks. */
   lead?: [number, number];
 };
@@ -77,7 +85,7 @@ function carriedLook(before: CharacterSpec, c: CharacterSpec): Partial<Character
   const palette = { ...before.palette, ...c.palette };
   const prop = c.prop !== "none" || c.appearance?.weaponOrProp ? c.prop : before.prop;
   const look: Partial<CharacterSpec> = { prop };
-  for (const k of ["build", "costume", "hair", "facialHair", "age", "eyewear"] as const) {
+  for (const k of ["build", "costume", "hair", "facialHair", "age", "eyewear", "facingMode"] as const) {
     const v = c[k] ?? before[k];
     if (v !== undefined) Object.assign(look, { [k]: v });
   }
@@ -88,14 +96,19 @@ function carriedLook(before: CharacterSpec, c: CharacterSpec): Partial<Character
 
 /** The state a character is in when its scene ends. Reactions must already be timed with `atPct`. */
 function endState(c: PlannedCharacter, durationSec: number): CarriedState {
-  let { action, expression, fx } = c;
+  let { action, gesture, expression, fx } = c;
   let startedAt = 0;
+  let gestureStartedAt = 0;
   if (c.carry) {
     if (expression === DEFAULT_EXPRESSION) expression = c.carry.expression;
     fx ??= c.carry.fx;
     if (action === DEFAULT_ACTION || action === c.carry.action) {
       action = c.carry.action;
       startedAt = -c.carry.elapsedSec;
+    }
+    if ((gesture === undefined || gesture === c.carry.gesture) && c.carry.gesture) {
+      gesture = c.carry.gesture;
+      gestureStartedAt = -(c.carry.gestureElapsedSec ?? 0);
     }
   }
   for (const r of [...(c.reactions ?? [])].sort((a, b) => (a.atPct ?? 0) - (b.atPct ?? 0))) {
@@ -105,8 +118,18 @@ function endState(c: PlannedCharacter, durationSec: number): CarriedState {
       action = r.action;
       startedAt = (r.atPct ?? 0) * durationSec;
     }
+    if (r.gesture !== undefined && r.gesture !== gesture) {
+      gesture = r.gesture;
+      gestureStartedAt = (r.atPct ?? 0) * durationSec;
+    }
   }
-  return { action, expression, ...(fx ? { fx } : {}), elapsedSec: Math.max(0, durationSec - startedAt) };
+  return {
+    action,
+    ...(gesture && gesture !== "none" ? { gesture, gestureElapsedSec: Math.max(0, durationSec - gestureStartedAt) } : {}),
+    expression,
+    ...(fx ? { fx } : {}),
+    elapsedSec: Math.max(0, durationSec - startedAt),
+  };
 }
 
 /** Fastest a character is carried through a cut, in world units per second. */
@@ -114,7 +137,7 @@ const MAX_TRAVEL = 4.5;
 /** Slower than this counts as standing still. */
 const MIN_TRAVEL = 0.2;
 
-type Left = { x: number; z: number; facing: Actor3dState["facing"]; move?: NonNullable<CarriedState["move"]> };
+type Left = { seat?: true; x: number; z: number; facing: Actor3dState["facing"]; move?: NonNullable<CarriedState["move"]> };
 
 /** Where each of `ids` is as the scene hands over to `next`, and how they're moving. Worked out just past the last frame, where the next scene takes up. */
 function sceneEnd(scene: Timed & { scene3d: Scene3dSpec }, cast: PlannedCharacter[], ids: ReadonlySet<string>, next: Scene3dSpec, fps: number): Map<string, Left> {
@@ -123,6 +146,7 @@ function sceneEnd(scene: Timed & { scene3d: Scene3dSpec }, cast: PlannedCharacte
   const at = slowmoFrame(frames, frames, scene.scene3d.slowmo);
   const people = set.characters.map(c => (c.id && ids.has(c.id) ? { ...c, flowsOut: true } : c));
   const drawn = stageCast(set.scene3d, people, at, 1, frames, fps);
+  const obstacles = collectSceneObstacles(set.scene3d, 1, DRESSING_FOOTPRINT, WALL_DRESSING);
   const sameFurniture = JSON.stringify(scene.scene3d.dressing ?? []) === JSON.stringify(next.dressing ?? []);
   const out = new Map<string, Left>();
   for (const [i, c] of people.entries()) {
@@ -135,8 +159,13 @@ function sceneEnd(scene: Timed & { scene3d: Scene3dSpec }, cast: PlannedCharacte
     const travelling = speed > MIN_TRAVEL && TRAVEL_MODES.has(here.moveMode);
     // The same furniture will be nudged the same way again, taking whoever is on it along.
     const nudge = sameFurniture ? { x: (c.x ?? 0) - (cast[i]!.x ?? 0), z: (c.z ?? 0) - (cast[i]!.z ?? 0) } : { x: 0, z: 0 };
+    // Someone standing at their seat hands over the seat itself: the next scene steps them in front of it again.
+    const place = seatPlaceOf(c, obstacles, frames, fps);
+    const seat = place && seatHold(place, here.x, here.z) >= 1 ? place.at : undefined;
+    const [x, z] = seat ?? [drawn[i]!.x, drawn[i]!.z];
     out.set(c.id, {
-      x: drawn[i]!.x - nudge.x, z: drawn[i]!.z - nudge.z, facing: drawn[i]!.facing,
+      ...(seat ? { seat: true as const } : {}),
+      x: x - nudge.x, z: z - nudge.z, facing: drawn[i]!.facing,
       ...(travelling ? { move: { vx: vx * k, vz: vz * k, mode: here.moveMode } } : {}),
     });
   }
@@ -213,7 +242,7 @@ export function carryOverCharacters(scenes: readonly Timed[], view: View = DEFAU
       const carry: CarriedState = {
         ...c.carry!,
         clockSec: (before.carry?.clockSec ?? 0) + last.durationSec,
-        ...(here ? { from: { x: left.x, z: left.z } } : {}),
+        ...(here ? { from: { x: left.x, z: left.z }, ...(left.seat ? { seat: true as const } : {}) } : {}),
         ...(goesOn ? { move: left.move! } : {}),
       };
       cast[index] = { ...c, carry };
@@ -239,7 +268,7 @@ const clampSpec = (v: number) => Math.max(-12, Math.min(12, v));
  */
 export function expandGroupReactions(
   characters: CharacterSpec[],
-  groups: { atWord: number; who?: "extras" | "all"; action?: CharacterSpec["action"]; expression?: CharacterSpec["expression"]; fx?: CharacterSpec["fx"]; lookAt?: CharacterSpec["lookAt"] }[] | undefined,
+  groups: { atWord: number; who?: "extras" | "all"; action?: CharacterSpec["action"]; gesture?: CharacterSpec["gesture"]; expression?: CharacterSpec["expression"]; fx?: CharacterSpec["fx"]; lookAt?: CharacterSpec["lookAt"] }[] | undefined,
 ): CharacterSpec[] {
   if (!groups?.length) return characters;
   return characters.map(c => {
@@ -248,6 +277,7 @@ export function expandGroupReactions(
     const added = mine.map(g => ({
       atWord: g.atWord,
       ...(g.action ? { action: g.action } : {}),
+      ...(g.gesture !== undefined ? { gesture: g.gesture } : {}),
       ...(g.expression ? { expression: g.expression } : {}),
       ...(g.fx ? { fx: g.fx } : {}),
       ...(g.lookAt ? { lookAt: g.lookAt } : {}),
@@ -291,13 +321,15 @@ export function withCarriedState<T extends Estimated>(script: T): T {
         const from = planned.carry;
         if (!from) return c;
         const kept: Partial<CharacterSpec> = {};
-        for (const key of [...LOOK_KEYS, "x", "y", "z", "facing"] as const)
+        for (const key of [...LOOK_KEYS, "x", "y", "z", "facing", "facingMode"] as const)
           if (planned[key] !== undefined) Object.assign(kept, { [key]: planned[key] });
         const fx = c.fx ?? from.fx;
+        const gesture = c.gesture ?? from.gesture;
         return {
           ...c,
           ...kept,
           action: c.action === DEFAULT_ACTION ? from.action : c.action,
+          ...(gesture ? { gesture } : {}),
           expression: c.expression === DEFAULT_EXPRESSION ? from.expression : c.expression,
           ...(fx ? { fx } : {}),
         };
@@ -362,12 +394,81 @@ export function shotJoinErrors(scenes: ScriptJson["scenes"]): string[] {
   for (const [i, s] of scenes.entries()) {
     if (!s.continuesShot) continue;
     const before = scenes[i - 1];
-    if (!before) errs.push(`scene ${s.id}: continuesShot, but this is the first scene`);
-    else if (!before.scene3d || !s.scene3d) errs.push(`scene ${s.id}: continuesShot needs a 3D scene following another one`);
-    else if (!samePlace(before.scene3d, s.scene3d)) errs.push(`scene ${s.id}: continuesShot, but ${before.id} is in a different place (ground, water, enclosure and backdrop must match)`);
+    if (!before) {
+      errs.push(`scene ${s.id}: continuesShot, but this is the first scene`);
+    } else if (before.scene3d && s.scene3d) {
+      if (!samePlace(before.scene3d, s.scene3d)) {
+        errs.push(`scene ${s.id}: continuesShot, but ${before.id} is in a different place (ground, water, enclosure and backdrop must match)`);
+      }
+    } else if (before.geoMap && s.geoMap && !before.scene3d && !s.scene3d) {
+      const rBefore = before.geoMap.renderer ?? "svg";
+      const rNow = s.geoMap.renderer ?? "svg";
+      // A globe3d map is always a globe, whatever projection says.
+      const pBefore = rBefore === "globe3d" ? "globe" : (before.geoMap.projection ?? "mercator");
+      const pNow = rNow === "globe3d" ? "globe" : (s.geoMap.projection ?? "mercator");
+      const tBefore = before.geoMap.theme ?? "vice-twilight";
+      const tNow = s.geoMap.theme ?? "vice-twilight";
+      if (rBefore !== rNow) {
+        errs.push(`scene ${s.id}: continuesShot geoMap must use ${before.id}'s renderer (${rBefore}), not ${rNow}`);
+      } else if (pBefore !== pNow || tBefore !== tNow) {
+        errs.push(`scene ${s.id}: continuesShot geoMap must match ${before.id}'s projection (${pBefore}) and theme (${tBefore})`);
+      }
+    } else {
+      errs.push(`scene ${s.id}: continuesShot needs a 3D scene following another 3D scene, or a geoMap following another geoMap`);
+    }
     if (s.transition) errs.push(`scene ${s.id}: continuesShot has no cut, so it can't have a transition (${s.transition}); remove one`);
   }
   return errs;
+}
+
+/** How far something reaches from its middle, seen from above. */
+const reach = (sp: Scene3dSpec["setPieces"][number]) => Math.max(0, ...sp.parts.map(p => Math.hypot(p.pos?.[0] ?? 0, p.pos?.[2] ?? 0) + Math.max(p.size[0], p.size[2]) / 2));
+const DOORWAY_GAP_M = 1;
+
+/** Problems with scenes that have a `passage`. */
+export function passageErrors(scenes: ScriptJson["scenes"]): string[] {
+  const errs: string[] = [];
+  const isWorld = (s: Scene3dSpec | undefined) => Boolean(s && !s.machine && !s.model && !s.toilet);
+  for (const [i, s] of scenes.entries()) {
+    const p = s.passage, before = scenes[i - 1], bad = (m: string) => errs.push(`scene ${s.id}: passage ${m}`);
+    if (!p) continue;
+    if (!before) { bad("on the first scene; there is no place to come from"); continue; }
+    if (s.transition) bad(`has no cut, so it can't have a transition (${s.transition}); remove one`);
+    if (s.continuesShot) bad("and continuesShot can't go together; continuesShot is for the same place, passage for a different one");
+    const from = before.scene3d;
+    if (!from || !s.scene3d || !isWorld(from) || !isWorld(s.scene3d)) { bad("needs a 3D place following another 3D place, not a map, card, machine or model"); continue; }
+    // Two hills can have the same ground and sky, so what stands there counts too.
+    if (!s.continuesShot && samePlace(from, s.scene3d) && JSON.stringify(from.setPieces ?? []) === JSON.stringify(s.scene3d.setPieces ?? [])) bad(`joins two scenes in the same place (${before.id}); use continuesShot`);
+    if (p.through !== "doorway") {
+      if (p.at || p.size || p.turn !== undefined) bad(`through ${p.through} takes no at, size or turn; those are for a doorway`);
+    } else if (!p.at) bad(`through a doorway needs \`at\`: where the doorway stands in ${before.id}`);
+    else if (!from.enclosure && !(from.setPieces ?? []).some(sp => Math.hypot(sp.pos[0] - p.at![0], sp.pos[2] - p.at![2]) <= reach(sp) + DOORWAY_GAP_M)) bad(`puts a doorway at [${p.at.join(", ")}], where nothing stands in ${before.id}; put it on a building or wall`);
+    if (p.side && p.through !== "past") bad(`through ${p.through} takes no side; that is for going past something`);
+  }
+  return errs;
+}
+
+/** Scenes of a one-take that start with a cut. */
+export const sceneCuts = (scenes: ScriptJson["scenes"]): string[] => scenes.slice(1).filter(s => !s.continuesShot && !s.passage).map(s => s.id);
+
+/** Problems with a script that is one shot through its places. */
+export function oneTakeErrors(d: Pick<ScriptJson, "scenes" | "oneTake" | "world">, maxCuts: number): string[] {
+  if (!d.oneTake) return [];
+  if (d.world) return ['oneTake is for a shot through the places of the scenes; a script with a "world" is already one shot, so remove one of the two'];
+  const errs: string[] = [], cuts = sceneCuts(d.scenes);
+  if (d.oneTake === "one-take") errs.push(...cuts.map(id => `scene ${id}: a one-take has no cuts; add continuesShot (same place) or a passage (another place)`));
+  else if (cuts.length < 1 || cuts.length > maxCuts) errs.push(`oneTake: ${cuts.length || "no"} cut${cuts.length === 1 ? "" : "s"}${cuts.length ? ` (${cuts.join(", ")})` : ""}; "one-take-cuts" needs 1 to ${maxCuts}`);
+  for (const s of d.scenes) {
+    if (s.role === "outro" || s.role === "shoutout") errs.push(`scene ${s.id}: a one-take ends on its last picture; remove the ${s.role} scene`);
+    for (const sh of s.scene3d?.shots ?? []) if (!shouldSmoothSwoop(sh.camera as Scene3dSpec["camera"], sh.smooth)) errs.push(`scene ${s.id}: shot ${sh.camera} cuts inside a one-take; use a camera that glides and no "smooth": false`);
+  }
+  return errs;
+}
+
+/** The same way from place to place, over and over. */
+export function passageWarnings(scenes: ScriptJson["scenes"]): string[] {
+  const ways = scenes.flatMap(s => (s.passage ? [{ id: s.id, through: s.passage.through }] : []));
+  return ways.flatMap((w, i) => (i >= 2 && ways[i - 1]!.through === w.through && ways[i - 2]!.through === w.through ? [`scene ${w.id}: third passage in a row through ${w.through === "past" ? "something close" : w.through}; use another kind`] : []));
 }
 
 /** Things that would pop in or out where two scenes join as one shot. */

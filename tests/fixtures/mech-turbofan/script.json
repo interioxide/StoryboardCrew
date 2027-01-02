@@ -1,0 +1,233 @@
+{
+ "version": 1,
+ "slug": "mech-turbofan",
+ "topic": "Jet engine",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A jet engine swallows air with one big fan.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 16,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A jet engine swallows air with one big fan.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Jet engine"
+   },
+   "onScreenText": [
+    "Jet engine"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "engine",
+     "labels": [
+      {
+       "part": "fan",
+       "value": "fanDiameter",
+       "atPct": 0.1
+      },
+      {
+       "part": "spinner",
+       "text": "Spinner",
+       "atPct": 0.1
+      }
+     ],
+     "azimuth": -42,
+     "motion": {}
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Inside, nine stages squeeze the air before fuel burns in it.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Inside"
+   },
+   "onScreenText": [
+    "Inside"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "engine",
+     "labels": [
+      {
+       "part": "hpc",
+       "value": "hpcStages",
+       "atPct": 0.1
+      },
+      {
+       "part": "combustor",
+       "text": "Combustor",
+       "atPct": 0.1
+      },
+      {
+       "part": "lpt",
+       "text": "Turbine",
+       "atPct": 0.1
+      }
+     ],
+     "azimuth": 8,
+     "cut": {
+      "parts": [
+       "nacelle",
+       "boosterCase",
+       "hpcCase",
+       "combustor",
+       "hptCase",
+       "lptCase",
+       "nozzle"
+      ],
+      "axis": "z",
+      "at": 0,
+      "atPct": 0
+     },
+     "flow": true
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Air goes through the intake, the compressor, the combustor, the turbine, and out the nozzle.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Five stages"
+   },
+   "onScreenText": [
+    "Five stages"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "engine",
+     "azimuth": 8,
+     "cut": {
+      "parts": [
+       "nacelle",
+       "boosterCase",
+       "hpcCase",
+       "combustor",
+       "hptCase",
+       "lptCase",
+       "nozzle"
+      ],
+      "axis": "z",
+      "at": 0,
+      "atPct": 0
+     },
+     "highlight": [
+      {
+       "parts": [
+        "fan",
+        "spinner"
+       ],
+       "atWord": 4
+      },
+      {
+       "parts": [
+        "booster",
+        "boosterStator",
+        "hpc",
+        "hpcStator"
+       ],
+       "atWord": 6
+      },
+      {
+       "parts": [
+        "combustor"
+       ],
+       "atWord": 8
+      },
+      {
+       "parts": [
+        "hpt",
+        "hptStator",
+        "lpt",
+        "lptStator"
+       ],
+       "atWord": 10
+      },
+      {
+       "parts": [
+        "nozzle"
+       ],
+       "atWord": 14
+      }
+     ],
+     "labels": [
+      {
+       "part": "hpc",
+       "text": "Compressor",
+       "atWord": 6
+      },
+      {
+       "part": "combustor",
+       "text": "Combustor",
+       "atWord": 8
+      },
+      {
+       "part": "hpt",
+       "text": "Turbine",
+       "atWord": 10
+      },
+      {
+       "part": "nozzle",
+       "text": "Nozzle",
+       "atWord": 14
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

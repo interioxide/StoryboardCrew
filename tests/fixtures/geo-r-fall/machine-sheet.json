@@ -1,0 +1,66 @@
+{
+ "version": 1,
+ "name": "Waterfall",
+ "values": {
+  "from": {
+   "value": -150,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Upstream end"
+  },
+  "to": {
+   "value": 120,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Downstream end"
+  },
+  "lip": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Lip"
+  },
+  "height": {
+   "value": 52,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Fall height"
+  },
+  "base": {
+   "value": -20,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  },
+  "cap": {
+   "value": 12,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Hard layer"
+  },
+  "width": {
+   "value": 80,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Block width"
+  },
+  "capHardness": {
+   "value": 5,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Cap hardness"
+  },
+  "underHardness": {
+   "value": 1,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Under hardness"
+  },
+  "rate": {
+   "value": 300,
+   "unit": "mm/year",
+   "basis": "illustrative",
+   "label": "Retreat rate"
+  }
+ }
+}

@@ -69,7 +69,7 @@ export function creditFor(urls: readonly string[], max = 2): string | null {
 }
 
 /** Templates whose job is to show data, so they always carry a credit. */
-export const DATA_TEMPLATES = new Set(["data-chart", "stat-pop"]);
+export const DATA_TEMPLATES = new Set(["data-chart", "stat-pop", "size_comparison", "pictogram", "gauge", "ranking-race"]);
 
 /** Does this scene put data on screen: a data template, or a pop/list/score with a digit in it? */
 export function showsData(template: string, onScreen: readonly { kind: string; text: string }[] = []): boolean {

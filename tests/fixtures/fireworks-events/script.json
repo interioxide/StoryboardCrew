@@ -1,0 +1,609 @@
+{
+ "version": 1,
+ "slug": "fireworks-view",
+ "topic": "fireworks-view",
+ "format": "short-9x16",
+ "targetDurationSeconds": 90,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Thick magma full of gas bursts out as ash and hot cloud.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "fireworks-view",
+ "scenes": [
+  {
+   "id": "site",
+   "role": "hook",
+   "narration": "Thick magma full of gas bursts out as ash and hot cloud.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "show": [
+       {
+        "item": "lift",
+        "atPct": 0.25
+       }
+      ],
+      "shots": [
+       {
+        "look": "site",
+        "move": "drift"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "muzzle",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "show": [
+       {
+        "item": "lift",
+        "atPct": 0.25
+       }
+      ],
+      "shots": [
+       {
+        "look": "mortar",
+        "move": "push"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "lifted",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "show": [
+       {
+        "item": "open"
+       },
+       {
+        "item": "lift",
+        "atPct": 0.3
+       }
+      ],
+      "shots": [
+       {
+        "look": "tube",
+        "move": "drift"
+       }
+      ]
+     },
+     "labels": [
+      {
+       "part": "lift",
+       "text": "Lift Charge",
+       "untilPct": 0.5
+      },
+      {
+       "part": "tube",
+       "text": "Closed Mortar Tube"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "climbs",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "show": [
+       {
+        "item": "lift",
+        "atPct": 0.3
+       },
+       {
+        "item": "burst",
+        "atPct": 0.85
+       }
+      ],
+      "shots": [
+       {
+        "look": "climb",
+        "move": "follow"
+       },
+       {
+        "look": "sky",
+        "move": "drift",
+        "atPct": 0.6,
+        "join": true
+       }
+      ]
+     },
+     "labels": [
+      {
+       "part": "casing",
+       "text": "Cardboard Shell",
+       "untilPct": 0.55
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "fused",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "show": [
+       {
+        "item": "open"
+       },
+       {
+        "item": "fuse",
+        "atPct": 0.2
+       }
+      ],
+      "shots": [
+       {
+        "look": "fuse",
+        "move": "drift"
+       }
+      ]
+     },
+     "labels": [
+      {
+       "part": "fuse",
+       "text": "Time-Delay Fuse"
+      },
+      {
+       "part": "charge",
+       "text": "Burst Charge"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "metals",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "colours": [
+       "red",
+       "green",
+       "yellow",
+       "blue"
+      ],
+      "show": [
+       {
+        "item": "glow",
+        "atPct": 0.15
+       },
+       {
+        "item": "bleach",
+        "atPct": 0.6
+       }
+      ],
+      "shots": [
+       {
+        "look": "stars",
+        "move": "push"
+       }
+      ]
+     },
+     "labels": [
+      {
+       "part": "stars",
+       "spot": "star-1",
+       "text": "Strontium · Pula",
+       "atPct": 0.15
+      },
+      {
+       "part": "stars",
+       "spot": "star-2",
+       "text": "Barium · Berde",
+       "atPct": 0.22999999999999998
+      },
+      {
+       "part": "stars",
+       "spot": "star-3",
+       "text": "Sodium · Dilaw",
+       "atPct": 0.31
+      },
+      {
+       "part": "stars",
+       "spot": "star-4",
+       "text": "Copper · Asul",
+       "atPct": 0.39
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "hearts",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "pattern": "heart",
+      "colours": [
+       "red",
+       "gold"
+      ],
+      "show": [
+       {
+        "item": "burst",
+        "atPct": 0.1
+       }
+      ],
+      "bursts": [
+       {
+        "pattern": "heart",
+        "colours": [
+         "purple"
+        ],
+        "tilt": 80,
+        "at": [
+         -0.75,
+         0.3
+        ],
+        "atPct": 0.2
+       },
+       {
+        "pattern": "ring",
+        "colours": [
+         "green",
+         "silver"
+        ],
+        "tilt": 35,
+        "at": [
+         0.75,
+         0.25
+        ],
+        "atPct": 0.3
+       }
+      ],
+      "shots": [
+       {
+        "look": "display",
+        "move": "drift"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "glowing",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "colours": [
+       "red"
+      ],
+      "show": [
+       {
+        "item": "burst",
+        "atPct": 0.2
+       }
+      ],
+      "shots": [
+       {
+        "look": "site",
+        "move": "drift"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "finale",
+   "role": "body",
+   "narration": "The mountain is one part of a much larger volcano below.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "night",
+    "model": {
+     "name": "f",
+     "fireworks": {
+      "colours": [
+       "gold"
+      ],
+      "pattern": "willow",
+      "show": [
+       {
+        "item": "burst",
+        "atPct": 0.1
+       }
+      ],
+      "bursts": [
+       {
+        "pattern": "peony",
+        "colours": [
+         "red",
+         "gold"
+        ],
+        "at": [
+         -0.7,
+         0.2
+        ],
+        "atPct": 0.12
+       },
+       {
+        "pattern": "chrysanthemum",
+        "colours": [
+         "blue",
+         "silver"
+        ],
+        "at": [
+         0.7,
+         0.3
+        ],
+        "atPct": 0.15
+       },
+       {
+        "pattern": "ring",
+        "colours": [
+         "green"
+        ],
+        "at": [
+         -0.5,
+         -0.4
+        ],
+        "atPct": 0.2
+       },
+       {
+        "pattern": "peony",
+        "colours": [
+         "purple"
+        ],
+        "at": [
+         0.6,
+         -0.35
+        ],
+        "atPct": 0.25
+       },
+       {
+        "pattern": "heart",
+        "colours": [
+         "red"
+        ],
+        "at": [
+         0,
+         0.5
+        ],
+        "atPct": 0.3
+       },
+       {
+        "pattern": "willow",
+        "colours": [
+         "silver"
+        ],
+        "at": [
+         -0.9,
+         -0.1
+        ],
+        "atPct": 0.35
+       },
+       {
+        "pattern": "peony",
+        "colours": [
+         "orange"
+        ],
+        "at": [
+         0.95,
+         -0.05
+        ],
+        "atPct": 0.4
+       },
+       {
+        "pattern": "chrysanthemum",
+        "colours": [
+         "yellow"
+        ],
+        "at": [
+         0.2,
+         -0.5
+        ],
+        "atPct": 0.45
+       }
+      ],
+      "shots": [
+       {
+        "look": "display",
+        "move": "pull-back"
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

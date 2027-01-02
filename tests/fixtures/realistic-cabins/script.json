@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "slug": "realistic-cabins",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "landscape-16x9",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "role": "hook",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "sit_idle",
+          "prop": "none",
+          "x": -0.82,
+          "z": -0.9,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "a",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "shot": "CU",
+        "enclosure": {
+          "type": "car-interior"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.0,
+          "z": -0.9,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "b",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "shot": "CU",
+        "enclosure": {
+          "type": "bus-interior"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.0,
+          "z": -0.9,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "c",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "shot": "CU",
+        "enclosure": {
+          "type": "train-interior"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.0,
+          "z": -0.9,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "d",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "shot": "CU",
+        "enclosure": {
+          "type": "aircraft-interior"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "sit_idle",
+          "prop": "none",
+          "x": -0.92,
+          "z": -1.2,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "e",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "shot": "CU",
+        "enclosure": {
+          "type": "cockpit"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "sit_idle",
+          "prop": "none",
+          "x": -0.82,
+          "z": -0.9,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "f",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "shot": "CU",
+        "enclosure": {
+          "type": "car-interior"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}
