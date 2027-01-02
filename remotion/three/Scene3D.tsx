@@ -7,6 +7,8 @@ import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js"
 import { actorKey, computeNeighborClearance, computeSocialContext, bodyProportions, bodyHeightScale, facingHorizontalDir, gazeTarget, isLyingAction, shouldCharacterLipSync, emergedAt, vanishScale } from "../lib/actor3d";
 import { nearestPartner, needsPartner } from "../lib/storyActions";
 import { type Camera3dPose, emphasisPunch, objectDiveTiming } from "../lib/camera3d";
+import { stagedScene } from "../lib/stagedScene";
+import { arriving, leaving, type Passage } from "../lib/passage";
 import { joinedPose, joinProgress, sceneCamera, type CameraStyle, type SceneCameraInput } from "../lib/sceneCamera";
 import { sceneGround } from "../lib/sceneGround";
 import { withResolvedDressing } from "../lib/stageCast";
@@ -41,8 +43,7 @@ import { Dressing } from "./dressing";
 import { blendLightMood, lightingWaveProgress, moodFor } from "../lib/lighting";
 import { isNightLighting } from "../lib/objects/drawing";
 import { applyRest, gravityScene, restSetPieces } from "../lib/gravity3d";
-import { applyBattlefieldStandoff, battlefieldExtent } from "../lib/battlefield";
-import { leadProjectileTargets } from "../lib/projectileLead";
+import { battlefieldExtent } from "../lib/battlefield";
 import { hiddenShowcaseDressingIndices, snapToTabletopY, surfaceHeightAt, tabletopSurfaceAt, WALL_DRESSING, hungOnBackWall } from "../lib/dressing";
 import { roomHeight } from "../lib/realisticRoom";
 import { hiddenOccludingDressingIndices, hiddenOccludingPropIndices } from "../lib/sightline";
@@ -54,7 +55,7 @@ import { Person3D } from "./people/Person3D";
 import { PeopleCrowd } from "./people/Crowd";
 import { placesWorn } from "../lib/people/wardrobe/missing";
 import type { Region } from "../lib/people/wardrobe/items";
-import { arrowsFromBows, placePeople, saddleTop, tracksOf } from "../lib/people/stage";
+import { placePeople, saddleTop, tracksOf } from "../lib/people/stage";
 import { archerVolleys } from "../lib/archery";
 import { CalloutOverlay3D } from "./CalloutOverlay3D";
 import { DocReveal3D, docLook, docTint } from "./Document3D";
@@ -196,6 +197,10 @@ export type Scene3DProps = {
   carry?: { role: "in" | "out"; progress: number };
   /** The scene this one plays on from as one unbroken shot (script `continuesShot`). */
   joinFrom?: Omit<SceneCameraInput, "fps" | "width" | "height" | "cameraStyle" | "docCfg">;
+  /** A one-take's way into this scene: `last` is where the camera of the scene before would be, `t` the frames since the change. */
+  passageIn?: { passage: Passage; last: Camera3dPose; t: number } | undefined;
+  /** And its way out, into the next scene; `t` is below 0 until the place changes. */
+  passageOut?: { passage: Passage; t: number } | undefined;
   /** Camera style from the style bible (push speed, low camera, wider lens, emphasis lens punch). */
   cameraStyle?: CameraStyle;
   /** Cinematic post FX from style_bible render_flags (depth of field, bloom, optional GTAO); omitted = off. */
@@ -233,18 +238,12 @@ export const Scene3D: React.FC<Scene3DProps> = props => {
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 const Scene3DWorld: React.FC<Scene3DProps> = ({
-  scene3d: authoredScene3d, characters: authoredCharacters, places, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway, photoHeadMeta,
+  scene3d: authoredScene3d, characters: authoredCharacters, places, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, passageIn, passageOut, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway, photoHeadMeta,
 }) => {
   const { fps } = useVideoConfig();
   // Physical set layout: apply optional battlefield standoff spacing, then resolve furniture & tabletops.
-  const { scene3d, characters } = useMemo(() => {
-    const staged = applyBattlefieldStandoff(authoredScene3d, authoredCharacters);
-    // Volleys aimed at a fleeing/charging crowd or rider land where that target is at impact time.
-    const projectiles = leadProjectileTargets(staged.scene3d.projectiles, staged.scene3d.crowd, staged.characters);
-    const led = projectiles ? { ...staged.scene3d, projectiles } : staged.scene3d;
-    const dressed = withResolvedDressing(led, staged.characters, modelCatalog);
-    return renderStyle.people ? { ...dressed, scene3d: arrowsFromBows(dressed.scene3d, dressed.characters, durationFrames, fps, modelCatalog) } : dressed;
-  }, [authoredScene3d, authoredCharacters, modelCatalog, renderStyle.people, durationFrames, fps]);
+  const { scene3d, characters } = useMemo(() => stagedScene(authoredScene3d, authoredCharacters, { modelCatalog, people: Boolean(renderStyle.people), durationFrames, fps }),
+    [authoredScene3d, authoredCharacters, modelCatalog, renderStyle.people, durationFrames, fps]);
   const rawFrame = useCurrentFrame();
   const sceneFrame = staticMode ? Math.max(revealAt + 20, 30) : rawFrame;
   // World clock: slows inside a slow-motion window; the camera keeps `sceneFrame` (real time).
@@ -271,7 +270,9 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
     ...joinFrom, ...withResolvedDressing(joinFrom.scene3d, joinFrom.characters, modelCatalog), fps, width, height, cameraStyle, docCfg, modelCatalog, people3d: Boolean(renderStyle.people),
   };
   const joinT = previous && !staticMode ? joinProgress(sceneFrame, durationFrames, fps) : 1;
-  const pose = previous && joinT < 1 ? joinedPose(previous, ownPose, sceneFrame, durationFrames, fps) : ownPose;
+  const joined = previous && joinT < 1 ? joinedPose(previous, ownPose, sceneFrame, durationFrames, fps) : ownPose;
+  const arrived = passageIn ? arriving(passageIn.passage, joined, passageIn.last, passageIn.t) : joined;
+  const pose = passageOut ? leaving(passageOut.passage, arrived, passageOut.t) : arrived;
   const docReading = Boolean(docState?.active && docState.lift > 0.35 && docState.out < 0.6);
   const povHidden = active.camera === "pov" && !staticMode ? targetChar : undefined;
   const lieFlat = active.camera === "top-down" && !staticMode;

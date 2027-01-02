@@ -4,7 +4,7 @@ import { readModelFile } from "../script/modelChecks.js";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CameraStyle } from "../../remotion/lib/world/places.js";
-import { briefCamera, briefChannel, briefFormat, briefCharacters, briefFinish, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { briefShot, briefCamera, briefChannel, briefFormat, briefCharacters, briefFinish, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
@@ -122,10 +122,11 @@ export function characterStyleWarnings(script: { characterStyle?: unknown; scene
 }
 
 /** The script must move its camera the way brief.md Camera: says (absent in the brief = no claim). */
-export function cameraConsistencyErrors(world: unknown, briefC: CameraStyle | undefined, maxCuts: number): string[] {
+export function cameraConsistencyErrors(world: unknown, briefC: CameraStyle | undefined, maxCuts: number, oneTake?: unknown): string[] {
   if (briefC === undefined) return [];
+  if (oneTake !== undefined && world === undefined) return oneTake === briefC ? [] : [`script.json says "oneTake": "${String(oneTake)}", but brief.md says Camera: ${briefC}; make them agree`];
   if (briefC === "scenes") return world === undefined ? [] : ['script.json has a "world", but brief.md says Camera: scenes; remove the world and give each scene its own place'];
-  if (world === undefined) return [`script.json has no "world", which brief.md Camera: ${briefC} needs`];
+  if (world === undefined) return [`script.json has no "world" or "oneTake", and brief.md Camera: ${briefC} needs one of them`];
   const raw = (world as { stops?: unknown } | null)?.stops;
   const cuts = (Array.isArray(raw) ? raw as { cut?: unknown; look?: unknown; scene?: unknown }[] : []).map((s, i) => ({ s, i })).filter(({ s }) => s?.cut === true);
   if (briefC === "one-take") return cuts.map(({ s, i }) => `world stop ${i + 1} ("${String(s.look)}", scene ${String(s.scene)}) is a cut, but brief.md says Camera: one-take; remove \`cut\``);
@@ -171,7 +172,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   consistency.push(...characterStyleErrors((json ?? {}) as Parameters<typeof characterStyleErrors>[0], briefCharacters(dir)));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
-  consistency.push(...cameraConsistencyErrors((json as { world?: unknown } | null)?.world, briefCamera(dir), bundle.styleBible.world.max_cuts));
+  consistency.push(...cameraConsistencyErrors((json as { world?: unknown } | null)?.world, briefCamera(dir), bundle.styleBible.world.max_cuts, (json as { oneTake?: unknown } | null)?.oneTake));
   const rawEnding = (json as { ending?: unknown } | null)?.ending;
   const ending = rawEnding === "payoff" || rawEnding === "outro" ? rawEnding : (readBriefEnding(dir) ?? bundle.channel.ending);
   const scenesRaw = (json as { scenes?: { id?: unknown; role?: unknown; template?: unknown; templateProps?: Record<string, unknown>; scene3d?: { setPieces?: { parts?: { image?: unknown }[] }[] } }[] } | null)?.scenes;
@@ -179,6 +180,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     format: scriptFormat,
     mdHasOutro: Boolean(scriptMd.outro),
     jsonHasOutro: Array.isArray(scenesRaw) && scenesRaw.some(s => s?.role === "outro"),
+    oneTake: (json as { world?: unknown } | null)?.world !== undefined || (json as { oneTake?: unknown } | null)?.oneTake !== undefined,
   }));
   for (const sc of Array.isArray(scenesRaw) ? scenesRaw : []) {
     for (const sp of sc?.scene3d?.setPieces ?? []) {
@@ -265,7 +267,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
         ? (existsSync(researchPath) ? read(researchPath) : "")
         : read(researchPath);
       const md = parseScriptMd(read(path));
-      errs = endingErrors(readBriefEnding(dir) ?? channel.ending, { format: briefFormat(dir), mdHasOutro: Boolean(md.outro) });
+      errs = endingErrors(readBriefEnding(dir) ?? channel.ending, { format: briefFormat(dir), mdHasOutro: Boolean(md.outro), oneTake: (briefCamera(dir) ?? "scenes") !== "scenes" });
       errs.push(...checkScriptMd(md, {
         channel,
         researchMd,
@@ -283,10 +285,11 @@ export function main(argv: string[], deps: ValidateDeps): number {
       for (const w of scriptClarityWarnings(parsedMdForWarnings)) deps.log(`warn clarity: ${w}`);
       for (const w of longFormWarnings(parsedMdForWarnings, { targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn long-form: ${w}`);
       const camera = briefCamera(dir);
-      if (camera === "one-take" || camera === "one-take-cuts")
-        for (const w of oneTakeWarnings(parsedMdForWarnings, { maxWords: channel.limits.words[1], styleBible })) deps.log(`warn one-take: ${w}`);
-      // The hook DNA is about a person's strange act; a one-take opens on a simple act instead.
-      else for (const w of hookDnaWarnings(parsedMdForWarnings)) deps.log(`warn hook: ${w}`);
+      const oneTake = camera === "one-take" || camera === "one-take-cuts", shot = briefShot(dir);
+      if (oneTake)
+        for (const w of oneTakeWarnings(parsedMdForWarnings, { maxWords: channel.limits.words[1], styleBible, shot })) deps.log(`warn one-take: ${w}`);
+      // The hook DNA is about a person's strange act; a place that changes opens on a simple act instead.
+      if (!oneTake || shot === "places") for (const w of hookDnaWarnings(parsedMdForWarnings)) deps.log(`warn hook: ${w}`);
       for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible, overlays: readBriefOverlays(dir) ?? DEFAULT_OVERLAYS })) deps.log(`warn script: ${w}`);
     }
     const researchPath = join(dir, "research.md");

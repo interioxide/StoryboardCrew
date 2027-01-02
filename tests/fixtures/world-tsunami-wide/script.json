@@ -1,0 +1,663 @@
+{
+ "version": 1,
+ "slug": "world-tsunami-wide",
+ "channel": "kahit-ano-tl",
+ "format": "landscape-16x9",
+ "targetDurationSeconds": 60,
+ "topic": "Bakit lumalaki ang tsunami",
+ "mode": "fiction",
+ "ending": "payoff",
+ "overlays": "captions-only",
+ "look": "realistic",
+ "voice": "fil-PH-AngeloNeural",
+ "hook": {
+  "text": "Isang iglap lang, umangat ang sahig ng dagat.",
+  "measuredSeconds": 3.46
+ },
+ "narrationSeconds": 46.18,
+ "world": {
+  "place": {
+   "kind": "land",
+   "size": [
+    150,
+    90
+   ],
+   "base": -24,
+   "forms": [
+    {
+     "id": "rise",
+     "kind": "slope",
+     "at": [
+      8,
+      0
+     ],
+     "size": [
+      40,
+      10
+     ],
+     "height": 21.4
+    },
+    {
+     "id": "beach",
+     "kind": "slope",
+     "at": [
+      46,
+      0
+     ],
+     "size": [
+      14,
+      10
+     ],
+     "height": 5.2
+    },
+    {
+     "id": "hill",
+     "kind": "slope",
+     "at": [
+      73,
+      0
+     ],
+     "size": [
+      24,
+      10
+     ],
+     "height": 10
+    },
+    {
+     "id": "trench",
+     "kind": "channel",
+     "at": [
+      -44,
+      0
+     ],
+     "size": [
+      120,
+      14
+     ],
+     "height": -3,
+     "turn": 90
+    }
+   ],
+   "layers": [
+    {
+     "material": "sand",
+     "thick": 1.6
+    },
+    {
+     "material": "clay",
+     "thick": 3
+    },
+    {
+     "material": "rock",
+     "thick": 10
+    }
+   ],
+   "water": [
+    {
+     "id": "sea",
+     "kind": "sea",
+     "level": 0,
+     "rough": 0.3
+    }
+   ],
+   "surfaces": [
+    {
+     "material": "sand"
+    },
+    {
+     "material": "rock",
+     "at": [
+      -44,
+      0
+     ],
+     "size": [
+      24,
+      200
+     ]
+    },
+    {
+     "material": "grass",
+     "above": 2.1
+    },
+    {
+     "material": "asphalt",
+     "at": [
+      60,
+      0
+     ],
+     "size": [
+      4,
+      220
+     ]
+    }
+   ],
+   "around": [
+    {
+     "kind": "palms",
+     "at": [
+      54,
+      -30
+     ],
+     "size": [
+      8,
+      46
+     ],
+     "density": 0.5
+    },
+    {
+     "kind": "houses",
+     "at": [
+      79,
+      -36
+     ],
+     "size": [
+      12,
+      44
+     ],
+     "density": 0.6
+    },
+    {
+     "kind": "trees",
+     "at": [
+      95,
+      -30
+     ],
+     "size": [
+      34,
+      90
+     ],
+     "density": 0.5
+    },
+    {
+     "kind": "mountains",
+     "density": 0.5
+    }
+   ]
+  },
+  "things": [
+   {
+    "id": "boat",
+    "kind": "boat",
+    "size": [
+     6,
+     3,
+     2.2
+    ],
+    "at": [
+     -8,
+     0,
+     -2.5
+    ],
+    "standing": true
+   },
+   {
+    "id": "boat-2",
+    "kind": "boat",
+    "size": [
+     5,
+     2.6,
+     2
+    ],
+    "at": [
+     42,
+     0,
+     -3
+    ],
+    "standing": true
+   },
+   {
+    "id": "house-1",
+    "kind": "house",
+    "size": [
+     5.5,
+     4.6,
+     5
+    ],
+    "at": [
+     55,
+     2.45,
+     -6.5
+    ],
+    "standing": true
+   },
+   {
+    "id": "house-2",
+    "kind": "house",
+    "size": [
+     5.5,
+     4.6,
+     5
+    ],
+    "at": [
+     55.4,
+     2.45,
+     -14.5
+    ],
+    "standing": true
+   },
+   {
+    "id": "house-3",
+    "kind": "house",
+    "size": [
+     5.5,
+     4.6,
+     5
+    ],
+    "at": [
+     54.6,
+     2.45,
+     -22.5
+    ],
+    "standing": true
+   },
+   {
+    "id": "man",
+    "kind": "person",
+    "size": [
+     0.6,
+     1.75,
+     0.6
+    ],
+    "at": [
+     53.5,
+     2.4,
+     -1.6
+    ],
+    "standing": true
+   }
+  ],
+  "events": [
+   {
+    "scene": "s1",
+    "atWord": 0,
+    "do": "slice",
+    "seconds": 0.2
+   },
+   {
+    "scene": "s1",
+    "atWord": 1,
+    "do": "shake",
+    "amount": 1,
+    "seconds": 3
+   },
+   {
+    "scene": "s1",
+    "atWord": 3,
+    "do": "lift",
+    "at": [
+     -36,
+     -24,
+     0
+    ],
+    "radius": 22,
+    "height": 4.5,
+    "broken": 0,
+    "seconds": 0.9
+   },
+   {
+    "scene": "s2",
+    "atWord": 0,
+    "do": "arrow",
+    "at": [
+     -32,
+     -17,
+     0.5
+    ],
+    "end": [
+     -32,
+     -5,
+     0.5
+    ],
+    "seconds": 2.4
+   },
+   {
+    "scene": "s2",
+    "atWord": 8,
+    "do": "wave",
+    "water": "sea",
+    "at": [
+     -34,
+     0,
+     0
+    ],
+    "end": [
+     66,
+     0,
+     0
+    ],
+    "height": 6.2,
+    "lead": "trough",
+    "seconds": 30,
+    "ashore": {
+     "scene": "s8",
+     "atWord": 1
+    },
+    "shallows": {
+     "scene": "s6",
+     "atWord": 4
+    }
+   },
+   {
+    "scene": "s3",
+    "atWord": 7,
+    "do": "gauge",
+    "at": [
+     -8,
+     4,
+     -2.5
+    ],
+    "text": "wala pang 1 metro",
+    "seconds": 2.6
+   },
+   {
+    "scene": "s4",
+    "atWord": 1,
+    "do": "gauge",
+    "at": [
+     6,
+     5,
+     -2
+    ],
+    "text": "800 km/h",
+    "seconds": 1.3
+   },
+   {
+    "scene": "s5",
+    "atWord": 7,
+    "do": "cross",
+    "thing": "man",
+    "end": [
+     71,
+     6.7,
+     -1.6
+    ],
+    "seconds": 8.4
+   },
+   {
+    "scene": "s3",
+    "atWord": 0,
+    "do": "close-slice",
+    "seconds": 1.6
+   },
+   {
+    "scene": "s7",
+    "atWord": 0,
+    "do": "slice",
+    "seconds": 1.4
+   },
+   {
+    "scene": "s8",
+    "atWord": 0,
+    "do": "close-slice",
+    "seconds": 1.4
+   },
+   {
+    "scene": "s8",
+    "atWord": 3,
+    "do": "collapse",
+    "thing": "house-1",
+    "seconds": 1
+   },
+   {
+    "scene": "s8",
+    "atWord": 3,
+    "do": "collapse",
+    "thing": "house-2",
+    "seconds": 1
+   },
+   {
+    "scene": "s8",
+    "atWord": 4,
+    "do": "collapse",
+    "thing": "house-3",
+    "seconds": 1
+   },
+   {
+    "scene": "s8",
+    "atWord": 6,
+    "do": "wash-away",
+    "thing": "house-3",
+    "seconds": 3
+   },
+   {
+    "scene": "s8",
+    "atWord": 5,
+    "do": "wash-away",
+    "thing": "house-1",
+    "seconds": 3
+   },
+   {
+    "scene": "s8",
+    "atWord": 5,
+    "do": "wash-away",
+    "thing": "house-2",
+    "seconds": 3
+   },
+   {
+    "scene": "s9",
+    "atWord": 4,
+    "do": "work",
+    "thing": "man",
+    "job": "look-up",
+    "seconds": 2.5
+   },
+   {
+    "scene": "s9",
+    "atWord": 6,
+    "do": "daylight",
+    "hour": 16.5,
+    "seconds": 4
+   }
+  ],
+  "stops": [
+   {
+    "scene": "s1",
+    "atWord": 0,
+    "look": "site",
+    "view": "slice",
+    "at": [
+     -34,
+     -20,
+     0
+    ],
+    "across": 34
+   },
+   {
+    "scene": "s2",
+    "atWord": 3,
+    "look": "site",
+    "view": "slice",
+    "at": [
+     -30,
+     -8,
+     0
+    ],
+    "across": 40
+   },
+   {
+    "scene": "s3",
+    "atWord": 0,
+    "look": "boat",
+    "view": "result",
+    "across": 26
+   },
+   {
+    "scene": "s4",
+    "atWord": 1,
+    "look": "wave",
+    "view": "reveal",
+    "across": 34,
+    "side": "right"
+   },
+   {
+    "scene": "s7",
+    "atWord": 4,
+    "look": "wave",
+    "view": "result",
+    "across": 32,
+    "side": "right"
+   },
+   {
+    "scene": "s5",
+    "atWord": 0,
+    "look": "beach",
+    "view": "reveal",
+    "at": [
+     41,
+     -1,
+     -4
+    ],
+    "across": 26,
+    "side": "right"
+   },
+   {
+    "scene": "s6",
+    "atWord": 1,
+    "look": "man",
+    "view": "reveal",
+    "across": 13,
+    "side": "right"
+   },
+   {
+    "scene": "s8",
+    "atWord": 0,
+    "look": "site",
+    "view": "result",
+    "at": [
+     57,
+     2.5,
+     -14
+    ],
+    "across": 30,
+    "side": "left"
+   },
+   {
+    "scene": "s9",
+    "atWord": 4,
+    "look": "man",
+    "view": "result",
+    "across": 11,
+    "side": "left"
+   },
+   {
+    "scene": "s9",
+    "atWord": 9,
+    "look": "man",
+    "view": "reveal",
+    "across": 17,
+    "side": "left"
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Isang iglap lang, umangat ang sahig ng dagat.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Itinulak nito pataas ang lahat ng tubig sa ibabaw. Kaya nagkaroon ng [water]*alon.*",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Sa gitna ng dagat, wala pang *isang* *metro* ang taas nito. Kaya halos hindi ito napansin ng bangka.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s4",
+   "role": "body",
+   "narration": "Pero *kasimbilis* nito ang eroplano.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s5",
+   "role": "body",
+   "narration": "Sa baybayin, biglang [water]*umurong* ang dagat. Babala iyon.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s6",
+   "role": "body",
+   "narration": "Kaya umakyat agad ang lalaki sa *mataas* na lugar.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s7",
+   "role": "body",
+   "narration": "Pagdating sa mababaw na tubig, *bumagal* ang harap ng alon. Naipon ang tubig sa likod nito, kaya [danger]*tumaas* ang alon.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s8",
+   "role": "body",
+   "narration": "Pumasok ang alon sa lupa, at [danger]*tinangay* ang mga bahay.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  },
+  {
+   "id": "s9",
+   "role": "body",
+   "narration": "Pero hindi nito naabot ang burol. Kapag umurong ang dagat, huwag kang manood. *Umakyat* ka na.",
+   "template": "did-you-know",
+   "pose": "talking",
+   "onScreenText": [],
+   "templateProps": {
+    "text": "Tsunami"
+   }
+  }
+ ],
+ "metadata": {
+  "title": "Sample: bakit lumalaki ang tsunami",
+  "description": "Sample story for checking described places. Not for publishing.",
+  "hashtags": [
+   "#KahitAnoClips",
+   "#AlamMoBa",
+   "#Tsunami"
+  ],
+  "thumbnailText": "Umurong ang dagat?!"
+ }
+}

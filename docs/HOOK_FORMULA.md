@@ -318,7 +318,7 @@ The DNA above makes the hook start mid-act. These rules make that act impossible
 
 ### 17. Build-and-Fix (one-take videos)
 
-For videos filmed in one lasting place (`Camera: one-take` or `one-take-cuts`). **A simple act anyone can picture → what you'd expect from it.** The first beat brings the problem.
+For videos filmed in one place that changes (`Shot: world`). A one-take through several places (`Shot: places`) uses the other formulas. **A simple act anyone can picture → what you'd expect from it.** The first beat brings the problem.
 
 | Opening | Example |
 |---|---|

@@ -261,7 +261,18 @@ For any line about how a flush toilet, its S-bend or its water seal works. Read 
 - End each shot on the place the line names, and glide at most once or twice in a scene. Use one kind of mark at a time.
 
 ## Camera style (`Camera:` in `brief.md`)
-`scenes`, or no line: work as described here, with no `world`. `one-take` or `one-take-cuts`: stop and report; the **world-director** makes those videos.
+`scenes`, or no line: work as described here, with no `world`. A one-take with `Shot: world`, or with no `Shot:` line: stop and report; the **world-director** makes those videos.
+
+**A one-take with `Shot: places`** is yours: the whole video is one shot through ordinary `scene3d` places. Read **One shot through several places** in `docs/SCRIPT_SYNTAX.md` and `tests/fixtures/one-take-places/script.json` (`one-take-places-wide` for 16:9) first; copy how they are joined, never their story.
+1. **Plan the route.** List the places in order and how the camera gets from each to the next. Keep to about five places.
+2. **Mark the script:** `"oneTake"` with the same value as `Camera:`, and `"ending": "payoff"`. Every scene after the first gets `"continuesShot": true` (same place: copy the set, light and weather unchanged, mark everyone `continues`, and leave out their `appearance`, which carries on by itself; something that moved starts where it ended, and the "would pop" warning about it can stay) or a `passage` (another place). `one-take` has no scene without one of the two; `one-take-cuts` has 1 to `world.max_cuts` of them, each on a big moment. Use no `transition`, outro or shoutout.
+3. **Choose each passage by the story:** `doorway` for going in or out, `past` for moving on along the same way, `dark` for night, sleep or a tunnel, `cloud` for a climb, a long journey or much later. Don't use one kind three times in a row.
+4. **Place a doorway on its building.** `at` is in the place **before**, in metres; take it from the door table in the docs, and leave that house unturned with its `size` written out. Keep people, hands and furniture out of the line from the camera to the door.
+5. **Aim the last shot before a passage** at where the camera leaves, and open the next scene on what its line is about.
+6. **Never cut inside a scene:** no `"smooth": false`, `crash-zoom`, `snap-zoom`, `zoom-out-shock` or `impact-shake` in `shots`.
+7. **Keep it alive.** With no cuts, people and camera carry the pace: every scene has someone doing something, and the camera never settles for more than a second or two, above all in the last scene. Someone who needs another thing in their hand gets it at a join, while they are out of the picture.
+8. Maps, cards, machines, models and the cutaway toilet can't be joined. Show the line with people and things instead; only in `one-take-cuts` may one stand alone between two cuts.
+9. **Look at every join:** run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet --frames 0.05,0.5,0.95` and read the sheet. The way out must be in view before the camera takes it, and no one may stand in it.
 
 ## Realistic look (`Look: realistic` in `brief.md`)
 - Copy it to `script.json` as `"look": "realistic"`; validation fails when they differ. Copy `Finish:` the same way, as `"finish"`, and `Characters:` as `"characterStyle"`; leave out either when `brief.md` has none.

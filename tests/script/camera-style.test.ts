@@ -45,23 +45,27 @@ it("offers the river and any land and water, and says that the inside of a body 
 });
 
 describe("--camera", () => {
-  const make = (args: string[], places: Record<string, { fits: string; ready: boolean }> = READY) => {
+  const make = (args: string[]) => {
     const root = mkdtempSync(join(tmpdir(), "camera-")), out: string[] = [], err: string[] = [];
-    const code = newVideo(["Bridge", "--channel", "wizzy-en", ...args], { root, today: "2026-12-31", places, log: s => out.push(s), err: s => err.push(s) });
+    const code = newVideo(["Bridge", "--channel", "wizzy-en", ...args], { root, today: "2026-12-31", log: s => out.push(s), err: s => err.push(s) });
     const dir = join(root, "videos/wizzy-en/bridge");
     return { code, err: err.join(), made: existsSync(join(root, "videos")), brief: existsSync(dir) ? readFileSync(join(dir, "brief.md"), "utf8") : "" };
   };
   it("is written to the brief, and left out when not given", () => {
     for (const c of ["one-take", "one-take-cuts", "scenes"] as const) expect(readBriefCamera(make(["--camera", c]).brief)).toBe(c);
-    expect(readBriefCamera(make(["--camera=scenes"], {}).brief)).toBe("scenes");
+    expect(readBriefCamera(make(["--camera=scenes"]).brief)).toBe("scenes");
     expect(make([]).brief).not.toContain("Camera:");
   });
   it.each([
-    ["an unknown style", ["--camera", "dramatic"], READY, /one-take\|one-take-cuts\|scenes/],
-    ["a wide video", ["--camera", "one-take", "--format", "16:9"], READY, /vertical only/],
-    ["no ready place", ["--camera", "one-take-cuts"], {}, /no place is ready/],
-  ])("makes nothing for %s", (_, args, places, why) => {
-    expect(make(args, places)).toMatchObject({ code: 1, made: false, err: expect.stringMatching(why) });
+    ["an unknown style", ["--camera", "dramatic"], /one-take\|one-take-cuts\|scenes/],
+  ])("makes nothing for %s", (_, args, why) => {
+    expect(make(args)).toMatchObject({ code: 1, made: false, err: expect.stringMatching(why) });
+  });
+  it("works for a wide video, with the limits of a vertical one unless another length is given", () => {
+    for (const c of ["one-take", "one-take-cuts"]) expect(make(["--camera", c, "--format", "16:9"]).brief).toMatch(new RegExp(`^Format: 16:9$[^]*^Camera: ${c}$[^]*^Duration: 60s$`, "m"));
+    expect(make(["--camera", "one-take", "--format", "16:9", "--duration", "30"]).brief).toMatch(/^Duration: 30s$/m);
+    expect(make(["--camera", "one-take"]).brief).not.toContain("Duration:");
+    expect(make(["--camera", "scenes", "--format", "16:9"]).brief).not.toContain("Duration:");
   });
   it("must be a known style in the brief", () => { expect(() => readBriefCamera("Camera: wild")).toThrow(/not a camera style/); });
 });

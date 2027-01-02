@@ -120,12 +120,12 @@ test("channels set hideWatermark / hideOutroLogo (default false); a script overr
   expect(planOf({ hideWatermark: true, hideOutroLogo: true })).toMatchObject({ hideWatermark: true, hideOutroLogo: true });
 });
 
-test("a payoff ending has no outro; 16:9 always needs one", () => {
+test("a payoff ending has no outro; 16:9 with separate scenes always needs one", () => {
   expect(endingErrors("outro", { mdHasOutro: true, jsonHasOutro: true })).toEqual([]);
   expect(endingErrors("payoff", { mdHasOutro: false, jsonHasOutro: false })).toEqual([]);
   expect(endingErrors("payoff", { mdHasOutro: true, jsonHasOutro: true })).toEqual([
     "script.md: this video ends on the payoff (Ending: payoff); remove the ## Outro section",
     'scenes: this video ends on the payoff (ending "payoff"); remove the outro scene',
   ]);
-  expect(endingErrors("payoff", { format: "landscape-16x9" })).toEqual(["ending: a payoff ending is for 9:16 only; 16:9 videos end on an outro scene"]);
+  expect(endingErrors("payoff", { format: "landscape-16x9" })).toEqual(["ending: 16:9 videos with separate scenes end on an outro scene; a payoff ending is for 9:16 videos and one-takes"]);
 });

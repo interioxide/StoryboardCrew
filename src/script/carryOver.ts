@@ -1,3 +1,4 @@
+import { shouldSmoothSwoop } from "../../remotion/lib/camera3d.js";
 import { evaluateActor3d, SLOT_X, STAGE_EDGE, TRAVEL_MODES, type Actor3dState } from "../../remotion/lib/actor3d.js";
 import { sceneCamera, type CameraStyle } from "../../remotion/lib/sceneCamera.js";
 import { slowmoFrame } from "../../remotion/lib/slowmo.js";
@@ -418,6 +419,56 @@ export function shotJoinErrors(scenes: ScriptJson["scenes"]): string[] {
     if (s.transition) errs.push(`scene ${s.id}: continuesShot has no cut, so it can't have a transition (${s.transition}); remove one`);
   }
   return errs;
+}
+
+/** How far something reaches from its middle, seen from above. */
+const reach = (sp: Scene3dSpec["setPieces"][number]) => Math.max(0, ...sp.parts.map(p => Math.hypot(p.pos?.[0] ?? 0, p.pos?.[2] ?? 0) + Math.max(p.size[0], p.size[2]) / 2));
+const DOORWAY_GAP_M = 1;
+
+/** Problems with scenes that have a `passage`. */
+export function passageErrors(scenes: ScriptJson["scenes"]): string[] {
+  const errs: string[] = [];
+  const isWorld = (s: Scene3dSpec | undefined) => Boolean(s && !s.machine && !s.model && !s.toilet);
+  for (const [i, s] of scenes.entries()) {
+    const p = s.passage, before = scenes[i - 1], bad = (m: string) => errs.push(`scene ${s.id}: passage ${m}`);
+    if (!p) continue;
+    if (!before) { bad("on the first scene; there is no place to come from"); continue; }
+    if (s.transition) bad(`has no cut, so it can't have a transition (${s.transition}); remove one`);
+    if (s.continuesShot) bad("and continuesShot can't go together; continuesShot is for the same place, passage for a different one");
+    const from = before.scene3d;
+    if (!from || !s.scene3d || !isWorld(from) || !isWorld(s.scene3d)) { bad("needs a 3D place following another 3D place, not a map, card, machine or model"); continue; }
+    // Two hills can have the same ground and sky, so what stands there counts too.
+    if (!s.continuesShot && samePlace(from, s.scene3d) && JSON.stringify(from.setPieces ?? []) === JSON.stringify(s.scene3d.setPieces ?? [])) bad(`joins two scenes in the same place (${before.id}); use continuesShot`);
+    if (p.through !== "doorway") {
+      if (p.at || p.size || p.turn !== undefined) bad(`through ${p.through} takes no at, size or turn; those are for a doorway`);
+    } else if (!p.at) bad(`through a doorway needs \`at\`: where the doorway stands in ${before.id}`);
+    else if (!from.enclosure && !(from.setPieces ?? []).some(sp => Math.hypot(sp.pos[0] - p.at![0], sp.pos[2] - p.at![2]) <= reach(sp) + DOORWAY_GAP_M)) bad(`puts a doorway at [${p.at.join(", ")}], where nothing stands in ${before.id}; put it on a building or wall`);
+    if (p.side && p.through !== "past") bad(`through ${p.through} takes no side; that is for going past something`);
+  }
+  return errs;
+}
+
+/** Scenes of a one-take that start with a cut. */
+export const sceneCuts = (scenes: ScriptJson["scenes"]): string[] => scenes.slice(1).filter(s => !s.continuesShot && !s.passage).map(s => s.id);
+
+/** Problems with a script that is one shot through its places. */
+export function oneTakeErrors(d: Pick<ScriptJson, "scenes" | "oneTake" | "world">, maxCuts: number): string[] {
+  if (!d.oneTake) return [];
+  if (d.world) return ['oneTake is for a shot through the places of the scenes; a script with a "world" is already one shot, so remove one of the two'];
+  const errs: string[] = [], cuts = sceneCuts(d.scenes);
+  if (d.oneTake === "one-take") errs.push(...cuts.map(id => `scene ${id}: a one-take has no cuts; add continuesShot (same place) or a passage (another place)`));
+  else if (cuts.length < 1 || cuts.length > maxCuts) errs.push(`oneTake: ${cuts.length || "no"} cut${cuts.length === 1 ? "" : "s"}${cuts.length ? ` (${cuts.join(", ")})` : ""}; "one-take-cuts" needs 1 to ${maxCuts}`);
+  for (const s of d.scenes) {
+    if (s.role === "outro" || s.role === "shoutout") errs.push(`scene ${s.id}: a one-take ends on its last picture; remove the ${s.role} scene`);
+    for (const sh of s.scene3d?.shots ?? []) if (!shouldSmoothSwoop(sh.camera as Scene3dSpec["camera"], sh.smooth)) errs.push(`scene ${s.id}: shot ${sh.camera} cuts inside a one-take; use a camera that glides and no "smooth": false`);
+  }
+  return errs;
+}
+
+/** The same way from place to place, over and over. */
+export function passageWarnings(scenes: ScriptJson["scenes"]): string[] {
+  const ways = scenes.flatMap(s => (s.passage ? [{ id: s.id, through: s.passage.through }] : []));
+  return ways.flatMap((w, i) => (i >= 2 && ways[i - 1]!.through === w.through && ways[i - 2]!.through === w.through ? [`scene ${w.id}: third passage in a row through ${w.through === "past" ? "something close" : w.through}; use another kind`] : []));
 }
 
 /** Things that would pop in or out where two scenes join as one shot. */

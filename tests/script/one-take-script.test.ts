@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
+import { readBriefShot } from "../../src/config/channels.js";
 import { oneTakeWarnings, scriptMarkupErrors } from "../../src/script/checks.js";
 import { computeNarrationHash, parseScriptMd } from "../../src/script/scriptMd.js";
 import { parseTaggedNarration } from "../../src/script/tags.js";
@@ -53,5 +54,21 @@ describe("a one-take script", () => {
   it("holds for the approved bridge story", () => {
     const s = parseScriptMd(readFileSync("tests/fixtures/living-world/script.md", "utf8"));
     expect(warn(s)).toBe("");
+  });
+});
+
+describe("a one-take through places", () => {
+  const places = (s: ReturnType<typeof md>, maxWords = 125) => oneTakeWarnings(s, { maxWords, styleBible: DEFAULT_STYLE_BIBLE, shot: "places" }).join("\n");
+  it("needs no chain of problems, but keeps the length and ends on its last picture", () => {
+    const s = md(["Umuwi si Ana.", "Nakita niya si Ben."]);
+    expect(warn(s)).toMatch(/the chain has 0 links/);
+    expect(places(s)).toBe("");
+    expect(places(s, 3)).toMatch(/at most 3/);
+    expect(places(md(["Umuwi si Ana."], undefined, "\n## Outro\nSundan kami.\n"))).toMatch(/remove ## Outro/);
+  });
+  it("is named by the brief, and a one-take without the line is a changing place", () => {
+    expect(readBriefShot("Camera: one-take\nShot: places")).toBe("places");
+    expect(readBriefShot("Camera: one-take")).toBe("world");
+    expect(() => readBriefShot("Shot: sky")).toThrow(/not a kind of one-take/);
   });
 });

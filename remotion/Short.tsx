@@ -14,6 +14,9 @@ import { CharacterCast } from "./characters/CharacterCast";
 import { GeoMap } from "./maps/GeoMap";
 import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
+import { cameraOf } from "./lib/stagedScene";
+import { PassageVeil, veilClip } from "./fx/PassageVeil";
+import { veil as veilAt } from "./lib/passage";
 import { WorldView } from "./three/world/WorldView";
 import { worldClear } from "./lib/world/views";
 import { TEMPLATES } from "./templates";
@@ -25,7 +28,7 @@ import { cameraStyleOf } from "./lib/sceneCamera";
 import { isTalking, duckedVolume, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, finishOf, peopleOf, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
-import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
+import { inOwnSpan, PASSAGE, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
 
 /** Transitions drawn entirely by the stage cross-fade (no overlay graphic). */
 const PURE_DISSOLVES = new Set(["dissolve", "quick_dissolve", "camera_carry", "memory_fade", "color_drain", "dawn_rise"]);
@@ -44,7 +47,10 @@ const SceneView: React.FC<{
   exit: ExitTransitionCue | null;
   /** The scene this one plays on from as one shot. */
   joined?: ScenePlan;
-}> = ({ scene, plan, enter, exit, joined }) => {
+  /** The scenes before and after, for a one-take's passages. */
+  before?: ScenePlan | undefined;
+  after?: ScenePlan | undefined;
+}> = ({ scene, plan, enter, exit, joined, before, after }) => {
   const frame = useCurrentFrame(); // scene-local
   const { fps } = useVideoConfig();
   const Template = TEMPLATES[scene.template];
@@ -79,6 +85,21 @@ const SceneView: React.FC<{
   const cast = scene.characters.length > 0 ? castRegion(scene.template, layout, outroStyle === "logo") : null;
   // Opening scene starts at full crisp opacity on frame 0 (no fade-in).
   const scrimOpacity = isOpeningScene ? 1 : Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur));
+
+  const docRevealStyle = { ...(bible.document_reveal ?? DEFAULT_STYLE_BIBLE.document_reveal), captionTopPct: layout.captions.top / height, safeTopPct: bible.safe_zones.top };
+  const comes = scene.passage, goes = after?.passage;
+  const passageIn = comes && before?.scene3d && frame < comes.over + comes.settle
+    ? {
+        passage: comes, t: frame,
+        last: cameraOf({
+          scene3d: before.scene3d, characters: before.characters, durationFrames: before.durationFrames, sceneId: before.id, emphasisFrames: emphasisFrames(before, fps),
+          revealAt: before.role === "hook" || before.startFrame === 0 ? 0 : (before.revealFrames[0] ?? 3),
+          fps, width, height, cameraStyle: cameraStyleOf(bible), docCfg: docRevealStyle, modelCatalog: plan.modelCatalog, people3d: Boolean(peopleOf(plan).people),
+        }, before.durationFrames + Math.min(frame, comes.over)),
+      }
+    : undefined;
+  const passageOut = goes && frame > scene.durationFrames - goes.lead ? { passage: goes, t: frame - scene.durationFrames } : undefined;
+  const veil = passageIn && veilAt(passageIn.passage, passageIn.last, frame, width, height);
 
   const visualContent = plan.world ? null : (
     <>
@@ -134,11 +155,9 @@ const SceneView: React.FC<{
           }}
           modelCatalog={plan.modelCatalog}
           clothSway={(bible.acting ?? DEFAULT_STYLE_BIBLE.acting).cloth_sway}
-          docRevealStyle={{
-            ...(bible.document_reveal ?? DEFAULT_STYLE_BIBLE.document_reveal),
-            captionTopPct: layout.captions.top / height,
-            safeTopPct: bible.safe_zones.top,
-          }}
+          docRevealStyle={docRevealStyle}
+          passageIn={passageIn}
+          passageOut={passageOut}
           emphasisFrames={emphasisFrames(scene, fps)}
           {...(joined?.scene3d ? {
             joinFrom: {
@@ -224,9 +243,11 @@ const SceneView: React.FC<{
   );
 
   const stageTransitionStyle =
-    enter && frame < enter.frames
+    enter?.kind === PASSAGE && frame < enter.frames
+      ? veil && veilClip(veil)
+    : enter && frame < enter.frames
       ? sceneTransitionStyle(enter.kind, "in", frame / enter.frames, width, height)
-      : exit && frame >= exit.startAt
+      : exit && exit.kind !== PASSAGE && frame >= exit.startAt
         ? sceneTransitionStyle(exit.kind, "out", (frame - exit.startAt) / exit.frames, width, height)
         : undefined;
   const accentDur = enter ? enter.frames : transDur;
@@ -250,6 +271,7 @@ const SceneView: React.FC<{
         ))}
         {crtActive && <CrtOverlay width={width} height={height} />}
       </AbsoluteFill>
+      {veil && <PassageVeil veil={veil} look={bible.passages ?? DEFAULT_STYLE_BIBLE.passages} />}
       {scene.transition && !PURE_DISSOLVES.has(scene.transition) && !isOpeningScene && (
         <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
       )}
@@ -315,12 +337,12 @@ export const Short: React.FC<RenderPlan> = plan => {
   const spans = React.useMemo(() => sequenceSpans(plan.scenes, fps), [plan.scenes, fps]);
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      {plan.world && <WorldView plan={plan.world} frame={frame} width={plan.width} height={plan.height} clear={worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE)} {...finishOf(plan)} {...peopleOf(plan)} />}
+      {plan.world && <WorldView plan={plan.world} frame={frame} width={plan.width} height={plan.height} clear={worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE, plan)} {...finishOf(plan)} {...peopleOf(plan)} />}
       {plan.scenes.map((s, i) => {
         const span = spans[i]!;
         return (
           <Sequence key={s.id} from={span.from} durationInFrames={span.duration} name={`${s.id} ${s.template}`}>
-            <SceneView scene={s} plan={plan} enter={span.enter} exit={span.exit} {...(s.continuesShot && i > 0 ? { joined: plan.scenes[i - 1]! } : {})} />
+            <SceneView scene={s} plan={plan} enter={span.enter} exit={span.exit} before={plan.scenes[i - 1]} after={plan.scenes[i + 1]} {...(s.continuesShot && i > 0 ? { joined: plan.scenes[i - 1]! } : {})} />
             {s.audioSrc && (
               <Sequence durationInFrames={s.durationFrames} layout="none">
                 <Audio src={staticFile(s.audioSrc)} />

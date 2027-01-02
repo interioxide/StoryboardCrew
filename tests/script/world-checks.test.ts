@@ -62,7 +62,6 @@ test.each<[string, (j: any) => void, RegExp]>([
   ["scene3d too", j => { j.scenes[1].scene3d = { lighting: "day", camera: "dolly-in", props: [], setPieces: [], ground: { kind: "grass" } }; }, /scene s2: remove `scene3d`/],
   ["transition too", j => { j.scenes[1].transition = "dissolve"; }, /scene s2: remove `transition`/],
   ["outro scene", j => { j.scenes[1].role = "outro"; }, /has no outro scene/],
-  ["16:9", j => { j.format = "landscape-16x9"; }, /9:16 videos only/],
   ["full overlays", j => { j.overlays = "full"; }, /shows only captions/],
   ["no payoff ending", j => { delete j.ending; }, /"ending": "payoff"/],
   ["geoMap too", j => { j.scenes[1].geoMap = { to: { lat: 14, lon: 121, zoom: 6 } }; }, /scene s2: remove `geoMap`/],

@@ -100,6 +100,15 @@ transitions:
   max_showy: 2 # whips, sky vault, slides, wipes, iris, speed zoom per video
   max_emotional: 3 # memory fade, color drain, heartbeat and the other emotional transitions per video
 
+passages: # how a one-take gets from one place into another
+  lead_s: 0.9 # the camera gathers speed before the place changes
+  over_s: 0.7 # both places are in the picture
+  settle_s: 0.9 # it brakes in the new place
+  dark_color: "#07080B"
+  cloud_color: "#DDE3EA"
+  near_color: "#15130F" # something that passes close to the lens
+  frame_color: "#4A3526" # the frame round a doorway
+
 staging:
   min_set_items: 8 # lived-in sets: set pieces + dressing + props + practicals + animals + crowds per scene
 

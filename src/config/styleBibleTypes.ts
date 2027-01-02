@@ -496,6 +496,16 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     /** Emotional transitions (memory fade, color drain, heartbeat…) allowed in one video. */
     max_emotional: z.number().int().min(0).default(3),
   }).default({ default: "quick_dissolve", max_showy: 2, max_emotional: 3 }),
+  /** How a one-take gets from one place into another: seconds before, during and after the change, and the colours drawn. */
+  passages: z.object({
+    lead_s: z.number().positive().max(3).default(0.9),
+    over_s: z.number().positive().max(2).default(0.7),
+    settle_s: z.number().positive().max(3).default(0.9),
+    dark_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#07080B"),
+    cloud_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#DDE3EA"),
+    near_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#15130F"),
+    frame_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#4A3526"),
+  }).default({ lead_s: 0.9, over_s: 0.7, settle_s: 0.9, dark_color: "#07080B", cloud_color: "#DDE3EA", near_color: "#15130F", frame_color: "#4A3526" }),
   /** Set density and staging. */
   staging: z.object({
     /** A non-close-up 3D scene should hold at least this many set pieces, dressing, props, practicals, animals and crowds. */

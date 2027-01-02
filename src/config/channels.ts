@@ -138,6 +138,20 @@ export function readBriefCamera(briefMd: string | undefined): CameraStyle | unde
   throw new ConfigError(`brief.md: Camera: "${raw}" is not a camera style (use ${CAMERA_STYLES.join(", ")})`);
 }
 
+/** How a one-take is made: one place that changes ("world", also when nothing is said) or a flight through ordinary places. */
+export const SHOT_KINDS = ["world", "places"] as const;
+export type ShotKind = (typeof SHOT_KINDS)[number];
+export function readBriefShot(briefMd: string | undefined): ShotKind {
+  const raw = briefMd?.match(/^[*_]*Shot\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (!raw) return "world";
+  if ((SHOT_KINDS as readonly string[]).includes(raw)) return raw as ShotKind;
+  throw new ConfigError(`brief.md: Shot: "${raw}" is not a kind of one-take (use ${SHOT_KINDS.join(", ")})`);
+}
+export function briefShot(videoDir: string): ShotKind {
+  const p = join(videoDir, "brief.md");
+  return readBriefShot(existsSync(p) ? readFileSync(p, "utf8") : undefined);
+}
+
 export function briefCamera(videoDir: string): CameraStyle | undefined {
   const p = join(videoDir, "brief.md");
   return existsSync(p) ? readBriefCamera(readFileSync(p, "utf8")) : undefined;

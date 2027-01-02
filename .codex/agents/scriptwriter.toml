@@ -111,16 +111,26 @@ A how-it-works script fails when it becomes a parts list. For `Structure: explai
 
 **When `machine-sheet.json` exists:** the voice stays in plain words ("a metal arm turns the push into spin"); technical names and figures go on screen as labels, which the scene director adds. At most one figure in a spoken beat. Say only what the fact sheet and the four-stroke cycle support: intake (inlet valve open, piston away from the head), compression (both closed), power (spark, both closed), exhaust (exhaust valve open, piston toward the head).
 
-## One-take videos: Build-and-Fix (`Camera: one-take` or `one-take-cuts` in brief.md)
+## One shot through several places (`Shot: places` in brief.md)
+The camera never cuts: it follows the story from place to place. Everything else in this file stays, with the usual hook and structure, except:
+- **A route, not a list.** Use up to about five places, in an order someone could really travel. Each move has a reason in the story (she runs home, they climb), and the words let the viewer feel it.
+- **Stay long enough to look.** Give each place at least two sentences. Returning once, to end where the story began, is fine; going back and forth is not.
+- **Every sentence happens somewhere visible.** No line that needs a map, a chart, a card or a working model; say it through what people do.
+- **Time may jump only between places** (a night, a journey), and the line says so. That move goes through darkness or up through cloud, never through a door, which shows both places at once.
+- **Name the way.** Where a beat moves on, add an unspoken `Direction:` line with the place and the way in: `Direction: through the front door into the kitchen`.
+- **Length:** within the channel's word limit. `measure-hook` counts pauses the render cuts out: about 50 s measured becomes about 45 s of video, which is fine. End on the last picture or a callback to the hook. No `## Outro`.
+- No `Turn:` lines or colour tags are needed.
+
+## One-take videos: Build-and-Fix (`Shot: world` in brief.md, or a one-take `Camera:` with no `Shot:` line)
 The whole video happens in **one place that keeps changing**. This applies to every topic; `Structure:` still sets the angle and order. The other rules in this file stay, except where this section says otherwise.
 
-- **Before the outline** run `npm run -s world-places`. It lists the places, things and actions that can be shown. Write only what these can show. If the story can't be told without something missing, stop and report what is missing and in which step. In a described place (`land`) the ground and the water can be the ones that act: a wave rises on *tumaas*, the sea floor breaks on *umangat*. People get to safety before the water comes; they are never caught by it. Time only runs forward in the one place: never go to "another lake" or back to before the damage, because nothing can be reset.
+- **Before the outline** run `npm run -s world-places`. It lists the places, things and actions that can be shown. Write only what these can show. If the story can't be told without something missing, stop and report what is missing and in which step. In a described place (`land`) the ground and the water can be the ones that act: a wave rises on *tumaas*, the sea floor breaks on *umangat*. People get to safety before the water comes; they are never caught by it. Time only runs forward in the one place: never go to "another lake" or back to before the damage, because nothing can be reset. When the story has to show both the ruin and the rescue, put two alike side by side: one falls early and stays fallen, the other is saved.
 - **Hook → formula 17 in `docs/HOOK_FORMULA.md`:** a simple act anyone can picture, and what you'd expect from it. Read the last three scripts of the channel and open in another way than they do ("If you…" / "Kapag…", a question, or the act itself).
 - **The chain:** 3 to 5 links. *But* brings the problem, *so* brings the fix, and each problem comes from the last fix or from something real, such as a flood or a heavier load. With no builder in the story (a flood, a place's history) a link is what changed → what that caused; mark it `problem`, then `result`.
 - **Every sentence changes something the viewer can see** in the place: it arrives, breaks, rises, is dug, holds. Cut any sentence that only explains; let the picture explain it.
 - **The name comes after the need:** first the thing solves the problem, then, if it helps, say what it is called.
 - **Late lift, then the ending:** near the end the danger returns bigger or the scale jumps. End on the finished place or a callback to the hook's object. No `## Outro`.
-- **Length:** very short sentences, within the channel's word limit. `measure-hook` still counts the pauses the render cuts out: about 50 s measured becomes about 40 s of video, at 2.8–3.2 words a second. Don't cut words only to reach 40 s in the measurement.
+- **Length:** very short sentences, within the channel's word limit. `measure-hook` still counts the pauses the render cuts out: about 50 s measured becomes about 40 s of video, at 2.8–3.2 words a second. Don't cut words only to reach 40 s in the measurement. The word limit also holds when `Duration:` says 60 s.
 - **Mark the turns.** Put an unspoken `Turn:` line in each beat that has one: `problem`, `fix` or `result`, or several in order (`Turn: fix, problem`). No more than 12 s may pass without one.
 - **Mark the words to colour**, sparingly: at most one word or short group per beat, and never on every beat. `*word*` is a key word (yellow), `[danger]*word*` something breaking or threatening (red), `[water]*word*` water or cold (blue). Mark each word of a group; put no space after the tag; keep punctuation inside the stars (`[danger]*nabali.*`). Leave the hook unmarked unless one word truly carries it.
 - **Fiction:** `story.md` has no question list. Write the outline's questions yourself from the plot.
@@ -278,7 +288,7 @@ narrationHash: <hash>
 
 Always write `Status: draft`. Only the coordinator sets it to approved.
 
-## Measuring and checking (Bash is allowed ONLY for these commands (and `npm run -s world-places` for a one-take video))
+## Measuring and checking (Bash is allowed ONLY for these commands (and `npm run -s world-places` for `Shot: world`))
 1. `npm run -s measure-hook -- --channel <id> "<hook text>"`, plus `--voice <engine>:<id>[@<speed>]` copied from brief.md's `Voice:` line when there is one. Measure only the hook you chose.
    - exit code 0: hook is in range.
    - exit code 1: hook is too long or too short. Rewrite and measure again, **max 3 tries**. If it's still out of range, keep the shortest, **still write script.md** with it, go on to step 2, and report that the hook is over the limit.

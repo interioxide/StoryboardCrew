@@ -85,7 +85,13 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
 5. **Country / State / Empire Visual Flag Notes:**
    - List every country, state, or historical empire featured in the beats so the `scene-director` and `scene-reviewer` ensure its 3D flag is displayed in the corresponding scenes.
 
-## One-take videos (`Camera: one-take` or `one-take-cuts` in brief.md)
+## One shot through several places (`Shot: places` in brief.md)
+Check these as well; each miss is FIX:
+- **A route:** no more than about five places, in an order someone could travel, each move with a reason in the story, and no going back and forth (one return at the end is fine).
+- **Visible:** no sentence needs a map, chart, card or working model. `Direction:` lines are not spoken.
+- **No outro,** and time jumps only between places.
+
+## One-take videos (`Shot: world` in brief.md, or a one-take `Camera:` with no `Shot:` line)
 Check these as well; each miss is FIX:
 - **A real chain:** every problem comes from the last fix or a real condition, and every fix answers the problem before it. A fix that appears before its problem, or a problem nobody could expect, breaks it. Check each cause against research.md.
 - **Turns:** each `Turn:` line names what its beat really does.

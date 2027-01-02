@@ -115,3 +115,25 @@ After each step `/make-video` offers one-take for the stories that step makes po
 - One-takes stay vertical only.
 - When a main subject has to be a built shape, `/make-video` asks before going on. For small objects it doesn't.
 - The one-take length stays about 40 seconds (125 words).
+
+## 8. Update, 2027-01-02 (approved; 16:9 and one shot through places are done and used by `/make-video`)
+
+The owner asked for one-takes in every story, in 9:16 and 16:9, indoors and outdoors. This would replace "16:9 one-takes" under *Not in this work*, "One-takes stay vertical only" in section 7, and the order in section 5.
+
+**What was missed before.** Approach C (fly through the existing sets) was turned down because those sets can't be dug, flooded or cut open. Most stories don't need that. The existing sets already have rooms, streets, vehicles, space, crowds, animals and 3D people who act and talk, in both screen shapes, and `continuesShot` already plays scenes of the *same* place as one unbroken shot. What is missing is a way to carry the shot from one place into the next.
+
+So there are two kinds of one-take, and the story decides which:
+
+- **Changing place** (built): one place that is dug, flooded, broken and built.
+- **Through places** (new): one shot through any existing sets. In the same place it plays on. Between places the camera goes through a *passage*: a doorway, close past a wall or a back, into darkness, through cloud, or into an object. The join is hidden there, as films shot "in one take" do it.
+
+| Step | Builds | Sample |
+|---|---|---|
+| 1. Any land and water | Done | Tsunami |
+| 2. Wide screen | 16:9 one-takes (`one-take-landscape`) | The tsunami in 16:9 |
+| 3. One shot through any places | Passages; rules that keep speed, direction, light and people going across a join; role instructions. **After this every story can be a one-take** | A short story from a street into a house, with people talking |
+| 4. Any object and change in a changing place | Ready-made models, built shapes, fire, lava, growth, machines | A volcano eruption |
+| 5. Changing rooms and insides | Rooms, bodies and machines that can be opened, flooded and taken apart | Inside a working heart |
+| 6. Proof | Three stories on unlike topics, in both shapes | Six review sheets |
+
+Steps 4 and 5 make one-takes richer; they are no longer needed to make one at all.

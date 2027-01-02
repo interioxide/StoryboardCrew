@@ -1,3 +1,4 @@
+import type { Passage } from "../../remotion/lib/passage.js";
 import type { Region as WorldRegion } from "../../remotion/lib/people/wardrobe/items.js";
 import type { WorldPlan } from "../../remotion/lib/world/types.js";
 import type { LoopCue, SoundFile } from "../../remotion/lib/world/sounds.js";
@@ -95,6 +96,8 @@ export type ScenePlan = {
   transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "micro_dive" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down" | "quick_dissolve" | "camera_carry" | "memory_fade" | "color_drain" | "eyelid_close" | "shadow_creep" | "dawn_rise" | "heartbeat" | "ink_bleed" | "fracture" | "time_sweep" | "glitch_tear";
   /** Plays on from the scene before as one unbroken camera shot: no cut, transition or whoosh. */
   continuesShot?: boolean;
+  /** Comes from the place of the scene before in one camera move, timed in frames. */
+  passage?: Passage;
   /** Optional FX overlays triggered on scene reveal. */
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks" | "comic_burst")[];
   /** Optional opt-in retro CRT broadcast overlay for this scene (composited beneath captions). */

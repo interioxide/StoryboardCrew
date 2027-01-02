@@ -61,6 +61,14 @@ Notes above about ink, stroke weight, flat layers and side-view outlines are for
 7. **Crowd:** same style, light and period as the main people, with no twins side by side.
 FIX bullets name the person and the field (`appearance.…`, `gender`, `uniform`, `newLook`, `action`). When only the renderer can put it right (poke-through that stays in any pose), write `ENGINE:` before it so the coordinator tells the owner.
 
+## One shot through several places (`oneTake` in `script.json`)
+The nine questions still apply. The sheet has three tiles per scene: arriving, middle and leaving. Also check:
+1. **The way out:** before a `doorway` passage the opening is in view, sits on its wall at the size of a real door, and no one's body or hand is in front of it. Before `past`, something close is where the camera goes.
+2. **The way in:** the first tile of the next scene already shows what its line is about, not a wall or the back of a head.
+3. **The same people:** between tiles on both sides of a `continuesShot` nothing appears, vanishes or changes; across a `passage` people keep their face and clothes unless time has passed.
+4. **Alive:** the three tiles of a scene differ. The last scene ends on a picture worth holding.
+A tile caught during a passage may show both places or a dark or white picture; that is meant. Fixes go to the scene-director and name the scene, the field (`passage.at`, `shots`, a character's `pos`) and the change.
+
 ## One-take videos (`world` in `script.json`)
 The nine questions are about sets and characters; use these instead. There is no style-bible.md. The sheet has one tile per camera stop, two per failure (as it starts and at its worst) and one per person at work, and `index.md` says what each should show. Open every still in `render/review/stills/`.
 1. **Is the named thing there?** In view, large enough to read on a phone, above the captions, not hidden behind a tree, bank or vehicle.

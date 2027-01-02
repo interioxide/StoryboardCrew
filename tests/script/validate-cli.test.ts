@@ -185,6 +185,6 @@ test("accepts a living world without scene pictures, and prints the camera stops
 test("script.json is held to the camera choice in brief.md", () => {
   const dir = copyFixture(true);
   const check = (camera: string) => { writeFileSync(join(dir, "brief.md"), `Channel: wizzy-en\n${camera}`); return run(join(dir, "script.json")).out.join("\n"); };
-  expect(check("Camera: one-take\n")).toMatch(/no "world", which brief\.md Camera: one-take needs/);
+  expect(check("Camera: one-take\n")).toMatch(/no "world" or "oneTake", and brief\.md Camera: one-take needs one of them/);
   for (const ok of ["Camera: scenes\n", ""]) expect(check(ok)).not.toMatch(/Camera/);
 });

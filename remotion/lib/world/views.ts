@@ -1,5 +1,6 @@
 /** Where the camera stands for each stop of a living world. Pure. */
 import type { StyleBible } from "../../../src/config/styleBibleTypes.js";
+import type { RenderPlan } from "../../../src/render/types.js";
 import { aimAt, type Clear, type Lens, type Pose } from "../model/aim.ts";
 import { layerEnds, type LandPlace } from "./land.ts";
 import { groundAt, rockTop, usualWater } from "./terrain.ts";
@@ -69,15 +70,21 @@ export function subject(plan: WorldPlan, stop: PlannedStop, now: WorldState): Su
 export function stopPose(plan: WorldPlan, stop: PlannedStop, lens: Lens, now: WorldState): Pose {
   const v = plan.style.views[stop.view];
   const { at, half } = subject(plan, stop, now);
+  // A subject that filled a wide frame from side to side would bring the camera so close that nothing around it shows.
+  const wide = Math.max(1, lens.aspect);
   // A close view of something long shows the part where things happen, not all of it.
-  if (stop.across !== undefined) return aimAt({ at, half: [stop.across / 2, Math.min(half[1] * v.room, stop.across / 2)] }, { azimuth: v.azimuth * stop.side, elevation: v.elevation }, lens, () => -Infinity);
+  if (stop.across !== undefined) return aimAt({ at, half: [(stop.across / 2) * wide, Math.min(half[1] * v.room, stop.across / 2)] }, { azimuth: v.azimuth * stop.side, elevation: v.elevation }, lens, () => -Infinity);
   const room = (n: number) => Math.min(n, v.most_m) * v.room;
-  return aimAt({ at, half: [Math.max(v.least_m, room(half[0])), Math.max(v.least_m * 0.6, room(half[1]))] },
+  return aimAt({ at, half: [Math.max(v.least_m, room(half[0])) * wide, Math.max(v.least_m * 0.6, room(half[1]))] },
     { azimuth: v.azimuth * stop.side, elevation: v.elevation }, lens, () => -Infinity);
 }
 
-/** The part of a 9:16 frame that captions and app buttons leave free. */
-export function worldClear(bible: StyleBible): Clear {
+/** The part of the frame that captions and app buttons leave free. A wide frame has it in its layout; without one the frame is 9:16. */
+export function worldClear(bible: StyleBible, frame?: Pick<RenderPlan, "layout" | "width" | "height">): Clear {
+  if (frame?.layout?.orientation === "landscape") {
+    const { left, top, width: wide, height: tall } = frame.layout.content;
+    return { left: left / frame.width, right: (left + wide) / frame.width, top: top / frame.height, bottom: (top + tall) / frame.height };
+  }
   const { width } = bible.canvas;
   return {
     left: Math.max(40 / width, bible.safe_zones.left ?? 0), right: 1 - bible.safe_zones.right,

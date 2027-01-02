@@ -276,7 +276,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     stagePeople(plan, pub);
     if (plan.world) for (const [name, file] of Object.entries(await ensureWorldSfx(deps.run, soundFiles([...plan.sfx, ...(plan.loops ?? [])])))) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
     // Checked again here, as real speech moves the camera's stops.
-    if (plan.world) for (const h of pathHits(plan.world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE))) deps.log(`warning: with this voice the camera passes through "${h.thing}" after the stop on "${h.stop.look}" (scene ${h.stop.scene})`);
+    if (plan.world) for (const h of pathHits(plan.world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE, plan.format))) deps.log(`warning: with this voice the camera passes through "${h.thing}" after the stop on "${h.stop.look}" (scene ${h.stop.scene})`);
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {

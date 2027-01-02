@@ -6,11 +6,14 @@ import { assertChannelExists, defaultChannelId, loadChannelBundle, readBriefVoic
 import { LOOKS, type VideoLook } from "../script/scriptJson.js";
 import { FINISHES, type VideoFinish } from "../../remotion/lib/finish.js";
 import { CHARACTER_STYLES, type CharacterStyle } from "../../remotion/lib/people/settings.js";
-import { CAMERA_STYLES, PLACES, readyPlaces, type CameraStyle, type PlaceInfo } from "../../remotion/lib/world/places.js";
+import { CAMERA_STYLES, type CameraStyle } from "../../remotion/lib/world/places.js";
 import { STRUCTURES, type Structure } from "../script/checks.js";
 
 /** root: where videos/ is created · channelsRoot: the channels folder (default channels/). The video goes in videos/<channel>/<slug>/. */
-export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void; channelsRoot?: string; /** Places for one-take videos (default: the real list). */ places?: Record<string, PlaceInfo> };
+/** Length written for a wide one-take, in seconds: it gives the limits vertical ones have, which make about 40 s of video once pauses are cut. */
+const ONE_TAKE_S = 60;
+
+export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
 
 export function main(argv: string[], deps: NewVideoDeps): number {
   let duration: number | undefined;
@@ -130,8 +133,8 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     return 1;
   }
   if (camera && camera !== "scenes") {
-    const why = format === "16:9" ? "one-take videos are vertical only; use --format 9:16 or --camera scenes" : readyPlaces(deps.places ?? PLACES).length === 0 ? "no place is ready for one-take videos yet; use --camera scenes" : undefined;
-    if (why) { deps.err(`--camera ${camera}: ${why}`); return 1; }
+    // Wide scripts need a length; a one-take gets the same one in both shapes.
+    if (format === "16:9") duration ??= ONE_TAKE_S;
   }
   let ch: string;
   try {

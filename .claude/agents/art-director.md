@@ -85,6 +85,14 @@ The machine, its materials and its studio stage are fixed by the fact sheet and 
 
 **Cinematic finish (`Finish: cinematic`):** the renderer adds soft glow round real lights, light beams from windows and lamps, mirrors in calm water, wet streets and polished floors, small natural detail on the ground, and one film grade for each `lighting` mood. Don't write any of it as a prop, an overlay or a colour. Plan for it: give each location one clear light source, choose `lighting` for its mood, and use rain, water or a polished floor where a reflection helps the story.
 
+## One shot through several places (`Shot: places` in `brief.md`)
+The camera never cuts, so plan the places as one route:
+- In the location blueprints, number the places in the order the camera reaches them, no more than about five, and say how it leaves each one: through a door (name the building and which way it faces), past something close, through darkness or through cloud.
+- From outside, a door the camera uses belongs to a library house with its front to the viewer. From inside a room, it is an opening in a wall the camera can see. A window works the same way. Give each opening's place by the middle of its sill, in metres. Nothing stands before any of them.
+- Light may change between places, never inside one. Night turning to day needs darkness or cloud, because a door shows both places at once. Neighbouring places should differ at a glance: inside and outside, warm and cold, wide and close.
+- People keep the same clothes for the whole shot, unless much time passes in darkness or cloud.
+- **Re-Illustration Mode:** change every scene joined by `continuesShot` in the same way, and if you move or resize a building with a `passage` door, tell the coordinator so the scene-director can move the door.
+
 ## Output: write `videos/<channel>/<slug>/style-bible.md`
 
 Be **exhaustive, complete, and meticulously detailed** for every location and every character — never abbreviate, generalize, or skip any environment layer or character equipment slot so `scene-director` can build every 3D set and character 1:1 with zero guesswork.

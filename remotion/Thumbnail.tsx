@@ -142,7 +142,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
     <AbsoluteFill>
       <AbsoluteFill style={{ filter: "contrast(1.09) saturate(1.18) brightness(1.03)" }}>
         {plan.world ? (
-          <WorldView {...heroShot(plan.world, plan.worldHeroScene)} width={width} height={height} clear={{ ...worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE), ...THUMB_CLEAR }} {...finishOf(plan)} {...peopleOf(plan)} />
+          <WorldView {...heroShot(plan.world, plan.worldHeroScene)} width={width} height={height} clear={{ ...worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE, plan), ...THUMB_CLEAR }} {...finishOf(plan)} {...peopleOf(plan)} />
         ) : hero3d && thumbScene3d ? (
           <Scene3D
             scene3d={thumbScene3d}

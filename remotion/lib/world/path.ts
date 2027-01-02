@@ -119,15 +119,33 @@ function curves(plan: WorldPlan, lens: Lens): Curve[] {
   return out;
 }
 
+/**
+ * Degrees round from straight on at which a wide frame would show past the end of a cut, where nothing is drawn; a
+ * vertical one is too narrow to. The lower corners see round it first, the more so the further the camera looks down.
+ */
+function cutLimit(lens: Lens, elevation: number): number {
+  if (lens.aspect <= 1) return Infinity;
+  const tall = Math.tan((lens.fovDeg * Math.PI) / 360), down = (elevation * Math.PI) / 180;
+  return (Math.atan(Math.max(0.2, (Math.cos(down) - tall * Math.sin(down)) / (tall * lens.aspect))) * 180) / Math.PI - 4;
+}
+
+/** The way round while the ground is cut open by `slice`, held inside `limit`. */
+function facingCut(azimuth: number, slice: number, limit: number): number {
+  if (slice <= 0 || limit === Infinity) return azimuth;
+  const near = azimuth - 360 * Math.round(azimuth / 360);
+  const held = -softMax(-Math.abs(near), -limit, 8) * Math.sign(near);
+  return azimuth + (held - near) * smooth(0, 1, slice);
+}
+
 /** The camera for any frame. Working out the curve is the slow part, so keep what this returns. */
 export function cameraPath(plan: WorldPlan, lens: Lens): (frame: number) => Seen {
   const all = curves(plan, lens);
   return frame => {
     const curve = all.findLast(c => frame >= c.from) ?? all[0]!;
     const v = read(curve, frame);
-    const pose: Pose = { target: [v[0]!, v[1]!, v[2]!], azimuth: v[3]!, elevation: v[4]!, distance: Math.exp(v[5]!), roll: 0 };
-    const eye = eyeOf(pose);
     const now = worldAt(plan, frame);
+    const pose: Pose = { target: [v[0]!, v[1]!, v[2]!], azimuth: facingCut(v[3]!, now.slice, cutLimit(lens, v[4]!)), elevation: v[4]!, distance: Math.exp(v[5]!), roll: 0 };
+    const eye = eyeOf(pose);
     // Once the slice's edge has passed the camera there is no ground to stand clear of; let it down gently.
     const gone = 14 * smooth(Math.min(0.95, sliceAt(eye[2], frontOf(plan.place))), 1, now.slice) * smooth(0, 3, eye[2]);
     const floor = softMax(groundAt(plan.place, now.pits, eye[0], eye[2]), surfaceAt(plan, now, eye[0], eye[2])) + plan.style.clearance_m - gone;

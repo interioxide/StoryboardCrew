@@ -2089,6 +2089,20 @@ export const NumberTickerSpecSchema = z.object({
   sfx: z.boolean().optional(),
 });
 
+/** The way a one-take gets into a scene from the place before it. */
+export const PassageSchema = z.object({
+  through: z.enum(["doorway", "past", "dark", "cloud"]),
+  /** doorway: the middle of its sill [x, y, z], in the place before. */
+  at: z.tuple([z.number().min(-20).max(20), z.number().min(-2).max(12), z.number().min(-20).max(20)]).optional(),
+  /** doorway: width and height. */
+  size: z.tuple([z.number().min(0.8).max(8), z.number().min(1).max(8)]).optional(),
+  /** doorway: degrees round that it faces; 0 faces the viewer. */
+  turn: z.number().min(-80).max(80).optional(),
+  /** past: the way the camera goes. */
+  side: z.enum(["left", "right"]).optional(),
+}).strict();
+export type PassageSpec = z.infer<typeof PassageSchema>;
+
 export const SceneSchema = z.object({
   id: z.string().min(1),
   role: z.enum(["hook", "body", "shoutout", "outro"]),
@@ -2121,6 +2135,8 @@ export const SceneSchema = z.object({
   ]).optional(),
   /** Play on from the previous scene as one unbroken camera shot (same place, no transition). */
   continuesShot: z.boolean().optional(),
+  /** Come into this scene from a different place as one camera move, with no cut. */
+  passage: PassageSchema.optional(),
   /** false = a quiet scene: no automatic sounds (cut, camera, pop/blip, document, map, ticker). Audio tags like [sting] still play. */
   sfx: z.boolean().optional(),
   /** The story moment and feeling that earned this transition, e.g. "she learns her son died". Not shown on screen. */
@@ -2189,6 +2205,8 @@ export const ScriptJsonSchema = z.object({
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
+  /** The whole video is one shot through the places of its scenes: each scene after the first continues the shot or has a passage. "one-take-cuts" allows a few cuts. */
+  oneTake: z.enum(["one-take", "one-take-cuts"]).optional(),
   /** One lasting 3D world behind every scene; the scenes then have no scene3d or geoMap. */
   world: z.lazy(() => WorldSchema).optional(),
   scenes: z.array(SceneSchema).min(1),

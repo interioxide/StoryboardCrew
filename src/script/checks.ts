@@ -27,7 +27,7 @@ import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
 import { only3dErrors, periodErrors } from "./wardrobeRules.js";
 import { turningPage } from "./turningPage.js";
 import { checkHistoricalAttire } from "./attireRules.js";
-import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
+import { continuityErrors, movementWarnings, oneTakeErrors, passageErrors, passageWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
 import { bodyHeightScale, bodyProportions, SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
 import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
@@ -194,10 +194,10 @@ export function photoHeadErrors(
   return out;
 }
 
-/** A payoff ending has no outro: script.md has no `## Outro` and script.json no outro scene; 16:9 videos always need one. */
-export function endingErrors(ending: "outro" | "payoff", o: { format?: VideoFormat; mdHasOutro?: boolean; jsonHasOutro?: boolean }): string[] {
+/** A payoff ending has no outro: script.md has no `## Outro` and script.json no outro scene; 16:9 videos with separate scenes always need one. */
+export function endingErrors(ending: "outro" | "payoff", o: { format?: VideoFormat; mdHasOutro?: boolean; jsonHasOutro?: boolean; oneTake?: boolean }): string[] {
   if (ending !== "payoff") return [];
-  if (o.format === "landscape-16x9") return ["ending: a payoff ending is for 9:16 only; 16:9 videos end on an outro scene"];
+  if (o.format === "landscape-16x9" && !o.oneTake) return ["ending: 16:9 videos with separate scenes end on an outro scene; a payoff ending is for 9:16 videos and one-takes"];
   const out: string[] = [];
   if (o.mdHasOutro) out.push("script.md: this video ends on the payoff (Ending: payoff); remove the ## Outro section");
   if (o.jsonHasOutro) out.push("scenes: this video ends on the payoff (ending \"payoff\"); remove the outro scene");
@@ -325,17 +325,17 @@ const MIN_LINKS = 3;
 const MAX_TURN_GAP_S = 12;
 
 /** Non-blocking: what makes a one-take script drag or its captions unclear. Only for videos whose camera is a one-take. */
-export function oneTakeWarnings(s: ParsedScript, ctx: { maxWords: number; styleBible: Pick<StyleBible, "pacing" | "captions"> }): string[] {
-  const out: string[] = [];
+export function oneTakeWarnings(s: ParsedScript, ctx: { maxWords: number; styleBible: Pick<StyleBible, "pacing" | "captions">; /** "places": a flight through ordinary places, which needs no chain of problems and no coloured marks. */ shot?: "world" | "places" }): string[] {
+  const out: string[] = [], chained = ctx.shot !== "places";
   const [lo, hi] = ctx.styleBible.pacing.words_per_second;
   const wps = (lo + hi) / 2;
   const turns = s.beats.flatMap(b => b.turns ?? []);
   // A link is a problem that something later answers, before the next problem.
   const links = turns.filter((t, i) => t === "problem" && turns[i + 1] !== undefined && turns[i + 1] !== "problem").length;
-  if (links < MIN_LINKS) out.push(`the chain has ${links} link${links === 1 ? "" : "s"} (a problem, then its fix or result); aim for ${MIN_LINKS} to 5 and mark them with "Turn:" lines (docs/HOOK_FORMULA.md → 17)`);
+  if (chained && links < MIN_LINKS) out.push(`the chain has ${links} link${links === 1 ? "" : "s"} (a problem, then its fix or result); aim for ${MIN_LINKS} to 5 and mark them with "Turn:" lines (docs/HOOK_FORMULA.md → 17)`);
   const count = (t: string) => words(parseTaggedNarration(t).spokenText).length;
   let at = count(s.hook), last = 0, label = "the hook";
-  const gap = (to: string) => { const sec = (at - last) / wps; if (sec > MAX_TURN_GAP_S) out.push(`about ${Math.round(sec)} s pass between ${label} and ${to} with no new turn; at most ${MAX_TURN_GAP_S} s`); };
+  const gap = (to: string) => { const sec = (at - last) / wps; if (chained && sec > MAX_TURN_GAP_S) out.push(`about ${Math.round(sec)} s pass between ${label} and ${to} with no new turn; at most ${MAX_TURN_GAP_S} s`); };
   for (const b of s.beats) {
     if (b.turns?.length) { gap(`beat ${b.id}`); last = at; label = `beat ${b.id}`; }
     at += count(b.text);
@@ -344,6 +344,7 @@ export function oneTakeWarnings(s: ParsedScript, ctx: { maxWords: number; styleB
   const total = countWords(narrationParts(s));
   if (total > ctx.maxWords) out.push(`${total} words; a one-take video has at most ${ctx.maxWords}`);
   if (s.outro) out.push("a one-take video ends on its last picture; remove ## Outro");
+  if (!chained) return out;
   for (const [id, text] of [["the hook", s.hook], ...s.beats.map(b => [`beat ${b.id}`, b.text])] as [string, string][]) {
     const p = parseTaggedNarration(text);
     for (const m of p.strayMeanings) out.push(`${id}: [${m}] needs a marked word right after it, like [${m}]*word*`);
@@ -532,7 +533,7 @@ export function checkScriptJson(
   if (!d.scenes.some(s => s.role === "body")) errs.push("script.json needs at least one body scene");
 
   if (d.format === "landscape-16x9") {
-    if (!d.scenes.some(s => s.role === "outro")) errs.push("16:9 videos need an outro scene (no looping ending)");
+    if (!d.world && !d.oneTake && !d.scenes.some(s => s.role === "outro")) errs.push("16:9 videos need an outro scene (no looping ending)");
     if (targetDur === undefined) errs.push("16:9 videos need targetDurationSeconds (no 60 s default)");
   }
 
@@ -569,6 +570,7 @@ export function checkScriptJson(
 
   errs.push(...toiletErrors(d.scenes));
   errs.push(...worldErrors(d, ctx.styleBible ?? DEFAULT_STYLE_BIBLE));
+  errs.push(...oneTakeErrors(d.oneTake ? resolveAutoCameras(d).script : d, (ctx.styleBible ?? DEFAULT_STYLE_BIBLE).world.max_cuts));
 
   // per-scene
   const templateNames = new Set(templates.templates.map(t => t.name));
@@ -977,7 +979,7 @@ export function checkScriptJson(
 
   // era & time-of-day consistency (environments, props, dressing, practicals, character attire, lighting)
   errs.push(...checkEraAndTime(d));
-  errs.push(...continuityErrors(d.scenes), ...shotJoinErrors(d.scenes));
+  errs.push(...continuityErrors(d.scenes), ...shotJoinErrors(d.scenes), ...passageErrors(d.scenes));
 
   // frozen narration
   const fromScenes = norm(d.scenes.map(s => s.narration).join(" "));
@@ -1425,7 +1427,7 @@ export function sceneWarnings(
   out.push(...engineeringWarnings(script.scenes, { wordsPerSecond: wps, readWps: ctx.readWps ?? 3.5 }));
   out.push(...modelWarnings(script.scenes, ctx.modelFile ?? {}, wps, ctx.machineSheet?.sheet ? modelValues(resolveSheet(ctx.machineSheet.sheet)) : {}));
   if (script.look === "realistic") out.push(...realisticViewWarnings(script.scenes, ctx.modelFile ?? {}), ...boxHouseWarnings(script.scenes));
-  out.push(...movementWarnings(script), ...shotJoinWarnings(script.scenes));
+  out.push(...movementWarnings(script), ...shotJoinWarnings(script.scenes), ...passageWarnings(script.scenes));
   let shotCount = 0;
   /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */
   let lastShotSec = 0;
@@ -1695,13 +1697,14 @@ export function sceneWarnings(
         ...(s.scene3d.toilet?.shots.slice(1).map(sh => ({ ...sh, camera: "dolly-in" as const })) ?? s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, opening: false, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
       ].sort((a, b) => a.at - b.at);
       if (s.role !== "outro" && s.role !== "shoutout") {
-        shotCount += shotList.length - (s.continuesShot ? 1 : 0);
+        shotCount += shotList.length - (s.continuesShot || s.passage ? 1 : 0);
         shotSeconds += secs;
       }
       shotList.forEach((sh, k) => {
-        const len = (shotList[k + 1]?.at ?? secs) - sh.at + (k === 0 && s.continuesShot ? lastShotSec : 0);
+        const len = (shotList[k + 1]?.at ?? secs) - sh.at + (k === 0 && (s.continuesShot || s.passage) ? lastShotSec : 0);
         if (k === shotList.length - 1) lastShotSec = len;
-        if (len > pacing.shot_max_s) out.push(`scene ${s.id}: shot ${k} runs ${len.toFixed(1)}s (max ${pacing.shot_max_s}s); add a cut`);
+        // A one-take has no cuts to add; its own warnings ask for a turn in the story instead.
+        if (len > pacing.shot_max_s && !script.oneTake) out.push(`scene ${s.id}: shot ${k} runs ${len.toFixed(1)}s (max ${pacing.shot_max_s}s); add a cut`);
         else if (len > STATIC_SHOT_MAX_S && sh.camera === "static") out.push(`scene ${s.id}: shot ${k} holds a static camera for ${len.toFixed(1)}s; a shot over ${STATIC_SHOT_MAX_S}s needs a moving camera (dolly-in, orbit, follow-actor)`);
         if (s.role !== "outro" && s.role !== "shoutout") {
           moveKinds.add(sh.camera);
@@ -2278,7 +2281,7 @@ export function sceneWarnings(
     const avg = shotSeconds / shotCount;
     const [lo, hi] = pacing.shot_avg_s;
     if (avg < lo) out.push(`video: shots average ${avg.toFixed(1)}s (target ${lo}–${hi}s); use fewer cuts and let moving shots run longer`);
-    else if (avg > hi) out.push(`video: shots average ${avg.toFixed(1)}s (target ${lo}–${hi}s); add cuts`);
+    else if (avg > hi && !script.oneTake) out.push(`video: shots average ${avg.toFixed(1)}s (target ${lo}–${hi}s); add cuts`);
   }
   if (moveKinds.size > camRules.max_move_kinds_per_video)
     out.push(`video: ${moveKinds.size} different camera moves (${[...moveKinds].join(", ")}); keep to ${camRules.max_move_kinds_per_video} or fewer`);

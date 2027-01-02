@@ -439,10 +439,17 @@ test("the world-director's example is a world the schema and the checks accept",
   const scenes = [["s1", "Kapag naglatag ka ng troso sa ilog, may tulay ka na."], ["s2", "Pero dumaan ang mabigat na kariton. Lumundo ang troso, at nabali."]].map(([id, narration]) => ({ id, narration, role: "body" }));
   expect(worldErrors({ ...example, world, scenes, format: "short-9x16" } as never, DEFAULT_STYLE_BIBLE)).toEqual([]);
 });
-test("one-take videos go to the world-director, and ordinary ones do not", () => {
+test("a one-take goes to the world-director only when its place changes", () => {
   expect(read(SKILL)).toMatch(/step 4w \(world-director\)/);
-  expect(read(".claude/agents/scene-director.md")).toMatch(/one-take-cuts`: stop and report/);
+  expect(read(".claude/agents/scene-director.md")).toMatch(/`Shot: world`.*: stop and report/);
+  for (const a of ["scriptwriter", "art-director", "scene-director", "scene-reviewer", "script-auditor"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/one shot through (several places|ordinary)/i);
   expect(read(".claude/agents/scriptwriter.md")).toContain("npm run -s world-places");
+});
+
+test("every story gets the three camera options, and the screen shape stays", () => {
+  const t = read(SKILL);
+  for (const o of ["`One-take`", "`One-take with a few cuts`", "`Separate scenes`", "`Shot: world`", "`Shot: places`"]) expect(t).toContain(o);
+  expect(t).not.toMatch(/in vertical|becomes 9:16|No ready place fits/);
 });
 
 test("make-video knows the Characters question, where it belongs, and that it is asked", () => {

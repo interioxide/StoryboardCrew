@@ -21,7 +21,10 @@ export type SceneSpan = {
   exit: ExitTransitionCue | null;
 };
 
-type SceneTiming = { startFrame: number; durationFrames: number; transition?: string };
+type SceneTiming = { startFrame: number; durationFrames: number; transition?: string; passage?: { over: number } };
+
+/** The cue kind of a one-take's passage: drawn by the scenes' own cameras, not by a style. */
+export const PASSAGE = "passage";
 
 /** Base overlap durations at 30 fps for all true overlapping / moving transitions. Hard cuts return 0. */
 const BASE_OVERLAP_30FPS: Record<string, number> = {
@@ -79,20 +82,23 @@ export function isOverlappingTransition(kind: string | undefined): boolean {
 export function sequenceSpans(scenes: SceneTiming[], fps = 30): SceneSpan[] {
   const clampedOverlap = (prev: SceneTiming | undefined, curr: SceneTiming | undefined): number => {
     if (!prev || !curr) return 0;
+    // Already fitted to both scenes when it was planned.
+    if (curr.passage) return curr.passage.over;
     const raw = transitionFrames(curr.transition, fps);
     if (raw <= 0) return 0;
     const maxSafe = Math.max(0, Math.floor(Math.min(prev.durationFrames, curr.durationFrames) / 3));
     return Math.min(raw, maxSafe);
   };
 
+  const kindOf = (s: SceneTiming) => (s.passage ? PASSAGE : s.transition);
   return scenes.map((s, i) => {
     const prev = i > 0 ? scenes[i - 1] : undefined;
     const next = scenes[i + 1];
     const enterFrames = clampedOverlap(prev, s);
     const exitFrames = clampedOverlap(s, next);
-    const enter: TransitionCue | null = enterFrames > 0 && s.transition ? { kind: s.transition, frames: enterFrames } : null;
+    const enter: TransitionCue | null = enterFrames > 0 && kindOf(s) ? { kind: kindOf(s)!, frames: enterFrames } : null;
     const exit: ExitTransitionCue | null =
-      exitFrames > 0 && next?.transition ? { kind: next.transition, frames: exitFrames, startAt: s.durationFrames } : null;
+      exitFrames > 0 && next && kindOf(next) ? { kind: kindOf(next)!, frames: exitFrames, startAt: s.durationFrames } : null;
 
     return {
       from: s.startFrame,

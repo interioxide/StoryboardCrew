@@ -1,6 +1,8 @@
 /** `validate` rules for a script's `world`: what cannot happen, and what would be dull to watch. */
 import type { StyleBible } from "../config/styleBibleTypes.js";
-import type { ScriptJson } from "./scriptJson.js";
+import type { ScriptJson, VideoFormat } from "./scriptJson.js";
+import { frameFor } from "../render/format.js";
+import { layoutFor } from "../render/layout.js";
 import { contacts, jobPose, LEAST_S, REACH } from "../../remotion/lib/world/jobs.js";
 import { bendTo, HEIGHT } from "../../remotion/lib/world/limbs.js";
 import { REACT_S, RESUME_S } from "../../remotion/lib/world/react.js";
@@ -43,8 +45,9 @@ function estimateScenes(d: Script, bible: StyleBible, fps: number): WorldScene[]
 export const estimateWorld = (d: Script, bible: StyleBible, fps = 30): WorldPlan => planWorld(d.world!, estimateScenes(d, bible, fps), bible.world, fps);
 
 /** The lens, with the part of the frame that captions and app buttons leave free. */
-export function worldLens(bible: StyleBible): Lens {
-  return { fovDeg: bible.world.lens_fov_deg, aspect: bible.canvas.width / bible.canvas.height, clear: worldClear(bible) };
+export function worldLens(bible: StyleBible, format: VideoFormat = "short-9x16"): Lens {
+  const { width, height } = format === "short-9x16" ? bible.canvas : frameFor(format);
+  return { fovDeg: bible.world.lens_fov_deg, aspect: width / height, clear: worldClear(bible, { layout: layoutFor(format, bible), width, height }) };
 }
 
 /** What a person cannot do at this point of the video. */
@@ -100,12 +103,11 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
   const w = d.world;
   if (!w) return [];
   const errs: string[] = [];
-  if (d.format === "landscape-16x9") errs.push("world: living worlds are for 9:16 videos only");
   if (d.overlays === "full") errs.push('world: a living world shows only captions; remove overlays "full"');
   if (d.ending !== "payoff") errs.push('world: a living world ends on its last picture; set "ending": "payoff"');
   for (const s of d.scenes) {
     if (s.role === "outro" || s.role === "shoutout") errs.push(`scene ${s.id}: a living world has no ${s.role} scene`);
-    for (const k of ["scene3d", "geoMap", "transition", "continuesShot"] as const)
+    for (const k of ["scene3d", "geoMap", "transition", "continuesShot", "passage"] as const)
       if (s[k]) errs.push(`scene ${s.id}: remove \`${k}\`; the world is the picture for every scene`);
   }
   const ids = w.things.map(t => t.id);
@@ -219,7 +221,7 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
     if (before && !s.cut && (s.frame - before.frame) / plan.fps < quick) errs.push(`world stops ${before.i + 1} and ${s.i + 1} are ${((s.frame - before.frame) / plan.fps).toFixed(1)} s apart; the camera needs at least ${quick} s`);
   });
   if (!errs.length)
-    for (const h of pathHits(plan, worldLens(bible))) errs.push(`world: after the stop on "${h.stop.look}" (${h.stop.view}, scene ${h.stop.scene}) the camera passes through "${h.thing}"; move the stop or change its view or side`);
+    for (const h of pathHits(plan, worldLens(bible, d.format))) errs.push(`world: after the stop on "${h.stop.look}" (${h.stop.view}, scene ${h.stop.scene}) the camera passes through "${h.thing}"; move the stop or change its view or side`);
   return errs;
 }
 

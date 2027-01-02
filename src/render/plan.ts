@@ -1,3 +1,4 @@
+import { planPassages } from "./passages.js";
 import type { ToiletStage } from "../../remotion/lib/toilet/stages.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import { planMachine } from "./planMachine.js";
@@ -425,7 +426,8 @@ export function buildPlan(
     const planned = s.scene3d && alignCashStackProps(
       resolveWordTimesDeep(
         resolveShotTimes(
-          injectAutoObjectZoom(s.scene3d, s.narration, s.role, words, script.look),
+          // A quick dive at a thing and a passage right after it would break the one smooth move.
+          script.oneTake ? s.scene3d : injectAutoObjectZoom(s.scene3d, s.narration, s.role, words, script.look),
           words,
           durationFrames,
           FORMAT.fps,
@@ -515,7 +517,7 @@ export function buildPlan(
       ...(places?.[i]?.length && scenes3d[i]?.crowd?.length ? { places: places[i]! } : {}),
       characters: findTurningPages(cast[i]!, scenes3d[i]),
       ...(s.camera ? { camera: s.camera } : {}),
-      ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 && !script.world ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
+      ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 && !script.world && !s.passage ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
       ...(s.crt !== undefined ? { crt: s.crt } : {}),
       ...(s.rehook ? { rehook: true } : {}),
@@ -573,7 +575,7 @@ export function buildPlan(
     };
     const sfxBefore = sfx.length;
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
-    if (plan.continuesShot || script.world) {
+    if (plan.continuesShot || s.passage || script.world) {
       // One unbroken shot: no sound for a cut that isn't there.
     } else if (i > 0) {
       sfx.push({ name: entryCamSfx ?? "whoosh", frame: Math.max(0, start - sfxLead) });
@@ -709,10 +711,12 @@ export function buildPlan(
     }
   }
 
+  planPassages(script, scenes, (styleBible ?? DEFAULT_STYLE_BIBLE).passages, FORMAT.fps);
+
   const timed = script.world && planWorld(script.world, scenes, (styleBible ?? DEFAULT_STYLE_BIBLE).world, FORMAT.fps);
   const crew = timed && script.characterStyle === "3d" && script.look === "realistic" ? crewOf(script.world!, { topic: script.topic, narration: script.scenes.map(s => s.narration).join(" ") }, timed.style.worker.colours) : undefined;
   const world = timed && (crew ? { ...timed, era: yearToEra(storyYear(script.world!, script.topic)), things: timed.things.map(t => (t.kind === "person" ? { ...t, person: crew.get(t.id)! } : t)) } : timed);
-  const eye = world && cameraPath(world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE));
+  const eye = world && cameraPath(world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE, script.format));
   if (world && eye) {
     const quiet = new Set(script.scenes.filter(s => s.sfx === false).map(s => s.id));
     for (const { scene, ...cue } of worldCues(world, eye, sfxLead)) if (!quiet.has(scene)) sfx.push(cue);

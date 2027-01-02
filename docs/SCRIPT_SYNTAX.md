@@ -8,7 +8,7 @@ Wrap 1–2 punch words per sentence in asterisks:
 Obviously, the Romans *loved* this—until it *backfired*.
 ```
 - **Captions:** Highlights the word in `captions.highlight_color` (`#FFE14D`) even before/after active speech.
-- **One-take videos:** only marked words are coloured. `*word*` is a key word (yellow), `[danger]*word*` a threat or break (red), `[water]*word*` water or cold (blue). Mark each word of a group, with no space after the tag. Validation warns when two coloured groups would show at once.
+- **One-takes whose place changes (`Shot: world`):** only marked words are coloured. `*word*` is a key word (yellow), `[danger]*word*` a threat or break (red), `[water]*word*` water or cold (blue). Mark each word of a group, with no space after the tag. Validation warns when two coloured groups would show at once.
 
 ## Expression Tags (`config/expressions.yaml`)
 Available tags (16 presets):
@@ -45,12 +45,12 @@ Available tags (18 presets):
   { "look": "realistic", "characterStyle": "3d", "scenes": [{ "characters": [{ "id": "ana", "role": "citizen", "gender": "female" }] }] }
   ```
 
-- **Camera:** `Camera: one-take` (a `world` with no cuts), `one-take-cuts` (a `world` with 1 to `world.max_cuts` cuts) or `scenes` (no `world`) in `brief.md`, from `npm run new-video -- --camera <style>`. Validation fails when the script does something else; a brief without the line is not checked.
+- **Camera:** `Camera: one-take` (no cuts), `one-take-cuts` (1 to `world.max_cuts` cuts) or `scenes` (neither `world` nor `oneTake`). A one-take is either a `world` that changes, or one shot through the places of its scenes (`"oneTake"`, the same value as `Camera:`); set in `brief.md`, from `npm run new-video -- --camera <style>`. Validation fails when the script does something else; a brief without the line is not checked.
 - **Long-form (either format):** `Duration:` at or above the style bible's `pacing.long_form_from_s` (default `120s`). The body is split into chapters of `pacing.rehook_every_s` (default 45–60 s); the beat that opens a chapter carries a `Chapter: <title>` line (not spoken, like `Sources:`) and opens with a re-hook. `npm run validate` prints `warn long-form:` when chapters are missing or one runs too long.
 - **Overlays:** set per video with `Overlays: captions-only|full` in `brief.md` (`"overlays"` in `script.json`); channels have no setting. The default, `captions-only`, draws only the captions (plus the top-right channel watermark) and the infographic cards over the picture: no title card, bullets or on-screen items (see Cinematic infographics below). `"hideWatermark": true` drops the watermark too.
 - **Logos:** `channel.json` `hideWatermark` and `hideOutroLogo` (both default `false`) set whether a channel's videos omit the top-right watermark and the outro-card logo; a `script.json` `"hideWatermark"` / `"hideOutroLogo"` overrides the channel for one video.
 - **Pronunciation overrides:** optional top-level `"pronunciation": { "Baste": "Bas-te" }` in `script.json` overrides TTS pronunciation for that video only (merged over `channels/<id>/pronunciation.yaml`) while keeping captions and `script.md` spelled as written.
-- **Ending:** optional `Ending: payoff` in `brief.md` (`"ending": "payoff"` in `script.json`; channel default `channel.json` `ending`, `"outro"`) ends a 9:16 video on its last payoff shot: no `## Outro`, no outro scene, no follow badge. 16:9 always ends on an outro.
+- **Ending:** optional `Ending: payoff` in `brief.md` (`"ending": "payoff"` in `script.json`; channel default `channel.json` `ending`, `"outro"`) ends a 9:16 video on its last payoff shot: no `## Outro`, no outro scene, no follow badge. 16:9 videos with separate scenes always end on an outro; a 16:9 one-take ends on its last picture.
 - **Calm outro:** `"calm": true` in the outro scene's `templateProps` (`call-to-action`) drops the rays, sparkles and drifting motes for sober stories. Leave it out for the normal card.
 - **Shoutout (manual via prompt only):** omitted by default and never auto-added. When explicitly requested with profile screenshot image(s) saved in `videos/<channel>/<slug>/`, add `## Shoutout` in `script.md` (spoken narration, no `Sources:` line) and a `role: "shoutout"`, `template: "shoutout"` scene in `script.json` with `templateProps: { image: "profile.png" }` or `templateProps: { images: ["p1.png", "p2.png"], title?: "Shoutout!" }`. It renders over the outro's dark spotlight + festive VFX backdrop with no logo, no Follow button, and no captions, cycling multiple screenshots sequentially across the scene.
 - **3D Jump Altitude, Attached/Hollow Set Pieces & Tracking Cameras:** `characters[].choreography[]` accepts optional `y` (`-4..30`) for smooth takeoff-crouch + parabolic airborne leaps with automatic takeoff/landing dust clouds; `scene3d.setPieces[]` accepts `attachTo` (character id/role to ride with crouch compression & flight bank) and `hollow: true` (non-ejecting furnaces/cages/bars); `scene3d.camera` / `shots[].camera` supports `"front-follow"` (hero front-facing flight/run tracking) and `"orbit-follow"` (smooth mid-flight orbital tracking); `characters[].action` includes `"eat_fruit"` (with animated bite mark & falling food residue).
@@ -65,7 +65,7 @@ Sources: https://example.org/report
 ```
 
 ## Lines That Are Not Spoken (`script.md`)
-In a one-take video a beat may also carry `Turn: problem`, `Turn: fix` or `Turn: result`, or several in order (`Turn: fix, problem`). `npm run validate` prints `warn one-take:` when fewer than 3 problems are answered, more than 12 s pass without a turn, the script is over the channel's word limit, or it has an outro.
+In a one-take whose place changes (`Shot: world`) a beat may also carry `Turn: problem`, `Turn: fix` or `Turn: result`, or several in order (`Turn: fix, problem`). `npm run validate` prints `warn one-take:` when fewer than 3 problems are answered, more than 12 s pass without a turn, the script is over the channel's word limit, or it has an outro.
 
 Like `Sources:` and `Chapter:`, these lines are left out of the narration, its timing and its hash:
 - `TitleCard: <3–8 words>` inside `## Hook` — the big text shown over the hook (see `docs/HOOK_FORMULA.md`). The hook scene's headline must show it word for word.
@@ -931,6 +931,41 @@ Set dressing is solid. Before rendering, a layout pass:
 
 Rugs never collide, and wall items stay on walls. `npm run validate` prints each correction as `dressing <i> "<kind>" … renders at pos [x, y, z]`; copy those positions into the script so it matches the render.
 
+### One shot through several places (`oneTake` and `passage`)
+
+`"oneTake": "one-take"` at the top of `script.json` makes the whole video one shot through ordinary `scene3d` places, in 9:16 or 16:9. Every scene after the first has either `continuesShot` (same place) or a `passage` (another place). With `"one-take-cuts"`, 1 to `world.max_cuts` scenes have neither.
+
+```json
+{ "id": "s3", "passage": { "through": "doorway", "at": [1.6, 0.45, -3.08], "size": [0.95, 2.45] }, "scene3d": { "enclosure": { "type": "room" } } }
+```
+
+| `through` | What is seen | Fields |
+|---|---|---|
+| `doorway` | The camera flies at an opening in the place before, and the next place is seen inside it until it fills the picture | `at` (the middle of its sill, in the place **before**; required), `size` (width, height; default 1.7 × 3.4), `turn` (degrees; 0 faces the viewer) |
+| `past` | Something close to the lens crosses the picture, with the next place behind it | `side` (`right` or `left`: the way the camera goes) |
+| `dark` | The camera pushes into darkness and out of it | |
+| `cloud` | It climbs into cloud and comes down into the next place | |
+
+- A doorway has to be on something: a building or wall within 1 m, or a room. The dark opening and its frame are added for you, over any door the building has. Put it on the front face of the wall. Keep people out of the camera's way and their hands off the opening, because the next place is drawn in front of them.
+- A passage has no transition and no cut sound. It can't join maps, cards, machines or models, and two scenes in the same place use `continuesShot` instead.
+- No shot inside a one-take may cut: no `"smooth": false`, `crash-zoom`, `snap-zoom`, `zoom-out-shock` or `impact-shake` in `shots`.
+- It ends on its last picture: `"ending": "payoff"`, no outro.
+- These places can't be dug, flooded or cut open; that needs a `world`.
+- `Shot: places` in `brief.md` tells the roles that a one-take is made this way, and `Shot: world` that it is a changing `world`. Without the line `validate` checks the script as a `world` story.
+- **Leaving a room:** put `at` on a wall in view. The back wall's face is at z −8.25 and the side walls at x ±12.75, so use z −8.2 for the back wall; y is 0 for a door. A window is a `doorway` too: give its sill's height as y and its own `size`. To keep a lit window lit until the camera reaches it, put `at` about 0.2 m behind the face of its wall.
+- **Where a library house has its door.** With `size` `[w, h, d]`, no turn, and the house at `pos`, add these to `pos` to get `at` (and about 0.05 to z, so the opening sits on the wall):
+
+  | House | x | y | z | Door width × height |
+  |---|---|---|---|---|
+  | `wooden-house` | 0 | 0.08 h | 0.37 d | 0.19 w (at most 0.9) × 0.44 h |
+  | `concrete-house` | −0.17 w | 0.05 h | 0.4 d | 0.18 w (at most 0.9) × 0.52 h |
+  | `stone-house` | 0 | 0 | 0.41 d | 0.21 w (at most 0.85) × 0.48 h |
+  | `mudbrick-house` | −0.13 w | 0 | 0.47 d | 0.24 w (at most 0.85) × 0.62 h |
+  | `bahay-na-bato` | 0 | 0 | 0.39 d | 0.23 w (at most 1.25) × 0.32 h |
+  | `nipa-hut` | −0.16 w | 0.2 h | 0.35 d | 0.21 w (at most 0.72) × 0.33 h |
+- Timing and colours are in `passages` in the style bible. Validation warns when the same kind is used three times in a row.
+- Full examples: `tests/fixtures/one-take-places/` and `tests/fixtures/one-take-places-wide/`.
+
 ### One unbroken shot over two scenes (`continuesShot`)
 
 Set `"continuesShot": true` on a scene to play it straight on from the one before: no cut, transition or whoosh. The camera starts where it was and eases into the scene's own move over about 0.8 s.
@@ -1018,7 +1053,7 @@ Leave `camera` out of `scene3d` (or write `"auto"`) and the scene gets an openin
 
 ### Automatic object zoom (`autoObjectZoom`)
 
-When the narration names an object on the set, in English or Tagalog, the camera zooms in smoothly on it at that word. You don't set anything. It is skipped on the outro, in scenes that already have a cut or a `docReveal`, and when the opening camera is already on an object. Turn it off for a scene with `"autoObjectZoom": false` in `scene3d`.
+When the narration names an object on the set, in English or Tagalog, the camera zooms in smoothly on it at that word. You don't set anything. It is skipped in a one-take, on the outro, in scenes that already have a cut or a `docReveal`, and when the opening camera is already on an object. Turn it off for a scene with `"autoObjectZoom": false` in `scene3d`.
 
 ### Picture on a model's screen (`screenImage`)
 
@@ -1228,7 +1263,8 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 
   In such a place a stop may look at a form, a body of water, `wave` or `site`, and `across` sets the metres shown from side to side. Validation says how high the ground is where a thing hangs or is buried, and which way and how far to move a person whom water would reach.
 - **`stops`** say where the camera is on a word. `look`: a thing's id, `river`, `bed` or `site`. `view`: `act` (close), `result` (higher and wider), `slice` (straight on, below ground), `reveal` (high and wide), `detail` (closest). Optional: `side` (`left` or `right`), `at` (a spot instead), `cut: true` (at most `world.max_cuts` in the style bible, 5; validation warns when nothing happens within a second of it). Events that no stop covers get their own; `npm run validate` prints them as `world camera:` lines.
-- **Rules**: 9:16, captions only, `"ending": "payoff"`, no outro, and no `scene3d`, `geoMap`, `transition` or `continuesShot` on the scenes. Validation fails when a thing is used before it has fully arrived or after it is gone or broken, when something it carries is left in the air, when two stops are closer than the shortest camera move, or when the camera would pass through something. It warns about a scene in which nothing changes, long still stretches, and events that had no time for a camera stop.
+- **Screen shape:** the same world works in 9:16 and 16:9 (`"format": "landscape-16x9"`, which needs `targetDurationSeconds`; use 60 for the limits of a vertical one). In 16:9 the camera stands further back than the width of the subject needs, so that its surroundings show, and it swings less far round while the ground is cut open.
+- **Rules**: captions only, `"ending": "payoff"`, no outro, and no `scene3d`, `geoMap`, `transition` or `continuesShot` on the scenes. Validation fails when a thing is used before it has fully arrived or after it is gone or broken, when something it carries is left in the air, when two stops are closer than the shortest camera move, or when the camera would pass through something. It warns about a scene in which nothing changes, long still stretches, and events that had no time for a camera stop.
 - **Thumbnail:** `metadata.heroSceneId` picks the scene whose break or arrival it shows, close up and caught as it happens; without one it shows the finished place from afar.
 - **Sounds** need nothing in the script. Steps, tools, landings, breaks and splashes sound on contact and by material; the river, a flood, rain, truck engines and cart wheels play underneath and drop while someone speaks. `"sfx": false` on a scene silences its short sounds, not that background. To use your own recording, put it in `assets/sfx/` under the sound's name, such as `world-splash-1.wav` or `world-rain.wav` (all names: `SOUNDS` and `LOOPS` in `remotion/lib/world/sounds.ts`).
 - Colours, usual times, sound levels, lens, drift and view angles are in `world:` in the channel's `style_bible.yaml`. Example: `tests/fixtures/living-world/`.

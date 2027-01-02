@@ -1,0 +1,1307 @@
+{
+  "version": 1,
+  "slug": "one-take-places-wide",
+  "channel": "wizzy-en",
+  "topic": "The night the mountain woke",
+  "mode": "fiction",
+  "format": "landscape-16x9",
+  "look": "realistic",
+  "finish": "cinematic",
+  "characterStyle": "3d",
+  "oneTake": "one-take",
+  "ending": "payoff",
+  "overlays": "captions-only",
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "targetDurationSeconds": 60,
+  "hook": {
+    "text": "Ana hears the mountain growl, and she runs.",
+    "measuredSeconds": 2.88
+  },
+  "narrationSeconds": 32.55,
+  "scenes": [
+    {
+      "id": "s1",
+      "role": "hook",
+      "narration": "Ana hears the mountain growl, and she runs.",
+      "pose": "talking",
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "The mountain wakes",
+          "They must leave"
+        ]
+      },
+      "onScreenText": [],
+      "scene3d": {
+        "era": "early-modern",
+        "lighting": "golden",
+        "ground": {
+          "kind": "dirt"
+        },
+        "backdrop": "mountains",
+        "setPieces": [
+          {
+            "name": "home",
+            "object": {
+              "name": "wooden-house",
+              "size": [
+                6.5,
+                5.7,
+                5.6
+              ]
+            },
+            "pos": [
+              1.6,
+              0,
+              -5.2
+            ]
+          },
+          {
+            "name": "nipa hut",
+            "object": {
+              "name": "nipa-hut"
+            },
+            "pos": [
+              -5.6,
+              0,
+              -4.6
+            ],
+            "rotY": 0.4
+          },
+          {
+            "name": "bahay na bato",
+            "object": {
+              "name": "bahay-na-bato"
+            },
+            "pos": [
+              8.2,
+              0,
+              -7.5
+            ],
+            "rotY": -0.3
+          },
+          {
+            "name": "jar",
+            "object": {
+              "name": "clay-jar"
+            },
+            "pos": [
+              4.4,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "name": "basket",
+            "object": {
+              "name": "basket"
+            },
+            "pos": [
+              -1.6,
+              0,
+              -2.4
+            ]
+          },
+          {
+            "name": "lantern post",
+            "object": {
+              "name": "lantern-post"
+            },
+            "pos": [
+              -2.6,
+              0,
+              -3.2
+            ]
+          },
+          {
+            "name": "barrel",
+            "object": {
+              "name": "barrel"
+            },
+            "pos": [
+              5.0,
+              0,
+              -2.6
+            ]
+          }
+        ],
+        "dressing": [
+          {
+            "kind": "bush",
+            "pos": [
+              -7.6,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "kind": "flowers",
+            "pos": [
+              4.9,
+              0,
+              -1.6
+            ]
+          }
+        ],
+        "camera": "follow-actor",
+        "followTarget": "ana",
+        "shot": "MS"
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "gender": "female",
+          "build": "slim",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "bun",
+              "color": "#1B120E"
+            },
+            "upperClothing": {
+              "style": "filipiniana",
+              "color": "#E4D8BC",
+              "trimColor": "#B08A4A"
+            },
+            "lowerClothing": {
+              "style": "skirt",
+              "color": "#6E2833"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#5A2430"
+            }
+          },
+          "expression": "worried",
+          "action": "standing",
+          "x": -3.2,
+          "z": 1.0,
+          "facing": "right",
+          "choreography": [
+            {
+              "atPct": 0,
+              "x": -3.2,
+              "z": 1.0
+            },
+            {
+              "atPct": 0.85,
+              "x": -1.3,
+              "z": -0.6,
+              "mode": "sprint"
+            },
+            {
+              "atPct": 1,
+              "x": -1.3,
+              "z": -0.6,
+              "mode": "stand"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "body",
+      "narration": "Her brother Ben is still at home, and he has not seen the smoke behind the roofs.",
+      "pose": "talking",
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "The mountain wakes",
+          "They must leave"
+        ]
+      },
+      "onScreenText": [],
+      "continuesShot": true,
+      "scene3d": {
+        "era": "early-modern",
+        "lighting": "golden",
+        "ground": {
+          "kind": "dirt"
+        },
+        "backdrop": "mountains",
+        "setPieces": [
+          {
+            "name": "home",
+            "object": {
+              "name": "wooden-house",
+              "size": [
+                6.5,
+                5.7,
+                5.6
+              ]
+            },
+            "pos": [
+              1.6,
+              0,
+              -5.2
+            ]
+          },
+          {
+            "name": "nipa hut",
+            "object": {
+              "name": "nipa-hut"
+            },
+            "pos": [
+              -5.6,
+              0,
+              -4.6
+            ],
+            "rotY": 0.4
+          },
+          {
+            "name": "bahay na bato",
+            "object": {
+              "name": "bahay-na-bato"
+            },
+            "pos": [
+              8.2,
+              0,
+              -7.5
+            ],
+            "rotY": -0.3
+          },
+          {
+            "name": "jar",
+            "object": {
+              "name": "clay-jar"
+            },
+            "pos": [
+              4.4,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "name": "basket",
+            "object": {
+              "name": "basket"
+            },
+            "pos": [
+              -1.6,
+              0,
+              -2.4
+            ]
+          },
+          {
+            "name": "lantern post",
+            "object": {
+              "name": "lantern-post"
+            },
+            "pos": [
+              -2.6,
+              0,
+              -3.2
+            ]
+          },
+          {
+            "name": "barrel",
+            "object": {
+              "name": "barrel"
+            },
+            "pos": [
+              5.0,
+              0,
+              -2.6
+            ]
+          }
+        ],
+        "dressing": [
+          {
+            "kind": "bush",
+            "pos": [
+              -7.6,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "kind": "flowers",
+            "pos": [
+              4.9,
+              0,
+              -1.6
+            ]
+          }
+        ],
+        "camera": "close-up-push",
+        "followTarget": "ana",
+        "shot": "MS"
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "gender": "female",
+          "build": "slim",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "bun",
+              "color": "#1B120E"
+            },
+            "upperClothing": {
+              "style": "filipiniana",
+              "color": "#E4D8BC",
+              "trimColor": "#B08A4A"
+            },
+            "lowerClothing": {
+              "style": "skirt",
+              "color": "#6E2833"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#5A2430"
+            }
+          },
+          "continues": true,
+          "expression": "worried",
+          "action": "point_object",
+          "facing": "back",
+          "reactions": [
+            {
+              "atPct": 0.5,
+              "expression": "shocked",
+              "action": "gasp"
+            },
+            {
+              "atPct": 0.8,
+              "expression": "worried",
+              "action": "point_object"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "role": "body",
+      "narration": "She goes straight through the door. Ben, she says, we have to leave before dark.",
+      "pose": "talking",
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "The mountain wakes",
+          "They must leave"
+        ]
+      },
+      "onScreenText": [],
+      "passage": {
+        "through": "doorway",
+        "at": [
+          1.6,
+          0.45,
+          -3.08
+        ],
+        "size": [
+          0.95,
+          2.45
+        ]
+      },
+      "scene3d": {
+        "era": "early-modern",
+        "lighting": "candlelit",
+        "enclosure": {
+          "type": "room",
+          "house": "wooden-house"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "practicals": [
+          {
+            "type": "lamp",
+            "pos": [
+              2.6,
+              1.9,
+              -1.6
+            ]
+          }
+        ],
+        "dressing": [
+          {
+            "kind": "chair",
+            "pos": [
+              1.2,
+              0,
+              -0.21
+            ]
+          },
+          {
+            "kind": "plant",
+            "pos": [
+              -3.0,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "kind": "bookshelf",
+            "pos": [
+              3.6,
+              0,
+              -2.6
+            ]
+          },
+          {
+            "kind": "rug",
+            "pos": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "setPieces": [
+          {
+            "name": "basket",
+            "object": {
+              "name": "basket"
+            },
+            "pos": [
+              -2.1,
+              0,
+              -0.9
+            ]
+          },
+          {
+            "name": "jar",
+            "object": {
+              "name": "clay-jar"
+            },
+            "pos": [
+              2.5,
+              0,
+              -1.7
+            ]
+          }
+        ],
+        "camera": "two-shot",
+        "shot": "MS"
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "gender": "female",
+          "build": "slim",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "bun",
+              "color": "#1B120E"
+            },
+            "upperClothing": {
+              "style": "filipiniana",
+              "color": "#E4D8BC",
+              "trimColor": "#B08A4A"
+            },
+            "lowerClothing": {
+              "style": "skirt",
+              "color": "#6E2833"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#5A2430"
+            }
+          },
+          "expression": "worried",
+          "action": "argue",
+          "x": -1.1,
+          "z": 0.5,
+          "facing": "front-right"
+        },
+        {
+          "id": "ben",
+          "role": "worker",
+          "gender": "male",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "short",
+              "color": "#17110E"
+            },
+            "facialFeatures": {
+              "facialHair": "mustache"
+            },
+            "upperClothing": {
+              "style": "baro",
+              "color": "#CFC3A8"
+            },
+            "lowerClothing": {
+              "style": "trousers",
+              "color": "#46505E"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#4A2F1E"
+            }
+          },
+          "expression": "thinking",
+          "action": "sit_idle",
+          "x": 1.2,
+          "z": 0.0,
+          "facing": "front-left",
+          "reactions": [
+            {
+              "atPct": 0.55,
+              "expression": "worried",
+              "action": "sit_talk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "role": "body",
+      "narration": "Ben shakes his head. This house is all they own. Then the floor begins to shake.",
+      "pose": "talking",
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "The mountain wakes",
+          "They must leave"
+        ]
+      },
+      "onScreenText": [],
+      "continuesShot": true,
+      "scene3d": {
+        "era": "early-modern",
+        "lighting": "candlelit",
+        "enclosure": {
+          "type": "room",
+          "house": "wooden-house"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "practicals": [
+          {
+            "type": "lamp",
+            "pos": [
+              2.6,
+              1.9,
+              -1.6
+            ]
+          }
+        ],
+        "dressing": [
+          {
+            "kind": "chair",
+            "pos": [
+              1.2,
+              0,
+              -0.21
+            ]
+          },
+          {
+            "kind": "plant",
+            "pos": [
+              -3.0,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "kind": "bookshelf",
+            "pos": [
+              3.6,
+              0,
+              -2.6
+            ]
+          },
+          {
+            "kind": "rug",
+            "pos": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "setPieces": [
+          {
+            "name": "basket",
+            "object": {
+              "name": "basket"
+            },
+            "pos": [
+              -2.1,
+              0,
+              -0.9
+            ]
+          },
+          {
+            "name": "jar",
+            "object": {
+              "name": "clay-jar"
+            },
+            "pos": [
+              2.5,
+              0,
+              -1.7
+            ]
+          }
+        ],
+        "camera": "close-up-push",
+        "followTarget": "ben",
+        "shot": "CU"
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "gender": "female",
+          "build": "slim",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "bun",
+              "color": "#1B120E"
+            },
+            "upperClothing": {
+              "style": "filipiniana",
+              "color": "#E4D8BC",
+              "trimColor": "#B08A4A"
+            },
+            "lowerClothing": {
+              "style": "skirt",
+              "color": "#6E2833"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#5A2430"
+            }
+          },
+          "continues": true,
+          "expression": "sad",
+          "action": "standing"
+        },
+        {
+          "id": "ben",
+          "role": "worker",
+          "gender": "male",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "short",
+              "color": "#17110E"
+            },
+            "facialFeatures": {
+              "facialHair": "mustache"
+            },
+            "upperClothing": {
+              "style": "baro",
+              "color": "#CFC3A8"
+            },
+            "lowerClothing": {
+              "style": "trousers",
+              "color": "#46505E"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#4A2F1E"
+            }
+          },
+          "continues": true,
+          "expression": "angry",
+          "action": "sit_idle",
+          "reactions": [
+            {
+              "atPct": 0.55,
+              "expression": "shocked",
+              "action": "sit_shocked"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "role": "body",
+      "narration": "Outside, the whole village is already walking, with torches, past the last fence.",
+      "pose": "talking",
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "The mountain wakes",
+          "They must leave"
+        ]
+      },
+      "onScreenText": [],
+      "passage": {
+        "through": "past",
+        "side": "right"
+      },
+      "scene3d": {
+        "era": "early-modern",
+        "lighting": "night",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "practicals": [
+          {
+            "type": "lamp",
+            "pos": [
+              -2.4,
+              1.9,
+              -1.2
+            ]
+          }
+        ],
+        "setPieces": [
+          {
+            "name": "nipa hut",
+            "object": {
+              "name": "nipa-hut"
+            },
+            "pos": [
+              5.4,
+              0,
+              -6.0
+            ],
+            "rotY": -0.4
+          },
+          {
+            "name": "lantern post",
+            "object": {
+              "name": "lantern-post"
+            },
+            "pos": [
+              -2.4,
+              0,
+              -1.4
+            ]
+          },
+          {
+            "name": "barrel",
+            "object": {
+              "name": "barrel"
+            },
+            "pos": [
+              3.4,
+              0,
+              -2.6
+            ]
+          }
+        ],
+        "dressing": [
+          {
+            "kind": "bush",
+            "pos": [
+              -5.0,
+              0,
+              -2.4
+            ]
+          },
+          {
+            "kind": "bush",
+            "pos": [
+              4.4,
+              0,
+              -1.4
+            ]
+          },
+          {
+            "kind": "fence",
+            "pos": [
+              -4.6,
+              0,
+              -3.6
+            ]
+          }
+        ],
+        "crowd": [
+          {
+            "pos": [
+              -0.6,
+              -4.2
+            ],
+            "rows": 2,
+            "cols": 4,
+            "spacing": 1.2,
+            "behavior": "stroll",
+            "props": "torches",
+            "wardrobe": {
+              "skinTones": [
+                "#B98258",
+                "#A87048",
+                "#C9946A"
+              ],
+              "hairColors": [
+                "#1B120E"
+              ]
+            }
+          }
+        ],
+        "camera": "two-shot",
+        "shot": "MS"
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "gender": "female",
+          "build": "slim",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "bun",
+              "color": "#1B120E"
+            },
+            "upperClothing": {
+              "style": "filipiniana",
+              "color": "#E4D8BC",
+              "trimColor": "#B08A4A"
+            },
+            "lowerClothing": {
+              "style": "skirt",
+              "color": "#6E2833"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#5A2430"
+            }
+          },
+          "expression": "worried",
+          "action": "standing",
+          "x": -1.0,
+          "z": 0.6,
+          "facing": "right",
+          "choreography": [
+            {
+              "atPct": 0,
+              "x": -1.6,
+              "z": 0.6
+            },
+            {
+              "atPct": 1,
+              "x": 1.2,
+              "z": 0.6,
+              "mode": "walk"
+            }
+          ]
+        },
+        {
+          "id": "ben",
+          "role": "worker",
+          "gender": "male",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "short",
+              "color": "#17110E"
+            },
+            "facialFeatures": {
+              "facialHair": "mustache"
+            },
+            "upperClothing": {
+              "style": "baro",
+              "color": "#CFC3A8"
+            },
+            "lowerClothing": {
+              "style": "trousers",
+              "color": "#46505E"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#4A2F1E"
+            }
+          },
+          "expression": "worried",
+          "action": "standing",
+          "x": -2.6,
+          "z": 0.2,
+          "facing": "right",
+          "choreography": [
+            {
+              "atPct": 0,
+              "x": -3.0,
+              "z": 0.2
+            },
+            {
+              "atPct": 1,
+              "x": -0.2,
+              "z": 0.2,
+              "mode": "walk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "role": "body",
+      "narration": "They climb all night, until nobody can see the path.",
+      "pose": "talking",
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "The mountain wakes",
+          "They must leave"
+        ]
+      },
+      "onScreenText": [],
+      "passage": {
+        "through": "dark"
+      },
+      "scene3d": {
+        "era": "early-modern",
+        "lighting": "night",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "mountains",
+        "practicals": [
+          {
+            "type": "lamp",
+            "pos": [
+              -2.4,
+              1.9,
+              -1.2
+            ]
+          }
+        ],
+        "setPieces": [
+          {
+            "name": "lantern post",
+            "object": {
+              "name": "lantern-post"
+            },
+            "pos": [
+              -2.4,
+              0,
+              -1.4
+            ]
+          },
+          {
+            "name": "barrel",
+            "object": {
+              "name": "barrel"
+            },
+            "pos": [
+              3.4,
+              0,
+              -2.6
+            ]
+          }
+        ],
+        "dressing": [
+          {
+            "kind": "bush",
+            "pos": [
+              -5.0,
+              0,
+              -2.4
+            ]
+          },
+          {
+            "kind": "bush",
+            "pos": [
+              4.4,
+              0,
+              -1.4
+            ]
+          },
+          {
+            "kind": "fence",
+            "pos": [
+              -4.6,
+              0,
+              -3.6
+            ]
+          }
+        ],
+        "crowd": [
+          {
+            "pos": [
+              -0.6,
+              -4.2
+            ],
+            "rows": 2,
+            "cols": 4,
+            "spacing": 1.2,
+            "behavior": "stroll",
+            "props": "torches",
+            "wardrobe": {
+              "skinTones": [
+                "#B98258",
+                "#A87048",
+                "#C9946A"
+              ],
+              "hairColors": [
+                "#1B120E"
+              ]
+            }
+          }
+        ],
+        "camera": "two-shot",
+        "shot": "MS"
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "gender": "female",
+          "build": "slim",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "bun",
+              "color": "#1B120E"
+            },
+            "upperClothing": {
+              "style": "filipiniana",
+              "color": "#E4D8BC",
+              "trimColor": "#B08A4A"
+            },
+            "lowerClothing": {
+              "style": "skirt",
+              "color": "#6E2833"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#5A2430"
+            }
+          },
+          "expression": "determined",
+          "action": "standing",
+          "x": -0.9,
+          "z": 0.5,
+          "facing": "front"
+        },
+        {
+          "id": "ben",
+          "role": "worker",
+          "gender": "male",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "short",
+              "color": "#17110E"
+            },
+            "facialFeatures": {
+              "facialHair": "mustache"
+            },
+            "upperClothing": {
+              "style": "baro",
+              "color": "#CFC3A8"
+            },
+            "lowerClothing": {
+              "style": "trousers",
+              "color": "#46505E"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#4A2F1E"
+            }
+          },
+          "expression": "sad",
+          "action": "sigh",
+          "x": 0.9,
+          "z": 0.3,
+          "facing": "front"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "role": "body",
+      "narration": "In the morning the ash clears. The house is gone. But Ben is beside her, and everyone is here.",
+      "pose": "talking",
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "The mountain wakes",
+          "They must leave"
+        ]
+      },
+      "onScreenText": [],
+      "passage": {
+        "through": "cloud"
+      },
+      "scene3d": {
+        "era": "early-modern",
+        "lighting": "sunset",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "mountains",
+        "setPieces": [
+          {
+            "name": "basket",
+            "object": {
+              "name": "basket"
+            },
+            "pos": [
+              2.2,
+              0,
+              -0.6
+            ]
+          },
+          {
+            "name": "jar",
+            "object": {
+              "name": "clay-jar"
+            },
+            "pos": [
+              -2.3,
+              0,
+              -0.9
+            ]
+          }
+        ],
+        "dressing": [
+          {
+            "kind": "bush",
+            "pos": [
+              -4.6,
+              0,
+              -2.6
+            ]
+          },
+          {
+            "kind": "bush",
+            "pos": [
+              4.8,
+              0,
+              -3.0
+            ]
+          },
+          {
+            "kind": "flowers",
+            "pos": [
+              3.0,
+              0,
+              -1.6
+            ]
+          }
+        ],
+        "crowd": [
+          {
+            "pos": [
+              0,
+              -4.6
+            ],
+            "rows": 2,
+            "cols": 6,
+            "spacing": 1.4,
+            "behavior": "watch",
+            "props": "none",
+            "wardrobe": {
+              "skinTones": [
+                "#B98258",
+                "#A87048",
+                "#C9946A"
+              ],
+              "hairColors": [
+                "#1B120E"
+              ]
+            }
+          }
+        ],
+        "camera": "orbit-right",
+        "shot": "MS"
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "gender": "female",
+          "build": "slim",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "bun",
+              "color": "#1B120E"
+            },
+            "upperClothing": {
+              "style": "filipiniana",
+              "color": "#E4D8BC",
+              "trimColor": "#B08A4A"
+            },
+            "lowerClothing": {
+              "style": "skirt",
+              "color": "#6E2833"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#5A2430"
+            }
+          },
+          "expression": "sad",
+          "action": "standing",
+          "x": -0.5,
+          "z": 0.5,
+          "facing": "front-right",
+          "reactions": [
+            {
+              "atPct": 0.3,
+              "expression": "sad",
+              "action": "sigh"
+            },
+            {
+              "atPct": 0.62,
+              "expression": "happy",
+              "action": "standing"
+            }
+          ]
+        },
+        {
+          "id": "ben",
+          "role": "worker",
+          "gender": "male",
+          "prop": "none",
+          "appearance": {
+            "hairStyle": {
+              "style": "short",
+              "color": "#17110E"
+            },
+            "facialFeatures": {
+              "facialHair": "mustache"
+            },
+            "upperClothing": {
+              "style": "baro",
+              "color": "#CFC3A8"
+            },
+            "lowerClothing": {
+              "style": "trousers",
+              "color": "#46505E"
+            },
+            "footwear": {
+              "style": "sandals",
+              "color": "#4A2F1E"
+            }
+          },
+          "expression": "happy",
+          "action": "standing",
+          "x": 0.6,
+          "z": 0.5,
+          "facing": "front-left",
+          "reactions": [
+            {
+              "atPct": 0.55,
+              "expression": "happy",
+              "action": "standing"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "title": "Draft: the night the mountain woke",
+    "description": "Draft story for checking a one-take through several places.",
+    "hashtags": [
+      "#history",
+      "#mountain",
+      "#night"
+    ],
+    "thumbnailText": "She ran home",
+    "heroSceneId": "s1"
+  }
+}

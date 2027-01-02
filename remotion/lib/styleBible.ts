@@ -88,6 +88,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     max_static_frame_pct: 5,
   },
   transitions: { default: "quick_dissolve", max_showy: 2, max_emotional: 3 },
+  passages: { lead_s: 0.9, over_s: 0.7, settle_s: 0.9, dark_color: "#07080B", cloud_color: "#DDE3EA", near_color: "#15130F", frame_color: "#4A3526" },
   staging: { min_set_items: 8 },
   captions: {
     font: "Poppins Black",

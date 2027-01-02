@@ -119,14 +119,16 @@ The four-stroke engine is built in; anything else is a model assembled from the 
   - Wind turbine: rotor diameter, hub height, blade count, rated power. Steam turbine: speed and the sections it has.
 - **Never estimate.** Report each gap to the coordinator, which asks the owner before scripting continues. Only the owner may approve a `typical` value (rod length and timing only).
 
-## One-take videos (`Camera: one-take` or `one-take-cuts` in brief.md)
+## One-take videos (`Shot: world` in brief.md, or a one-take `Camera:` with no `Shot:` line)
+With `Shot: places` research as usual and skip this section, but favour angles that follow someone or something through no more than about five places.
+
 The video is one place in 3D that changes with every sentence, so it needs facts that can be built. Research how it really goes wrong and how it is really fixed, step by step, and fill in `## World facts`:
 - the **order of work** or of events, with why each step is needed;
 - **sizes in metres** (span, depth, height, thickness), a typical value and its source;
 - **what each thing is made of**, and what fails first and how;
 - **what a drawing would simplify**, so nobody mistakes it for a plan to build from.
 - for a story about **land or water** (a coast, a lake, a valley, a mountain): the shape of the ground from one side to the other with its heights and depths, the layers under it from the top down, how high and fast the water comes and how far it gets, what grows and stands there, and how long each step takes. Real distances are often kilometres, so also write what has to be **shortened** and what must stay true after it (which part is deeper, which side is higher, what comes first).
-This replaces the engineering section above: write no `machine-sheet.json`, no `## Machine reference` and no `## Main subjects`, and don't look in the model catalogue. A gap is written as `not found`, never guessed. Prefer engineering agencies, universities and builders' own pages. In the angle candidates, favour angles that stay in one place with 3–5 problems and fixes.
+This replaces the engineering section above: write no `machine-sheet.json`, no `## Machine reference` and no `## Main subjects`, and don't look in the model catalogue. A gap is written as `not found`, never guessed. Prefer engineering agencies, universities and builders' own pages. In the angle candidates, favour angles that stay in one place with 3–5 problems and fixes. **Time only runs forward:** what falls stays fallen, so an angle can't show the worst ending and then start again with the fix. Let something smaller fail first (the garden, a shed, a first wall), or let the worst come last. Hooks use formula 17 in `docs/HOOK_FORMULA.md`, and captions-only videos need no `TitleCard:`. People nobody can name (a homeowner, a worker) go under `### People` by their job, with everyday work clothes of that place and time; they need no source or photo.
 
 ## Output: `videos/<channel>/<slug>/research.md`, exactly these sections
 
@@ -196,7 +198,7 @@ Why: <best reason to pick it; its main weakness>
 - <exact period weapons, ships/vehicles, furniture, tools, and era-accurate flags/banners>
 
 ## World facts
-<only for a one-take video>
+<only for `Shot: world`>
 - W1: <step, size or material in plain words> Sources: <url>
 - Simplified: <what the picture leaves out or changes>
 
