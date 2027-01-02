@@ -18,7 +18,7 @@ export function gridOf(place: LandPlace, edge: number, near: { x?: readonly numb
   return { xs: tidy(spread(cols, -root(side), root(side), POWER), near.x), zs: [...tidy(zs, near.z).filter(z => z < edge - 0.03), edge] };
 }
 /** Extra lines where the ground was dug, raised or broken. */
-function linesAt(pits: readonly Pit[], axis: "x" | "z"): number[] {
+export function linesAt(pits: readonly Pit[], axis: "x" | "z"): number[] {
   return pits.flatMap(p => {
     const r = p.radius * 1.05, n = p.rise ? 26 : 10, all = Array.from({ length: 2 * n + 1 }, (_, i) => p[axis] + (r * (i - n)) / n);
     // A break is a step a few hands wide, so it needs lines of its own.
@@ -29,7 +29,7 @@ function linesAt(pits: readonly Pit[], axis: "x" | "z"): number[] {
 }
 
 /** Extra lines over landforms with a steep edge, so that a cliff is not a row of teeth. */
-const steepAt = (place: LandPlace, axis: 0 | 1): number[] => place.forms.filter(f => f.kind === "cliff" || f.kind === "shelf" || f.kind === "channel" || f.kind === "basin").flatMap(f => {
+export const steepAt = (place: LandPlace, axis: 0 | 1): number[] => place.forms.filter(f => f.kind === "cliff" || f.kind === "shelf" || f.kind === "channel" || f.kind === "basin").flatMap(f => {
   const a = ((f.turn ?? 0) * Math.PI) / 180, [l, w] = f.kind === "cliff" ? [f.size[0], place.size[1]! * 1.2] : f.size;
   const half = Math.min(80, (Math.abs(l * (axis ? Math.sin(a) : Math.cos(a))) + Math.abs(w * (axis ? Math.cos(a) : Math.sin(a)))) / 2), step = Math.max(0.7, half / 90), n = Math.ceil(half / step);
   return Array.from({ length: 2 * n + 1 }, (_, i) => f.at[axis] + (i - n) * step);

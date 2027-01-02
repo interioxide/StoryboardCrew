@@ -10,7 +10,7 @@ import { breaking, surfaceAt } from "../../../lib/world/waves";
 import { Puffs, Streaks, type Puff, type Streak } from "../../realistic/particles";
 import { NOISE } from "../../realistic/glsl";
 import { sheet, useGeometry } from "../Ground";
-import { gridOf } from "./Terrain";
+import { gridOf, linesAt, steepAt } from "./Terrain";
 import { MIRROR_GLSL, mirrorUniforms, type MirrorMark } from "../../finish/mirror";
 
 const SHARED = /* glsl */ `${NOISE}
@@ -60,6 +60,7 @@ const TOP = (mirrored: boolean) => /* glsl */ `${SHARED}${mirrored ? MIRROR_GLSL
   }`;
 const CUT = /* glsl */ `${SHARED}
   void main(){
+    if (vDeep < -0.004) discard; // the face reaches up to the dry ground beside it
     float d = max(vDeep, 0.0), light = 0.5 + 0.5 * uKey.r, beam = fbm(vec2(vAt.x * 0.5 + vAt.y * 0.28 + uT * 0.12, 3.0)), silt = fbm(vec2(vAt.x * 0.9 - uT * 0.2, vAt.y * 1.4)), over = smoothstep(0.0, 1.6, vOver);
     vec3 clear = mix(uClear, uSeaClear, vSea), dark = mix(uDeep, uSeaDeep, vSea), col = mix(clear, dark, smoothstep(0.0, mix(3.4, 17.0, vSea), d)); float dirt = clamp(over + 0.4 * vBreak, 0.0, 1.0); col = mix(col, mix(uMud, vec3(dot(uMud, vec3(0.33))) * vec3(1.12, 1.0, 0.82), 0.6) * (0.85 + 0.6 * silt), dirt * 0.9) * light;
     col += uKey * clear * 0.32 * smoothstep(0.42, 0.8, beam) * exp(-d * 0.16) * (1.0 - dirt); float churn = vBreak * smoothstep(3.0, 0.0, d) * smoothstep(0.35, 0.65, fbm(vec2(vAt.x * 1.8 - uT, vAt.y * 2.2)));
@@ -129,8 +130,10 @@ export const RealWaters: React.FC<{ plan: WorldPlan; place: LandPlace; state: Wo
     const { y } = state.waters.find(w => w.id === b.id)!, [x0, x1, z0, z1] = b.area ? [b.area.at[0] - b.area.size[0] / 2, b.area.at[0] + b.area.size[0] / 2, b.area.at[1] - b.area.size[1] / 2, b.area.at[1] + b.area.size[1] / 2] : [xs[0]!, xs.at(-1)!, -Infinity, edge];
     return { y, box: [x0, x1, z0, Math.min(edge, z1)], strength: 1, open: (x, z) => groundAt(place, state.pits, x, z) < y };
   });
-  const face = useGeometry(() => numbers(sheet(xs.length - 1, 14, (c, r) => { const x = xs[c]!, ground = groundAt(place, state.pits, x, edge), y = Math.max(ground, height(x, edge)); return [x, y + (ground - y) * (r / 14), edge + 0.012]; }),
-    (x, y) => Math.max(height(x, edge), -1e6) - y, height), `f${key}`);
+  // On the ground's own lines, so that the water meets the cut bank without a gap, however steep it is.
+  const faceXs = React.useMemo(() => gridOf(place, edge, { x: [...linesAt(state.pits, "x"), ...steepAt(place, 0), ...linesFor(state.waves, 0)] }).xs, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const face = useGeometry(() => numbers(sheet(faceXs.length - 1, 14, (c, r) => { const x = faceXs[c]!, ground = groundAt(place, state.pits, x, edge), y = Math.max(ground, height(x, edge)); return [x, y + (ground - y) * (r / 14), edge + 0.012]; }),
+    (x, y, _z, ground) => Math.max(height(x, edge), ground - 1) - y, height), `f${key}`);
   return <>
     <mesh geometry={surface} material={top} renderOrder={2} {...(mirrored ? { userData: { mirror: marks } } : {})} />
     {state.slice > 0.01 && <mesh geometry={face} material={cut} renderOrder={3} />}
