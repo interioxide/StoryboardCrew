@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { useRenderStyle } from "../RenderStyleContext";
 import { MIRROR_GLSL, mirrorUniforms, UNMIRRORED, type MirrorUniforms } from "../finish/mirror";
 import type { RealisticSky } from "../../lib/realisticLight";
+import { BLADES, grassBlades } from "../../lib/grassBlades";
 import { hash2i } from "../../lib/noise";
 import type { Tree } from "../../lib/realisticTrees";
 import { plantTexture, type TreeArt } from "../engineering/cutawayMaterials";
@@ -153,8 +154,7 @@ export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet:
 };
 
 const at = (n: number, seed: number) => hash2i(n, seed, 977);
-const BLADES = 60000;
-/** Blades of grass round the middle of the scene, thinner and fewer farther out. `clear` keeps a road or a shore bare. */
+/** Blades of grass round the middle of the view, each fixed to its spot on the ground, fewer farther out. `clear` keeps a road or a shore bare. */
 export const RealisticGrass: React.FC<{ color: string; t: number; middle: readonly [number, number]; clear: (x: number, z: number) => boolean }> = ({ color, t, middle, clear }) => {
   const ref = useRef<THREE.InstancedMesh>(null);
   const time = useRef({ value: 0 });
@@ -183,16 +183,14 @@ export const RealisticGrass: React.FC<{ color: string; t: number; middle: readon
     const mesh = ref.current!;
     const [m, q, up, tone, base] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), new THREE.Color(), new THREE.Color(color)];
     let n = 0;
-    for (let i = 0; i < BLADES; i++) {
-      const [a, r] = [at(i, 1) * Math.PI * 2, 15 * at(i, 2) ** 0.8];
+    grassBlades(middle, ({ i, x: cx, z: cz, far, show }) => {
       // Tufts, not an even lawn.
-      const [cx, cz] = [Math.cos(a) * r + middle[0], Math.sin(a) * r + middle[1]];
-      if (clear(cx, cz) || hash2i(Math.floor(cx * 2.2), Math.floor(cz * 2.2), 31) < 0.12) continue;
-      const tall = (0.045 + 0.075 * at(i, 5)) * (1 + 0.6 * hash2i(Math.floor(cx * 0.9), Math.floor(cz * 0.9), 7));
-      m.compose(new THREE.Vector3(cx, 0, cz), q.setFromAxisAngle(up, at(i, 6) * Math.PI * 2), new THREE.Vector3(0.011 + 0.006 * r / 6, tall, tall));
+      if (clear(cx, cz) || hash2i(Math.floor(cx * 2.2), Math.floor(cz * 2.2), 31) < 0.12) return;
+      const tall = (0.045 + 0.075 * at(i, 5)) * (1 + 0.6 * hash2i(Math.floor(cx * 0.9), Math.floor(cz * 0.9), 7)) * show;
+      m.compose(new THREE.Vector3(cx, 0, cz), q.setFromAxisAngle(up, at(i, 6) * Math.PI * 2), new THREE.Vector3(0.011 + 0.006 * far / 6, tall, tall));
       mesh.setMatrixAt(n, m);
       mesh.setColorAt(n++, tone.copy(base).multiplyScalar(0.7 + 0.7 * at(i, 7)).lerp(new THREE.Color("#A79A5E"), 0.35 * at(i, 8) ** 3));
-    }
+    });
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
